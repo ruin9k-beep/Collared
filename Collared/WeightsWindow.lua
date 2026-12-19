@@ -15,7 +15,7 @@ local STALE = 10   -- seconds without a report before the hold is assumed over
 local REACTION = { 1, 0.5, 0.25 }     -- (emote color)
 
 local function Build()
-    f = UI:Window("CollaredWeights", 320, 384, "Weights")
+    f = UI:Window("CollaredWeights", 320, 420, "Weights")
     f.portrait = ns.Portraits:Create(f, 44, 44)
     f.portrait:SetPoint("TOPLEFT", 14, -46)
     f.who = UI:Text(f, 13, C.text); f.who:SetPoint("TOPLEFT", 68, -52); f.who:SetWidth(238); f.who:SetWordWrap(false)
@@ -49,6 +49,17 @@ local function Build()
     end)
     f.down:SetPoint("TOPLEFT", 14, -272)
     f.down.tip = "The tiredness fades soon after the weight is set down."
+    -- what they're holding: a TRP3 Extended item, the way the collar can be one
+    f.item = UI:Button(f, "", 292, 26, function(self)
+        if not bond then return end
+        local items = { { label = "Generic - just the weight", fn = function() S:PickItem(nil) end } }
+        for _, it in ipairs(ns.Collar:MyItems()) do local it = it
+            table.insert(items, { label = it.name, fn = function() S:PickItem(it) end })
+        end
+        UI:Menu(self, items)
+    end)
+    f.item:SetPoint("TOPLEFT", 14, -308)
+    f.item.tip = "The TRP3 Extended item they hold, the way a collar can be one. Both sides see its name."
     f.note = UI:Label(f, "Tiredness builds while they hold; it fades soon after.", 10)
     f.note:SetPoint("BOTTOMLEFT", 14, 16); f.note:SetWidth(292)
 
@@ -69,6 +80,16 @@ function S:Open(b)
     S:Refresh()
 end
 
+-- The item they hold: a TRP3 Extended one (its name is what both sides see),
+-- or none - the weight on its own. Shared like any other bond setting.
+function S:PickItem(it)
+    if not (bond and ns.Bonds:Get(bond.id)) then return end
+    local name = it and it.name
+    ns.Bonds:Update(bond, { weightItem = it and { name = name, icon = it.icon } or false }, nil,
+        name and ("The weight they hold is now: " .. name) or "The weight they hold is generic again")
+    S:Refresh()
+end
+
 function S:Refresh()
     if not f or not f:IsShown() then return end
     if not (bond and ns.Bonds:Get(bond.id)) then f:Hide() return end
@@ -76,7 +97,11 @@ function S:Refresh()
     local holding = seen and seen.w and (GetTime() - (seen.at or 0) < STALE)
     f.who:SetText(ns.Tokens:Name(bond.partner))
     local w = holding and ns.Weights.BY_ID[seen.w]
-    f.state:SetText(ns.Bonds:TitleLine(bond) .. " - " .. (w and ("holding " .. w.flavor) or "no weight"))
+    local iname = bond.weightItem and bond.weightItem.name
+    if iname and #iname > 34 then iname = string.sub(iname, 1, 33) .. ".." end
+    f.state:SetText(ns.Bonds:TitleLine(bond) .. " - " ..
+        (w and ("holding " .. w.flavor .. (iname and (" - " .. iname) or "")) or "no weight"))
+    f.item:SetLabel("Holding: " .. (bond.weightItem and bond.weightItem.name or "generic"))
     f.portrait:SetKey(bond.partner)
     local t = ns.Weights:Now(seen)
     if t > 0 then

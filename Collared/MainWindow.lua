@@ -143,7 +143,7 @@ local function Build()
     local m = ns.CreateFrame("Frame", nil, d)
     m:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
     m:SetPoint("RIGHT", d, "RIGHT")
-    m:SetHeight(140)
+    m:SetHeight(176)
     d.master = m
     -- each acts on the selected bond
     local function On(fn) return function(self) local b = W.Bond(); if b then fn(b, self) end end end
@@ -155,6 +155,7 @@ local function Build()
         { "gag", "Gag", On(A.ToggleGag) },
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
         { "spank", "Spank", On(A.Spank) },
+        { "weights", "Weights", On(A.Weights), "Make them hold a weight: small, medium, large or oversized" },
         { "inspect", "Inspect", On(A.Inspect) },
         { "take", "Take", On(A.Take) },
         { "settings", "Bond settings", On(A.Settings) },
@@ -169,7 +170,7 @@ local function Build()
         m.buttons[a[1]] = b
     end
     m.quickLabel = UI:Label(m, "Quick commands:", 11)
-    m.quickLabel:SetPoint("TOPLEFT", 0, -92)
+    m.quickLabel:SetPoint("TOPLEFT", 0, -124)
     m.quick = {}
     local prev = m.quickLabel
     for i = 1, 6 do
@@ -279,7 +280,7 @@ local function RefreshDetail(bond)
             local c = cmds[i]
             if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(q.label:GetStringWidth() + 20); q:Show() else q:Hide() end
         end
-        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.spank, bt.inspect, bt.take }, bt.tug)
+        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
     else
         d.master:Hide(); d.slave:Show()
         local s = d.slave

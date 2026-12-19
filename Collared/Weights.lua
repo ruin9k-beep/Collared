@@ -141,7 +141,13 @@ ns.Bonds:OnPartner("WT", "slave", function(bond, msg, key)
             Weights.nextRun[bond.id] = GetTime() + math.max(5, tonumber(o and o.runEvery) or Weights.DEF.runEvery) * (0.75 + math.random() * 0.5)
             local line = ns.Emotes:Send(bond, "wttake")
             ns.Bonds:Send(bond, Weights:Report(s, "wttake", line))
-            ns.Bonds:Log(bond, "Given a weight (" .. w.id .. ") - " .. string.lower(Weights:Word(s.tired)))
+            s.iname = bond.weightItem and bond.weightItem.name
+            ns.Bonds:Log(bond, "Given a weight (" .. w.id .. (s.iname and (", " .. s.iname) or "") .. ") - " ..
+                string.lower(Weights:Word(s.tired)))
+        elseif (bond.weightItem and bond.weightItem.name) ~= s.iname then
+            -- still holding the same weight, but what they hold in it changed
+            s.iname = bond.weightItem and bond.weightItem.name
+            ns.Bonds:Log(bond, "Now holding " .. (s.iname or "the weight itself"))
         end
     elseif s.w then
         s.w = nil
