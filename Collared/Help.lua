@@ -162,6 +162,7 @@ end
 -- The window
 ---------------------------------------------------------------------------
 local f
+local Rescan  -- forward: defined after Build, called by the Refresh button
 
 local function BuildRows()
     local rows = {}
@@ -217,16 +218,27 @@ local function Build()
             r.label:SetText("        " .. GRAY .. item.none .. "|r")
         end
     end)
-    f.list:SetPoint("TOPLEFT", 8, -122)
-    f.list:SetSize(764, 480)
+    f.list:SetPoint("TOPLEFT", 8, -148)
+    f.list:SetSize(764, 454)
+
+    f.refresh = UI:Button(f, "Refresh", 84, 20, function() Rescan() end)
+    f.refresh:SetPoint("TOPRIGHT", -10, -121)
+    f.refresh.tip = "Recheck every saved string for token use"
 end
 
-function Help:Open()
-    if not f then Build() end
+Rescan = function()
     usage = {}
     Walk(ns.db and ns.db.options, { "options" })
     Walk(ns.db and ns.db.titles, { "titles" })
     Walk(ns.db and ns.db.bonds, { "bonds" })
-    f.list:SetItems(BuildRows())
+    local rows = BuildRows()
+    f.list:Hide()      -- force the scroll child rows to re-render fresh
+    f.list:SetItems(rows)
+    f.list:Show()
+end
+
+function Help:Open()
+    if not f then Build() end
+    Rescan()
     f:Show()
 end
