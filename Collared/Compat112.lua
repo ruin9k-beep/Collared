@@ -44,8 +44,6 @@ function ns.match(s, p, init)
     return unpack(r)
 end
 function ns.gmatch(s, p) return string.gfind(s, p) end
--- select("#", ...) and select(n, ...): the shared code passes a table
-function ns.pack(t) return t end
 -- tonumber(value, base): Lua 5.0 takes only one argument and silently
 -- ignores the second, so tonumber("7C") returns nil. The shared code
 -- (Net.lua's Unescape, BondSettings' color parse) relies on the base
