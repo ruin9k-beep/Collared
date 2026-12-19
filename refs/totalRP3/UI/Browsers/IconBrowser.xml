@@ -1,0 +1,340 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../totalRP3.xsd">
+
+	<AnimationGroup name="TRP3_IconBrowserPulseAnimGroupTemplate" looping="REPEAT" setToFinalAlpha="true" virtual="true">
+		<Alpha fromAlpha="1" toAlpha="0.75" duration="1" smoothing="IN" order="1"/>
+		<Alpha fromAlpha="0.75" toAlpha="1" duration="1" smoothing="OUT" order="2"/>
+		<Scripts>
+			<OnLoad method="Play"/>
+		</Scripts>
+	</AnimationGroup>
+
+	<Frame name="TRP3_IconBrowserButtonTooltip" mixin="TRP3_IconBrowserButtonTooltipMixin" inherits="ResizeLayoutFrame" parent="UIParent" frameStrata="TOOLTIP" clampedToScreen="true" hidden="true">
+		<Size x="1" y="1"/>
+		<KeyValues>
+			<KeyValue key="widthPadding" value="32" type="number"/>
+			<KeyValue key="heightPadding" value="16" type="number"/>
+			<KeyValue key="minimumWidth" value="250" type="number"/>
+		</KeyValues>
+		<Layers>
+			<Layer level="OVERLAY">
+				<Texture parentKey="Icon" inherits="TRP3_IconTextureTemplate">
+					<Size x="64" y="64"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="8" y="-8"/>
+					</Anchors>
+				</Texture>
+				<FontString parentKey="Name" inherits="GameTooltipHeaderText">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Icon" relativePoint="TOPRIGHT" x="6"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="ID" inherits="GameTooltipText">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Name" relativePoint="BOTTOMLEFT" y="-2"/>
+					</Anchors>
+					<Color color="NORMAL_FONT_COLOR"/>
+				</FontString>
+				<FontString parentKey="LeftClickInstruction" inherits="GameTooltipText">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.ID" relativePoint="BOTTOMLEFT" y="-6"/>
+					</Anchors>
+					<Color color="GREEN_FONT_COLOR"/>
+				</FontString>
+				<FontString parentKey="RightClickInstruction" inherits="GameTooltipText">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.LeftClickInstruction" relativePoint="BOTTOMLEFT" y="-2"/>
+					</Anchors>
+					<Color color="GREEN_FONT_COLOR"/>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Backdrop" inherits="NineSlicePanelTemplate" setAllPoints="true" useParentLevel="true">
+				<KeyValues>
+					<KeyValue key="ignoreInLayout" value="true" type="boolean"/>
+					<KeyValue key="layoutType" value="TooltipDefaultLayout" type="string"/>
+				</KeyValues>
+			</Frame>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+		</Scripts>
+	</Frame>
+
+	<CheckButton name="TRP3_IconBrowserButtonTemplate" mixin="TRP3_IconBrowserButtonMixin" virtual="true">
+		<Size x="52" y="52"/>
+		<HitRectInsets left="2" right="2" top="2" bottom="2"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" atlas="Forge-ColorSwatchBackground"/>
+			</Layer>
+			<Layer level="BORDER">
+				<Texture parentKey="Icon" file="Interface\ICONS\INV_Misc_QuestionMark">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-3"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="3"/>
+					</Anchors>
+				</Texture>
+				<MaskTexture parentKey="IconMask" file="Interface\AddOns\totalRP3\Resources\UI\common-iconmask" hWrapMode="CLAMPTOBLACKADDITIVE" vWrapMode="CLAMPTOBLACKADDITIVE">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Icon" x="2" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.Icon" x="-2" y="2"/>
+					</Anchors>
+					<MaskedTextures>
+						<MaskedTexture childKey="Icon"/>
+					</MaskedTextures>
+				</MaskTexture>
+			</Layer>
+			<Layer level="OVERLAY">
+				<Texture parentKey="SelectedTexture" atlas="Forge-ColorSwatchSelection" hidden="true">
+					<Animations>
+						<AnimationGroup parentKey="PulseAnim" inherits="TRP3_IconBrowserPulseAnimGroupTemplate"/>
+					</Animations>
+				</Texture>
+			</Layer>
+		</Layers>
+		<PushedTexture atlas="Forge-ColorSwatchBackground"/>
+		<HighlightTexture atlas="Forge-ColorSwatchHighlight">
+			<Animations>
+				<AnimationGroup parentKey="PulseAnim" inherits="TRP3_IconBrowserPulseAnimGroupTemplate"/>
+			</Animations>
+		</HighlightTexture>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnEnter"/>
+			<OnLeave method="OnLeave"/>
+			<OnClick method="OnClick"/>
+		</Scripts>
+	</CheckButton>
+
+	<Frame name="TRP3_IconBrowserEmptyStateTemplate" mixin="TRP3_IconBrowserEmptyStateMixin" hidden="true" virtual="true">
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontNormalHuge" text="TRP3_L_UI_FILTER_NO_RESULTS_FOUND_TITLE">
+					<Anchors>
+						<Anchor point="BOTTOM" relativePoint="CENTER" y="3"/>
+						<Anchor point="LEFT"/>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Text" inherits="GameFontHighlight" text="TRP3_L_UI_FILTER_NO_RESULTS_FOUND_TEXT">
+					<Anchors>
+						<Anchor point="TOP" relativePoint="CENTER" y="-3"/>
+						<Anchor point="LEFT"/>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Animations>
+			<AnimationGroup parentKey="AnimIn">
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.25" smoothing="IN" order="1"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="AnimOut" inherits="VisibleWhilePlayingAnimGroupTemplate">
+				<Alpha fromAlpha="1" toAlpha="0" duration="0.15" smoothing="OUT" order="1"/>
+			</AnimationGroup>
+		</Animations>
+	</Frame>
+
+	<StatusBar name="TRP3_IconBrowserProgressBar" minValue="0" maxValue="1" virtual="true">
+		<Size x="250" y="22"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="2" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" x="-2" y="2"/>
+					</Anchors>
+					<Color r="0" g="0" b="0" a="0.5"/>
+				</Texture>
+			</Layer>
+			<Layer level="OVERLAY">
+				<Texture parentKey="BorderLeft" inherits="TRP3_ProgressBarBorderLeftTemplate">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="-6" y="5"/>
+						<Anchor point="BOTTOMLEFT" x="-6" y="-5"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="BorderRight" inherits="TRP3_ProgressBarBorderRightTemplate">
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="6" y="5"/>
+						<Anchor point="BOTTOMRIGHT" x="6" y="-5"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="BorderCenter" inherits="TRP3_ProgressBarBorderCenterTemplate">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.BorderLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BorderRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+				<FontString parentKey="Text" inherits="GameFontHighlight" text="TRP3_L_UI_ICON_BROWSER_SEARCHING">
+					<Anchors>
+						<Anchor point="CENTER"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<BarTexture file="Interface\TargetingFrame\UI-StatusBar">
+			<Color r="0" g="0.75" b="0"/>
+		</BarTexture>
+	</StatusBar>
+
+	<Frame name="TRP3_IconBrowserProgressOverlayTemplate" mixin="TRP3_IconBrowserProgressOverlayMixin" virtual="true">
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background">
+					<Color a="0.6"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<StatusBar parentKey="ProgressBar" inherits="TRP3_IconBrowserProgressBar">
+				<Anchors>
+					<Anchor point="CENTER"/>
+				</Anchors>
+			</StatusBar>
+		</Frames>
+		<Animations>
+			<AnimationGroup parentKey="AnimIn" setToFinalAlpha="true">
+				<!-- For the translation effect to work this animation must be played in reverse. -->
+				<Alpha fromAlpha="1" toAlpha="0" duration="0.15" smoothing="IN" order="1"/>
+				<Alpha fromAlpha="1" toAlpha="0" duration="0.25" smoothing="IN" order="1" childKey="ProgressBar"/>
+				<Translation offsetY="-10" duration="0.25" smoothing="IN" order="1" childKey="ProgressBar"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="AnimOut" setToFinalAlpha="true" inherits="VisibleWhilePlayingAnimGroupTemplate">
+				<Alpha fromAlpha="1" toAlpha="0" duration="0.15" smoothing="IN" order="1"/>
+				<Alpha fromAlpha="1" toAlpha="0" duration="0.25" smoothing="IN" order="1" childKey="ProgressBar"/>
+			</AnimationGroup>
+		</Animations>
+		<Scripts>
+			<OnEnter function="nop"/>
+			<OnLeave function="nop"/>
+			<OnMouseWheel function="nop"/>
+		</Scripts>
+	</Frame>
+
+	<Frame name="TRP3_IconBrowserFrame" mixin="TRP3_IconBrowserMixin" parent="TRP3_PopupsFrame" hidden="true" enableMouse="true" toplevel="true">
+		<Size x="425" y="420"/>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Frames>
+			<Button parentKey="CloseButton" inherits="UIPanelCloseButtonDefaultAnchors"/>
+			<DropdownButton parentKey="FilterDropdown" inherits="WowStyle1FilterDropdownTemplate">
+				<KeyValues>
+					<KeyValue key="menuPoint" value="TOPLEFT" type="string"/>
+					<KeyValue key="menuRelativePoint" value="TOPRIGHT" type="string"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="TOP" y="-33"/>
+					<Anchor point="RIGHT" x="-12"/>
+				</Anchors>
+			</DropdownButton>
+			<EditBox parentKey="SearchBox" inherits="SearchBoxTemplate" mixin="TRP3_IconBrowserSearchBoxMixin" autoFocus="false">
+				<Size x="200" y="22"/>
+				<KeyValues>
+					<KeyValue key="instructionText" value="TRP3_L_UI_ICON_BROWSER_SEARCH" type="global"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="TOP" y="-30"/>
+					<Anchor point="LEFT" x="20"/>
+					<Anchor point="RIGHT" relativeKey="$parent.FilterDropdown" relativePoint="LEFT" x="-10"/>
+				</Anchors>
+				<Scripts>
+					<OnLoad method="OnLoad"/>
+					<OnTextChanged method="OnTextChanged"/>
+				</Scripts>
+			</EditBox>
+			<Frame parentKey="Content">
+				<Anchors>
+					<Anchor point="TOP" relativeKey="$parent.SearchBox" relativePoint="BOTTOM" y="-5"/>
+					<Anchor point="LEFT" x="14"/>
+					<Anchor point="RIGHT" x="-10"/>
+					<Anchor point="BOTTOM" y="10"/>
+				</Anchors>
+				<Frames>
+					<EventFrame parentKey="ScrollBar" inherits="MinimalScrollBar">
+						<Anchors>
+							<Anchor point="TOPRIGHT" relativePoint="TOPRIGHT" x="-12" y="-8"/>
+							<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT" x="-12" y="8"/>
+						</Anchors>
+					</EventFrame>
+					<Frame parentKey="ScrollBox" inherits="WowScrollBoxList">
+						<Anchors>
+							<Anchor point="TOPLEFT" x="6" y="-4"/>
+							<Anchor point="RIGHT" relativeKey="$parent.ScrollBar" relativePoint="LEFT" x="-4"/>
+							<Anchor point="BOTTOM" y="4"/>
+						</Anchors>
+					</Frame>
+					<Frame parentKey="EmptyState" inherits="TRP3_IconBrowserEmptyStateTemplate">
+						<Anchors>
+							<Anchor point="TOPLEFT" relativeKey="$parent.ScrollBox"/>
+							<Anchor point="BOTTOMRIGHT" relativeKey="$parent.ScrollBox"/>
+						</Anchors>
+					</Frame>
+					<Frame parentKey="ProgressOverlay" inherits="TRP3_IconBrowserProgressOverlayTemplate" frameLevel="1000" fixedFrameLevel="true">
+						<Anchors>
+							<Anchor point="TOPLEFT" x="4" y="-4"/>
+							<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+						</Anchors>
+					</Frame>
+					<Frame parentKey="NineSlice" inherits="NineSlicePanelTemplate" useParentLevel="true">
+						<KeyValues>
+							<KeyValue key="layoutType" value="TooltipDefaultLayout" type="string"/>
+						</KeyValues>
+						<Layers>
+							<Layer level="BACKGROUND" textureSubLevel="7">
+								<Texture parentKey="Background" atlas="collections-background-tile">
+									<Anchors>
+										<Anchor point="TOPLEFT" x="4" y="-4"/>
+										<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+									</Anchors>
+									<Color r="0.7" g="0.7" b="0.7"/>
+								</Texture>
+							</Layer>
+						</Layers>
+						<Scripts>
+							<OnLoad inherit="prepend">
+								self:SetBorderColor(0.5, 0.5, 0.5)
+							</OnLoad>
+						</Scripts>
+					</Frame>
+				</Frames>
+			</Frame>
+			<Frame parentKey="NineSlice" inherits="NineSlicePanelTemplate" useParentLevel="true">
+				<KeyValues>
+					<KeyValue key="layoutType" value="ButtonFrameTemplateNoPortrait" type="string"/>
+				</KeyValues>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture atlas="collections-background-tile" vertTile="true" horizTile="true" useAtlasSize="true">
+							<Anchors>
+								<Anchor point="TOPLEFT" x="7" y="-2"/>
+								<Anchor point="BOTTOMRIGHT" x="-2" y="2"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+					<Layer level="OVERLAY">
+						<FontString parentKey="Text" inherits="GameFontNormal" text="TRP3_L_UI_ICON_BROWSER" wordwrap="false">
+							<Anchors>
+								<Anchor point="TOP" x="0" y="-5"/>
+								<Anchor point="LEFT" x="60"/>
+								<Anchor point="RIGHT" x="-60"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+			</Frame>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnShow method="OnShow"/>
+			<OnHide method="OnHide"/>
+		</Scripts>
+	</Frame>
+</Ui>

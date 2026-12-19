@@ -1,0 +1,106 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../totalRP3.xsd">
+
+	<Button name="TRP3_CompanionBrowserButtonTemplate" mixin="TRP3_CompanionBrowserButtonMixin" virtual="true">
+		<Size x="40" y="40"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<Texture parentKey="RenameWarning" atlas="services-icon-warning" useAtlasSize="false" hidden="true">
+					<Size x="20" y="20"/>
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" x="-2" y="2"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<NormalTexture file="Interface\ICONS\INV_Misc_QuestionMark"/>
+		<PushedTexture file="Interface\ICONS\INV_Misc_QuestionMark"/>
+		<HighlightTexture alphaMode="ADD" file="Interface\Buttons\ButtonHilight-Square"/>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnEnter"/>
+			<OnLeave method="OnLeave"/>
+		</Scripts>
+	</Button>
+
+	<!-- Icon browser  -->
+	<Frame name="TRP3_CompanionBrowser" parent="TRP3_PopupsFrame" hidden="true" inherits="TRP3_BrowserDialogBackdropTemplate">
+		<Size x="420" y="400"/>
+		<KeyValues>
+			<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_GREY" type="global"/>
+		</KeyValues>
+		<Anchors>
+			<Anchor point="CENTER" x="0" y="0"/>
+		</Anchors>
+		<Frames>
+			<Button name="TRP3_CompanionBrowserClose" inherits="TRP3_RedButtonCloseArtTemplate">
+				<Size x="24" y="24"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-5" y="-5"/>
+				</Anchors>
+			</Button>
+			<Frame name="TRP3_CompanionBrowserContent" inherits="TRP3_InnerFrame">
+				<Size x="395" y="290"/>
+				<Anchors>
+					<Anchor point="TOP" x="0" y="-35"/>
+				</Anchors>
+				<Frames>
+					<Slider name="TRP3_CompanionBrowserContentSlider" parentKey="slider" inherits="TRP3_Scrollbar">
+						<Anchors>
+							<Anchor point="TOP" x="0" y="-15"/>
+							<Anchor point="RIGHT" x="0" y="0"/>
+							<Anchor point="BOTTOM" x="0" y="12"/>
+						</Anchors>
+					</Slider>
+				</Frames>
+			</Frame>
+			<!-- Filter section -->
+			<Frame name="TRP3_CompanionBrowserFilter" inherits="TRP3_TooltipBackdropTemplate">
+				<Size x="0" y="60"/>
+				<KeyValues>
+					<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_GREY" type="global"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT" x="10" y="10"/>
+					<Anchor point="BOTTOMRIGHT" x="-10" y="10"/>
+				</Anchors>
+				<Layers>
+					<Layer level="OVERLAY">
+						<FontString name="TRP3_CompanionBrowserTotal" text="[placeholder total]" inherits="GameFontNormal">
+							<Size x="0" y="10"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" x="0" y="-12"/>
+								<Anchor point="TOPRIGHT" x="0" y="-12"/>
+							</Anchors>
+							<Color b="0.95" r="0.95" g="0.95"/>
+						</FontString>
+					</Layer>
+				</Layers>
+				<Frames>
+					<EditBox name="TRP3_CompanionBrowserFilterBox" inherits="TRP3_TitledEditBox">
+						<Anchors>
+							<Anchor point="BOTTOM" x="0" y="10"/>
+						</Anchors>
+					</EditBox>
+				</Frames>
+			</Frame>
+		</Frames>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString name="TRP3_CompanionBrowserTitle" text="[placeholder]" inherits="GameFontNormalLarge">
+					<Size x="0" y="10"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="0" y="-17"/>
+						<Anchor point="TOPRIGHT" x="0" y="-17"/>
+					</Anchors>
+					<Color b="0.95" r="0.95" g="0.95"/>
+				</FontString>
+			</Layer>
+		</Layers>
+	</Frame>
+
+</Ui>

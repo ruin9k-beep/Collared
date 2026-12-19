@@ -1,0 +1,186 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../totalRP3.xsd">
+	<Include file="NPCTalk.lua"/>
+	<Include file="Dashboard.lua"/>
+	<Include file="DashboardUtil.lua"/>
+	<Include file="DashboardCredits.lua"/>
+	<Include file="DashboardChangelog.lua"/>
+	<Include file="DashboardTabFrame.xml"/>
+	<Include file="StatusPanel.xml"/>
+	<Include file="Currently.xml"/>
+
+	<Frame name="TRP3_PartyTime" virtual="true">
+		<Size x="75" y="75"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="FatcatParty" alpha="1" alphaMode="BLEND" file="Interface\AddOns\totalRP3\resources\fatcatparty" nounload="true">
+					<Size x="75" y="75"/>
+					<Anchors>
+						<Anchor point="CENTER" x="0" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="FatcatPat" alpha="0" alphaMode="BLEND" file="Interface\AddOns\totalRP3\resources\fatcatpat" nounload="true">
+					<Size x="75" y="75"/>
+					<Anchors>
+						<Anchor point="CENTER" x="0" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnShow>
+				self.FatcatParty:SetAlpha(1);
+				self.FatcatPat:SetAlpha(0);
+				self.FatcatPartyAnim:Play();
+			</OnShow>
+			<OnEnter>
+				self:StopAnimating();
+				self.FatcatParty:SetAlpha(0);
+				self.FatcatPat:SetAlpha(1);
+				self.FatcatPatAnim:Play();
+			</OnEnter>
+			<OnLeave>
+				self:StopAnimating();
+				self.FatcatParty:SetAlpha(1);
+				self.FatcatPat:SetAlpha(0);
+				self.FatcatPartyAnim:Play();
+			</OnLeave>
+			<OnHide>
+				self:StopAnimating();
+			</OnHide>
+		</Scripts>
+		<Animations>
+			<AnimationGroup parentKey="FatcatPartyAnim" looping="REPEAT" setToFinalAlpha="true">
+				<FlipBook smoothing="NONE" childKey="FatcatParty" duration="0.5" order="1" flipBookRows="4" flipBookColumns="4" flipBookFrames="10" flipBookFrameWidth="0" flipBookFrameHeight="0"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="FatcatPatAnim" looping="REPEAT" setToFinalAlpha="true">
+				<FlipBook smoothing="NONE" childKey="FatcatPat" duration="0.2" order="1" flipBookRows="2" flipBookColumns="2" flipBookFrames="4" flipBookFrameWidth="0" flipBookFrameHeight="0"/>
+			</AnimationGroup>
+		</Animations>
+	</Frame>
+
+	<!-- Dashboard -->
+	<Frame name="TRP3_Dashboard" hidden="true">
+		<Layers>
+			<Layer level="ARTWORK">
+				<Texture name="TRP3_DashboardLogo" file="Interface\AddOns\totalRP3\resources\trp3logo">
+					<Size x="256" y="128"/>
+					<Anchors>
+						<Anchor point="TOP" x="0" y="-10"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Background" inherits="TRP3_PageBackgroundParchment" setAllPoints="true"/>
+			<Frame name="TRP3_PartyTimeLeft" inherits="TRP3_PartyTime">
+				<Anchors><Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMLEFT" relativeTo="TRP3_DashboardLogo" x="-10" y="0"/></Anchors>
+			</Frame>
+			<Frame name="TRP3_PartyTimeRight" inherits="TRP3_PartyTime">
+				<Anchors><Anchor point="BOTTOMLEFT" relativePoint="BOTTOMRIGHT" relativeTo="TRP3_DashboardLogo" x="10" y="0"/></Anchors>
+			</Frame>
+
+			<!-- Status -->
+			<Frame parentKey="StatusPanel" name="$parentStatus" inherits="TRP3_DashboardStatusPanelTemplate">
+				<Size x="0" y="117"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10" y="0"/>
+					<Anchor point="LEFT" x="10" y="0"/>
+					<Anchor point="TOP" relativePoint="BOTTOM" relativeTo="TRP3_DashboardLogo" x="0" y="-10"/>
+				</Anchors>
+			</Frame>
+
+			<!-- What's new / About / Thanks -->
+			<Frame name="TRP3_DashboardBottom" inherits="TRP3_DashboardTabFrame">
+				<Anchors>
+					<Anchor point="RIGHT" x="-10" y="0"/>
+					<Anchor point="LEFT" x="10" y="0"/>
+					<Anchor point="TOP" relativePoint="BOTTOM" relativeKey="$parent.StatusPanel" x="0" y="-35"/>
+					<Anchor point="BOTTOM" x="0" y="10"/>
+				</Anchors>
+			</Frame>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_NPCTalkFrame" inherits="TRP3_AltHoveredFrame" enableMouse="true" hidden="true" movable="true" clampedToScreen="true" parent="UIParent" frameStrata="DIALOG" toplevel="true">
+		<Size x="350" y="215"/>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Scripts>
+			<OnLoad inherit="prepend">
+				tinsert(UISpecialFrames, self:GetName());
+			</OnLoad>
+		</Scripts>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlightLarge" justifyH="CENTER" justifyV="MIDDLE" setAllPoints="true">
+					<Size x="0" y="30"/>
+					<Anchors>
+						<Anchor point="TOP" x="0" y="-10"/>
+						<Anchor point="RIGHT" x="-10" y="0"/>
+						<Anchor point="LEFT" x="10" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="MessageLabel" inherits="GameFontNormal" justifyH="LEFT" justifyV="MIDDLE" setAllPoints="true">
+					<Size x="150" y="30"/>
+					<Anchors>
+						<Anchor point="LEFT" x="25"/>
+						<Anchor point="TOP" relativePoint="BOTTOM" relativeKey="$parent.Title" y="-30"/>
+					</Anchors>
+					<Color r="0.95" g="0.75" b="0.1"/>
+				</FontString>
+				<FontString parentKey="CharactersCounter" inherits="GameFontNormal" justifyH="RIGHT" justifyV="MIDDLE">
+					<Size x="150" y="30"/>
+					<Anchors>
+						<Anchor point="RIGHT" x="-40"/>
+						<Anchor point="BOTTOM" y="15"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="Close" inherits="TRP3_RedButtonCloseArtTemplate">
+				<Size x="24" y="24"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-5" y="-5"/>
+				</Anchors>
+				<Scripts>
+					<OnClick function="HideParentPanel"/>
+				</Scripts>
+			</Button>
+			<EditBox parentKey="Name" inherits="TRP3_TitledHelpEditBox">
+				<Size y="18"/>
+				<Anchors>
+					<Anchor point="TOP" relativePoint="BOTTOM" relativeKey="$parent.Title" y="-10"/>
+					<Anchor point="LEFT" relativePoint="LEFT" x="25"/>
+					<Anchor point="RIGHT" relativePoint="CENTER" relativeKey="$parent" x="-20"/>
+				</Anchors>
+			</EditBox>
+			<Frame parentKey="ChannelDropdown" inherits="TRP3_DropdownButtonTemplate" enableMouse="true">
+				<Anchors>
+					<Anchor point="TOP" relativePoint="BOTTOM" relativeKey="$parent.Title" y="-5"/>
+					<Anchor point="RIGHT" relativePoint="RIGHT" x="-25"/>
+					<Anchor point="LEFT" relativePoint="CENTER" relativeKey="$parent" x="0"/>
+				</Anchors>
+			</Frame>
+			<Frame parentKey="MessageText" inherits="TRP3_TextArea">
+				<Size y="70"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeKey="$parent.MessageLabel" x="-5" y="8"/>
+					<Anchor point="RIGHT" x="-20" />
+				</Anchors>
+			</Frame>
+			<Button parentKey="Send" inherits="TRP3_CommonButton">
+				<Anchors>
+					<Anchor point="CENTER"/>
+					<Anchor point="TOP" relativePoint="BOTTOM" relativeKey="$parent.MessageText" y="-10"/>
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+</Ui>

@@ -1,0 +1,159 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../totalRP3.xsd">
+
+	<Texture name="TRP3_ProgressBarBorderLeftTemplate" file="Interface\AchievementFrame\UI-Achievement-ProgressBar-Border" virtual="true">
+		<Size x="24" y="0"/>
+		<TexCoords left="0" right="0.0625" top="0" bottom="0.75"/>
+	</Texture>
+
+	<Texture name="TRP3_ProgressBarBorderRightTemplate" file="Interface\AchievementFrame\UI-Achievement-ProgressBar-Border" virtual="true">
+		<Size x="24" y="0"/>
+		<TexCoords left="0.812" right="0.8745" top="0" bottom="0.75"/>
+	</Texture>
+
+	<Texture name="TRP3_ProgressBarBorderCenterTemplate" file="Interface\AchievementFrame\UI-Achievement-ProgressBar-Border" virtual="true">
+		<Size x="24"/>
+		<TexCoords left="0.0625" right="0.812" top="0" bottom="0.75"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameSmallEdgeTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-sm-edge" virtual="true">
+		<TextureSliceMargins left="16" top="16" right="16" bottom="16"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameSmallGlowTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-sm-glow" virtual="true">
+		<TextureSliceMargins left="16" top="16" right="16" bottom="16"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameSmallFillTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-sm-fill" virtual="true">
+		<TextureSliceMargins left="16" top="16" right="16" bottom="16"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameSmallMaskTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-sm-mask" hWrapMode="CLAMPTOBLACKADDITIVE" vWrapMode="CLAMPTOBLACKADDITIVE" virtual="true">
+		<Size x="64" y="64"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameMediumEdgeTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-md-edge" virtual="true">
+		<TextureSliceMargins left="32" top="32" right="32" bottom="32"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameMediumGlowTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-md-glow" virtual="true">
+		<TextureSliceMargins left="32" top="32" right="32" bottom="32"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameMediumFillTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-md-fill" virtual="true">
+		<TextureSliceMargins left="32" top="32" right="32" bottom="32"/>
+		<TextureSliceMode mode="Tiled"/>
+	</Texture>
+
+	<Texture name="TRP3_UIFrameMediumMaskTextureTemplate" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-slice-md-mask" hWrapMode="CLAMPTOBLACKADDITIVE" vWrapMode="CLAMPTOBLACKADDITIVE" virtual="true">
+		<Size x="128" y="128"/>
+	</Texture>
+
+	<Button name="TRP3_RedButtonMenuArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.5" bottom="0.125"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.5" top="0.125" bottom="0.25"/>
+		</PushedTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" alphaMode="ADD">
+			<TexCoords right="0.5" top="0.125" bottom="0.25"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonEditArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords top="0.25" bottom="0.5"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords top="0.5" bottom="0.75"/>
+		</PushedTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\ui-red-buttons" alphaMode="ADD">
+			<TexCoords right="0.5" top="0.125" bottom="0.25"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonCondenseArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.00390625" right="0.14453125" top="0.0078125" bottom="0.3046875"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.00390625" right="0.14453125" top="0.6328125" bottom="0.9296875"/>
+		</PushedTexture>
+		<DisabledTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.00390625" right="0.14453125" top="0.3203125" bottom="0.6171875"/>
+		</DisabledTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" alphaMode="ADD">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.0078125" bottom="0.3046875"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonExpandArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.30078125" right="0.44140625" top="0.0078125" bottom="0.3046875"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.30078125" right="0.44140625" top="0.6328125" bottom="0.9296875"/>
+		</PushedTexture>
+		<DisabledTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.30078125" right="0.44140625" top="0.3203125" bottom="0.6171875"/>
+		</DisabledTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" alphaMode="ADD">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.0078125" bottom="0.3046875"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonCloseArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.15234375" right="0.29296875" top="0.0078125" bottom="0.3046875"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.15234375" right="0.29296875" top="0.6328125" bottom="0.9296875"/>
+		</PushedTexture>
+		<DisabledTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.15234375" right="0.29296875" top="0.3203125" bottom="0.6171875"/>
+		</DisabledTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" alphaMode="ADD">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.0078125" bottom="0.3046875"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonMiniCondenseArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.3203125" bottom="0.6171875"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.59765625" right="0.73828125" top="0.0078125" bottom="0.3046875"/>
+		</PushedTexture>
+		<DisabledTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.6328125" bottom="0.9296875"/>
+		</DisabledTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" alphaMode="ADD">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.0078125" bottom="0.3046875"/>
+		</HighlightTexture>
+	</Button>
+
+	<Button name="TRP3_RedButtonResizeArtTemplate" virtual="true">
+		<NormalTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.14453125" right="0.00390625" top="0.0078125" bottom="0.3046875"/>
+		</NormalTexture>
+		<PushedTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.14453125" right="0.00390625" top="0.6328125" bottom="0.9296875"/>
+		</PushedTexture>
+		<DisabledTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" texelSnappingBias="0.0" snapToPixelGrid="false">
+			<TexCoords left="0.14453125" right="0.00390625" top="0.3203125" bottom="0.6171875"/>
+		</DisabledTexture>
+		<HighlightTexture file="Interface\AddOns\totalRP3\Resources\UI\blz-redbutton2x" alphaMode="ADD">
+			<TexCoords left="0.44921875" right="0.58984375" top="0.0078125" bottom="0.3046875"/>
+		</HighlightTexture>
+	</Button>
+</Ui>

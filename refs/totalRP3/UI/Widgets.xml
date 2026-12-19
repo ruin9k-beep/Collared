@@ -1,0 +1,1082 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../totalRP3.xsd">
+
+	<GameTooltip name="TRP3_TooltipTemplate" mixin="TRP3_TooltipMixin" inherits="GameTooltipTemplate" virtual="true"/>
+	<GameTooltip name="TRP3_MainTooltip" frameStrata="TOOLTIP" hidden="false" parent="UIParent" inherits="TRP3_TooltipTemplate"/>
+
+	<Frame name="TRP3_ResizeShadowFrame" mixin="TRP3_ResizeShadowFrameMixin" parent="UIParent" frameStrata="FULLSCREEN" hidden="true" resizable="true" inherits="TRP3_TooltipBackdropTemplate">
+		<KeyValues>
+			<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_GREY" type="global"/>
+		</KeyValues>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="text" inherits="GameFontNormal" justifyH="CENTER" justifyV="MIDDLE" setAllPoints="true">
+					<Color b="1.0" r="1.0" g="1.0"/>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnUpdate method="OnUpdate"/>
+		</Scripts>
+	</Frame>
+
+	<!-- Common close button  -->
+	<Button name="TRP3_CloseButton" inherits="UIPanelCloseButton" virtual="true">
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+			<PostClick>
+				PlaySound(TRP3_InterfaceSounds.ButtonClick);
+			</PostClick>
+		</Scripts>
+	</Button>
+
+	<!-- Common red Wow button template  -->
+	<Button name="TRP3_CommonButton" inherits="UIPanelButtonTemplate" virtual="true">
+		<Size x="90" y="22"/>
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+			<PostClick>
+				PlaySound(TRP3_InterfaceSounds.ButtonClick);
+			</PostClick>
+		</Scripts>
+	</Button>
+
+	<Button name="TRP3_RedButtonTemplate" mixin="TRP3_RedButtonMixin" virtual="true">
+		<Size x="200" y="30"/>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="EdgeLeft" useAtlasSize="false">
+					<Anchors>
+						<Anchor point="TOPLEFT"/>
+						<Anchor point="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="EdgeRight" useAtlasSize="false">
+					<Anchors>
+						<Anchor point="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Center" horizTile="true" useAtlasSize="false">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.EdgeLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.EdgeRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<HighlightTexture atlas="128-RedButton-Highlight" alphaMode="ADD"/>
+		<NormalFont style="GameFontNormal"/>
+		<HighlightFont style="GameFontHighlight"/>
+		<DisabledFont style="GameFontDisable"/>
+		<Scripts>
+			<OnShow method="OnShow"/>
+			<OnDisable method="OnDisable"/>
+			<OnEnable method="OnEnable"/>
+			<OnMouseDown method="OnMouseDown"/>
+			<OnMouseUp method="OnMouseUp"/>
+		</Scripts>
+	</Button>
+
+	<!-- Common icon button  -->
+	<Button name="TRP3_IconButton" registerForClicks="LeftButtonUp, RightButtonUp" virtual="true">
+		<Size x="26" y="26"/>
+		<Layers>
+			<Layer level="ARTWORK" textureSubLevel="-7">
+				<Texture name="$parentIcon" parentKey="Icon" file="Interface\ICONS\INV_Misc_QuestionMark" setAllPoints="true"/>
+			</Layer>
+		</Layers>
+		<NormalTexture file="Interface\AchievementFrame\UI-Achievement-IconFrame">
+			<Size x="65" y="65"/>
+			<Anchors>
+				<Anchor point="CENTER" x="14" y="-14"/>
+			</Anchors>
+		</NormalTexture>
+		<PushedTexture file="Interface\Buttons\UI-Quickslot-Depress"/>
+		<DisabledTexture file="Interface\Buttons\UI-EmptySlot-Disabled">
+			<Size x="47" y="47"/>
+			<Anchors>
+				<Anchor point="CENTER" x="0" y="0"/>
+			</Anchors>
+		</DisabledTexture>
+		<HighlightTexture alphaMode="ADD" file="Interface\Buttons\UI-Quickslot-Depress"/>
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+			<PostClick>
+				PlaySound(TRP3_InterfaceSounds.ButtonClick);
+			</PostClick>
+		</Scripts>
+	</Button>
+
+	<Button name="TRP3_ActionButton" inherits="TRP3_RedButtonMenuArtTemplate" virtual="true">
+		<Size x="24" y="24"/>
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+		</Scripts>
+	</Button>
+
+	<!-- Help button  -->
+	<Button name="TRP3_HelpButton" virtual="true">
+		<Size x="16" y="16"/>
+		<NormalTexture file="Interface\FriendsFrame\InformationIcon"/>
+		<HighlightTexture file="Interface\FriendsFrame\InformationIcon-Highlight"/>
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+		</Scripts>
+	</Button>
+
+	<!-- Invisible button  -->
+	<Button name="TRP3_InvisibleButton" virtual="true">
+		<Size x="90" y="20"/>
+		<Scripts>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+		</Scripts>
+	</Button>
+
+	<!-- Category button -->
+	<Button name="TRP3_CategoryButton" mixin="TRP3_CategoryButtonMixin" inherits="TRP3_CategoryButtonArtTemplate" motionScriptsWhileDisabled="true" virtual="true">
+		<Size x="158" y="32"/>
+		<Layers>
+			<Layer level="BORDER">
+				<Texture parentKey="Icon" file="Interface\ICONS\INV_Misc_QuestionMark" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" x="8"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="CloseButton" inherits="TRP3_CloseButton">
+				<Anchors>
+					<Anchor point="RIGHT" relativePoint="LEFT"/>
+				</Anchors>
+			</Button>
+		</Frames>
+		<NormalFont style="GameFontNormal"/>
+		<DisabledFont style="GameFontNormal"/>
+		<ButtonText parentKey="Text" wordwrap="false" justifyH="CENTER">
+			<Anchors>
+				<Anchor point="LEFT" x="12"/>
+				<Anchor point="RIGHT" x="-12"/>
+			</Anchors>
+		</ButtonText>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnEnter"/>
+			<OnLeave method="OnLeave"/>
+		</Scripts>
+	</Button>
+
+	<!-- A bordered icon -->
+	<Frame name="TRP3_SimpleIcon" virtual="true">
+		<Size x="35" y="35"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture name="$parentIcon" parentKey="Icon" file="Interface\ICONS\INV_Misc_QuestionMark">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="0" y="0"/>
+						<Anchor point="BOTTOMRIGHT" x="0" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+
+	<!-- Titled edit box, TRP2 style -->
+	<EditBox name="TRP3_TitledEditBox" letters="0" historyLines="10" autoFocus="false" virtual="true">
+		<Size x="100" y="20"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Left" atlas="common-search-border-left" useAtlasSize="false">
+					<Size x="8" y="20"/>
+					<Anchors>
+						<Anchor point="LEFT" x="-5" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Right" atlas="common-search-border-right">
+					<Size x="8" y="20"/>
+					<Anchors>
+						<Anchor point="RIGHT" x="0" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Middle" atlas="common-search-border-middle">
+					<Size x="10" y="20"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Left" relativePoint="RIGHT"/>
+						<Anchor point="RIGHT" relativeKey="$parent.Right" relativePoint="LEFT"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="OVERLAY">
+				<FontString name="$parentText" parentKey="title" text="" inherits="GameFontNormalSmall" justifyH="LEFT" justifyV="TOP">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="5" y="5"/>
+						<Anchor point="TOPRIGHT" x="0" y="5"/>
+					</Anchors>
+					<Color r="0.95" g="0.75" b="0.1"/>
+				</FontString>
+			</Layer>
+		</Layers>
+		<FontString inherits="GameFontWhite"/>
+		<Scripts>
+			<OnEscapePressed>
+				self:ClearFocus()
+			</OnEscapePressed>
+			<OnEditFocusGained>
+				if self.disabled then
+					self:ClearFocus();
+				else
+					self:HighlightText();
+				end
+			</OnEditFocusGained>
+			<OnEditFocusLost>
+				self:HighlightText(0,0);
+			</OnEditFocusLost>
+			<OnEnter>
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave>
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+		</Scripts>
+	</EditBox>
+
+	<!-- Titled edit box, TRP2 style, with help TT button -->
+	<EditBox name="TRP3_TitledHelpEditBox" inherits="TRP3_TitledEditBox" virtual="true">
+		<Frames>
+			<Button name="$parentHelp" parentKey="help" inherits="TRP3_HelpButton" hidden="true">
+				<Size x="14" y="14"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-2"/>
+				</Anchors>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnEditFocusGained>
+				if self.disabled then
+					self:ClearFocus();
+				else
+					self:HighlightText();
+				end
+				if self.help.titleText then
+					self.help:Show();
+				end
+			</OnEditFocusGained>
+			<OnEditFocusLost>
+				self:HighlightText(0,0);
+				self.help:Hide();
+			</OnEditFocusLost>
+		</Scripts>
+	</EditBox>
+
+	<CheckButton name="TRP3_CheckBox" checked="false" virtual="true">
+		<Size x="27" y="26"/>
+		<NormalTexture atlas="checkbox-minimal" useAtlasSize="true"/>
+		<PushedTexture atlas="checkbox-minimal" useAtlasSize="true"/>
+		<CheckedTexture atlas="checkmark-minimal" useAtlasSize="true"/>
+		<DisabledCheckedTexture atlas="checkmark-minimal-disabled" useAtlasSize="true"/>
+		<ButtonText parentKey="Text">
+			<Anchors>
+				<Anchor point="LEFT" relativePoint="RIGHT" x="5" y="0"/>
+			</Anchors>
+		</ButtonText>
+		<NormalFont style="GameFontNormalSmall"/>
+		<DisabledFont style="GameFontDisableSmall"/>
+		<Scripts>
+			<OnEnter function="TRP3_RefreshTooltipForFrame"/>
+			<OnLeave function="TRP3_HideTooltipForFrame"/>
+			<PostClick>
+				PlaySound(TRP3_InterfaceSounds.ButtonClick);
+			</PostClick>
+		</Scripts>
+	</CheckButton>
+
+	<Frame name="TRP3_TextAreaBase" mixin="TRP3_TextAreaBaseMixin" virtual="true" enableMouse="true">
+		<Frames>
+			<ScrollFrame parentKey="scroll" name="$parentScroll" inherits="ScrollFrameTemplate">
+				<KeyValues>
+					<KeyValue key="scrollBarTemplate" value="MinimalScrollBar" type="string"/>
+					<KeyValue key="scrollBarX" value="-12" type="number"/>
+					<KeyValue key="scrollBarTopY" value="-4" type="number"/>
+					<KeyValue key="scrollBarBottomY" value="4" type="number"/>
+					<KeyValue key="scrollBarHideIfUnscrollable" value="false" type="boolean"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="TOPLEFT" x="8" y="-6"/>
+					<Anchor point="BOTTOMRIGHT" x="-8" y="4"/>
+				</Anchors>
+				<ScrollChild>
+					<EditBox name="$parentText" mixin="TRP3_TextAreaBaseEditBoxMixin" parentKey="text" multiLine="true" enableMouse="false" autoFocus="false">
+						<Scripts>
+							<OnLoad method="OnLoad"/>
+							<OnCursorChanged method="OnCursorChanged"/>
+							<OnTextChanged method="OnTextChanged"/>
+							<OnEscapePressed method="OnEscapePressed"/>
+							<OnEditFocusGained method="OnEditFocusGained"/>
+							<OnEditFocusLost method="OnEditFocusLost"/>
+						</Scripts>
+						<FontString inherits="ChatFontNormal"/>
+					</EditBox>
+				</ScrollChild>
+			</ScrollFrame>
+			<Button name="$parentFocusDummy" parentKey="dummy">
+				<Anchors>
+					<Anchor point="TOP" x="0" y="5"/>
+					<Anchor point="BOTTOM" x="0" y="-5"/>
+					<Anchor point="LEFT" x="0" y="0"/>
+					<Anchor point="RIGHT" x="-10" y="0"/>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+						self:GetParent().scroll.text:SetFocus();
+					</OnClick>
+				</Scripts>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnShow method="OnShow"/>
+			<OnSizeChanged method="OnSizeChanged"/>
+		</Scripts>
+	</Frame>
+
+	<!-- Text area -->
+	<Frame name="TRP3_TextArea" inherits="TRP3_TextAreaBase" virtual="true" enableMouse="true">
+		<Frames>
+			<Frame parentKey="InsetFrame" inherits="InsetFrameTemplate3" setAllPoints="true" useParentLevel="true"/>
+		</Frames>
+	</Frame>
+
+	<!-- Color picker button -->
+	<Button name="TRP3_SearchButton" virtual="true" inherits="TRP3_IconButton">
+		<Scripts>
+			<OnLoad>
+				self:SetScale(0.8);
+				self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+				self.Icon:SetTexture("Interface\\MINIMAP\\TRACKING\\None");
+			</OnLoad>
+		</Scripts>
+	</Button>
+
+	<!-- Color picker button -->
+	<Button name="TRP3_ColorPickerButton" mixin="TRP3_ColorPickerButtonMixin" virtual="true">
+		<Size x="16" y="16"/>
+		<HighlightTexture parentKey="SwatchBgHighlight" alphaMode="ADD" file="Interface\SpellActivationOverlay\IconAlert">
+			<Size x="71" y="68"/>
+			<Anchors>
+				<Anchor point="TOPLEFT" x="-11" y="11"/>
+			</Anchors>
+			<TexCoords right="1" top="0.53" bottom="1"/>
+			<Color r="1" g="1" b="1" a="0.4"/>
+		</HighlightTexture>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="SwatchBg">
+					<Color r="1" g="1" b="1"/>
+				</Texture>
+			</Layer>
+			<Layer level="BORDER">
+				<Texture parentKey="Border" file="Interface\ACHIEVEMENTFRAME\UI-Achievement-IconFrame">
+					<Size x="45" y="45"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="-5" y="5"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="OVERLAY">
+				<Texture parentKey="Blink" file="Interface\Cooldown\star4" alpha="0" alphaMode="ADD">
+					<Size x="40" y="40"/>
+					<Anchors>
+						<Anchor point="CENTER"/>
+					</Anchors>
+					<Animations>
+						<AnimationGroup parentKey="Animate" looping="NONE">
+							<Alpha duration="0.4" toAlpha="1" fromAlpha="0" smoothing="IN" order="1"/>
+							<Rotation degrees="-45" duration="0.4" smoothing="IN" order="1"/>
+							<Alpha duration="0.4" toAlpha="0" fromAlpha="1" smoothing="OUT" startDelay="0.4" order="1"/>
+							<Rotation degrees="-45" duration="0.4" smoothing="OUT" startDelay="0.4" order="1"/>
+						</AnimationGroup>
+					</Animations>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnEnter"/>
+			<OnLeave method="OnLeave"/>
+			<PostClick method="PostClick"/>
+			<OnClick method="OnClick"/>
+		</Scripts>
+	</Button>
+
+	<Texture name="TRP3_HelpPlateArrowDown" file="Interface\TalentFrame\TalentFrame-Parts" virtual="true">
+		<Size x="53" y="21"/>
+		<TexCoords left="0.78515625" right="0.99218750" top="0.54687500" bottom="0.58789063"/>
+	</Texture>
+
+	<Texture name="TRP3_HelpPlateArrowUp" file="Interface\TalentFrame\TalentFrame-Parts" virtual="true">
+		<Size x="53" y="21"/>
+		<TexCoords left="0.78515625" right="0.99218750" bottom="0.54687500" top="0.58789063"/>
+	</Texture>
+
+	<Frame name="TRP3_GlowBorderTemplate" virtual="true">
+		<Size x="100" y="100"/>
+		<Layers>
+			<Layer level="BORDER">
+				<Texture parentKey="TopLeft" parentArray="Textures" file="Interface\Common\GlowBorder-Corner" alphaMode="ADD">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="-8" y="8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="TopRight" parentArray="Textures" file="Interface\Common\GlowBorder-Corner" alphaMode="ADD">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="8" y="8"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="0" bottom="1"/>
+				</Texture>
+				<Texture parentKey="BottomLeft" parentArray="Textures" file="Interface\Common\GlowBorder-Corner" alphaMode="ADD">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="BOTTOMLEFT" x="-8" y="-8"/>
+					</Anchors>
+					<TexCoords left="0" right="1" top="1" bottom="0"/>
+				</Texture>
+				<Texture parentKey="BottomRight" parentArray="Textures" file="Interface\Common\GlowBorder-Corner" alphaMode="ADD">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" x="8" y="-8"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="1" bottom="0"/>
+				</Texture>
+
+				<Texture parentKey="Top" parentArray="Textures" file="Interface\Common\GlowBorder-Top" alphaMode="ADD">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.TopRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Bottom" parentArray="Textures" file="Interface\Common\GlowBorder-Top" alphaMode="ADD">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.BottomLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+					<TexCoords left="0" right="1" top="1" bottom="0"/>
+				</Texture>
+
+				<Texture parentKey="Left" parentArray="Textures" file="Interface\Common\GlowBorder-Left" alphaMode="ADD">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopLeft" relativePoint="BOTTOMLEFT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomLeft" relativePoint="TOPRIGHT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Right" parentArray="Textures" file="Interface\Common\GlowBorder-Left" alphaMode="ADD">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopRight" relativePoint="BOTTOMLEFT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomRight" relativePoint="TOPRIGHT"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="0" bottom="1"/>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+
+	<Frame name="TRP3_ThinBorderTemplate" virtual="true">
+		<Size x="100" y="100"/>
+		<Layers>
+			<Layer level="BORDER">
+				<Texture parentKey="TopLeft" parentArray="Textures" file="Interface\Common\ThinBorder2-Corner">
+					<Size x="8" y="8"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="-3" y="3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="TopRight" parentArray="Textures" file="Interface\Common\ThinBorder2-Corner">
+					<Size x="8" y="8"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="3" y="3"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="0" bottom="1"/>
+				</Texture>
+				<Texture parentKey="BottomLeft" parentArray="Textures" file="Interface\Common\ThinBorder2-Corner">
+					<Size x="8" y="8"/>
+					<Anchors>
+						<Anchor point="BOTTOMLEFT" x="-3" y="-3"/>
+					</Anchors>
+					<TexCoords left="0" right="1" top="1" bottom="0"/>
+				</Texture>
+				<Texture parentKey="BottomRight" parentArray="Textures" file="Interface\Common\ThinBorder2-Corner">
+					<Size x="8" y="8"/>
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" x="3" y="-3"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="1" bottom="0"/>
+				</Texture>
+
+				<Texture parentKey="Top" parentArray="Textures" file="Interface\Common\ThinBorder2-Top">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.TopRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Bottom" parentArray="Textures" file="Interface\Common\ThinBorder2-Top">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.BottomLeft" relativePoint="TOPRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomRight" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+					<TexCoords left="0" right="1" top="1" bottom="0"/>
+				</Texture>
+
+				<Texture parentKey="Left" parentArray="Textures" file="Interface\Common\ThinBorder2-Left">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopLeft" relativePoint="BOTTOMLEFT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomLeft" relativePoint="TOPRIGHT"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="Right" parentArray="Textures" file="Interface\Common\ThinBorder2-Left">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TopRight" relativePoint="BOTTOMLEFT"/>
+						<Anchor point="BOTTOMRIGHT" relativeKey="$parent.BottomRight" relativePoint="TOPRIGHT"/>
+					</Anchors>
+					<TexCoords left="1" right="0" top="0" bottom="1"/>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+
+	<Frame name="TRP3_HelpPlateBox" inherits="TRP3_ThinBorderTemplate" mixin="HelpPlateBoxMixin" virtual="true" hidden="true">
+		<Size x="200" y="200"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="BG">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="0" y="0"/>
+						<Anchor point="BOTTOMRIGHT" x="0" y="0"/>
+					</Anchors>
+					<Color r="0" g="0" b="0" a="0.4"/>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+	<!-- Tutorial style hovered frame -->
+	<Frame name="TRP3_HoveredFrame" inherits="GlowBoxTemplate" virtual="true">
+		<Size x="220" y="100"/>
+		<Layers>
+			<Layer level="ARTWORK">
+				<Texture parentKey="ArrowUP" inherits="TRP3_HelpPlateArrowDown" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="TOP" relativePoint="BOTTOM" x="0" y="3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowDOWN" inherits="TRP3_HelpPlateArrowUp" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="BOTTOM" relativePoint="TOP" x="0" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowRIGHT" inherits="TRP3_HelpPlateArrowDown" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="RIGHT" relativePoint="LEFT" x="3" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowLEFT" inherits="TRP3_HelpPlateArrowUp" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnLoad>
+				SetClampedTextureRotation(self.ArrowLEFT, 270);
+				SetClampedTextureRotation(self.ArrowRIGHT, 90);
+			</OnLoad>
+		</Scripts>
+	</Frame>
+
+	<!-- More classic style hovered frame -->
+	<Frame name="TRP3_AltHoveredFrame" virtual="true" inherits="TRP3_DialogBackdropTemplate">
+		<KeyValues>
+			<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_GOLD" type="global"/>
+		</KeyValues>
+		<Size x="220" y="100"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" file="Interface\Collections\CollectionsBackgroundTile" horizTile="true" vertTile="true">
+					<Size x="256" y="256"/>
+					<Anchors>
+						<Anchor point="TOP" x="0" y="-5"/>
+						<Anchor point="BOTTOM" x="0" y="5"/>
+						<Anchor point="LEFT" x="5" y="0"/>
+						<Anchor point="RIGHT" x="-5" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<Texture parentKey="ArrowUP" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="TOP" relativePoint="BOTTOM" x="0" y="3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowDOWN" inherits="HelpPlateArrowUP" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="BOTTOM" relativePoint="TOP" x="0" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowRIGHT" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="RIGHT" relativePoint="LEFT" x="3" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowLEFT" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+
+				<Texture parentKey="BGCornerTopLeft" atlas="collections-background-corner" useAtlasSize="false">
+					<Size x="50" y="50"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="9" y="-8"/>
+					</Anchors>
+				</Texture>
+
+				<Texture parentKey="BGCornerTopRight" atlas="collections-background-corner" useAtlasSize="false">
+					<Size x="50" y="50"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-9" y="-8"/>
+					</Anchors>
+					<TexCoords left="1.0" right="0.0" top="0.0" bottom="1.0"/>
+				</Texture>
+
+				<Texture parentKey="BGCornerBottomLeft" atlas="collections-background-corner" useAtlasSize="false">
+					<Size x="50" y="50"/>
+					<Anchors>
+						<Anchor point="BOTTOMLEFT" x="9" y="8"/>
+					</Anchors>
+					<TexCoords left="0.0" right="1.0" top="1.0" bottom="0.0"/>
+				</Texture>
+
+				<Texture parentKey="BGCornerBottomRight" atlas="collections-background-corner" useAtlasSize="false">
+					<Size x="50" y="50"/>
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" x="-9" y="8"/>
+					</Anchors>
+					<TexCoords left="1.0" right="0.0" top="1.0" bottom="0.0"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnLoad inherit="prepend">
+				SetClampedTextureRotation(self.ArrowLEFT, 270);
+				SetClampedTextureRotation(self.ArrowRIGHT, 90);
+			</OnLoad>
+		</Scripts>
+		<Animations>
+			<AnimationGroup parentKey="showAnimationFromRight">
+				<Translation offsetX="-10"  duration="0"/>
+				<Translation offsetX="10" duration="0.2" smoothing="OUT"/>
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.3" smoothing="OUT"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="showAnimationFromLeft">
+				<Translation offsetX="10"  duration="0"/>
+				<Translation offsetX="-10" duration="0.2" smoothing="OUT"/>
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.3" smoothing="OUT"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="showAnimationFromTop">
+				<Translation offsetY="10"  duration="0"/>
+				<Translation offsetY="-10" duration="0.2" smoothing="OUT"/>
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.3" smoothing="OUT"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="showAnimationFromBottom">
+				<Translation offsetY="-10"  duration="0"/>
+				<Translation offsetY="10" duration="0.2" smoothing="OUT"/>
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.3" smoothing="OUT"/>
+			</AnimationGroup>
+		</Animations>
+	</Frame>
+
+	<!-- Resize button -->
+	<Button name="TRP3_ResizeButton" inherits="TRP3_RedButtonResizeArtTemplate" virtual="true">
+		<Size x="24" y="24"/>
+		<Scripts>
+			<OnLoad inherit="prepend">
+				TRP3_API.ui.frame.initResize(self);
+			</OnLoad>
+		</Scripts>
+	</Button>
+
+	<Slider name="TRP3_Scrollbar" virtual="true">
+		<Size x="18" y="0"/>
+		<Anchors>
+			<Anchor point="TOP" x="0" y="-15"/>
+			<Anchor point="RIGHT" x="0" y="0"/>
+			<Anchor point="BOTTOM" x="0" y="12"/>
+		</Anchors>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="trackBackground">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="0" y="10"/>
+						<Anchor point="BOTTOMRIGHT" x="0" y="-10"/>
+					</Anchors>
+					<Color r="0" g="0" b="0" a="0.5"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="upButton" inherits="UIPanelScrollUpButtonTemplate">
+				<Anchors>
+					<Anchor point="TOP" x="0" y="12"/>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+						local slider = self:GetParent();
+						if slider:IsEnabled() then
+							slider:SetValue(slider:GetValue() - 1);
+							PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON);
+						else
+							self:Disable();
+						end
+					</OnClick>
+				</Scripts>
+			</Button>
+			<Button parentKey="downButton" inherits="UIPanelScrollDownButtonTemplate">
+				<Anchors>
+					<Anchor point="BOTTOM" x="0" y="-12"/>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+						local slider = self:GetParent();
+						if slider:IsEnabled() then
+							slider:SetValue(slider:GetValue() + 1);
+							PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON);
+						else
+							self:Disable();
+						end
+					</OnClick>
+				</Scripts>
+			</Button>
+		</Frames>
+		<ThumbTexture parentKey="thumbTexture" inherits="UIPanelScrollBarButton" file="Interface\Buttons\UI-ScrollBar-Knob">
+			<Size x="18" y="24"/>
+			<TexCoords left="0.20" right="0.80" top="0.125" bottom="0.875"/>
+		</ThumbTexture>
+		<Scripts>
+			<OnLoad>
+				self:SetMinMaxValues(0, 6);
+				self:SetValueStep(1);
+				self:SetOrientation("VERTICAL");
+			</OnLoad>
+		</Scripts>
+	</Slider>
+	<Frame name="TRP3_InnerFrame" virtual="true">
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture file="Interface\DialogFrame\UI-DialogBox-Background" horizTile="true" vertTile="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="TOPLEFT" x="0" y="0"/>
+						<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT" x="0" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="BORDER" textureSubLevel="-5">
+				<Texture name="$parentInsetBotLeftCorner" inherits="UI-Frame-InnerBotLeftCorner" parentKey="InsetBorderBottomLeft">
+					<Anchors>
+						<Anchor point="BOTTOMLEFT"  x="-3" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture name="$parentInsetBotRightCorner" inherits="UI-Frame-InnerBotRight" parentKey="InsetBorderBottomRight">
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT"  x="3" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture name="$parentInsetBottomBorder" inherits="_UI-Frame-InnerBotTile" parentKey="InsetBorderBottom">
+					<Anchors>
+						<Anchor point="BOTTOMLEFT" relativeTo="$parentInsetBotLeftCorner" relativePoint="BOTTOMRIGHT"/>
+						<Anchor point="BOTTOMRIGHT" relativeTo="$parentInsetBotRightCorner" relativePoint="BOTTOMLEFT"/>
+					</Anchors>
+				</Texture>
+				<Texture name="$parentInsetLeftBorder" inherits="!UI-Frame-InnerLeftTile" parentKey="InsetBorderLeft">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="-3" y="0"/>
+						<Anchor point="BOTTOMLEFT" relativeTo="$parentInsetBotLeftCorner" relativePoint="TOPLEFT"/>
+					</Anchors>
+				</Texture>
+				<Texture name="$parentInsetRightBorder" inherits="!UI-Frame-InnerRightTile" parentKey="InsetBorderRight">
+					<Anchors>
+						<Anchor point="TOPRIGHT"  x="3" y="0"/>
+						<Anchor point="BOTTOMRIGHT" relativeTo="$parentInsetBotRightCorner" relativePoint="TOPRIGHT"/>
+					</Anchors>
+				</Texture>
+				<Texture name="$parentInsetTopBorder" inherits="_UI-Frame-InnerTopTile" parentKey="InsetBorderBottom">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeTo="$parentInsetLeftBorder" relativePoint="TOPLEFT"/>
+						<Anchor point="TOPRIGHT" relativeTo="$parentInsetRightBorder" relativePoint="TOPRIGHT"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+	<Frame name="TRP3_TitledDropdown" inherits="TRP3_DropdownButtonTemplate" enableMouse="true" virtual="true">
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString name="$parentTitle" parentKey="title" text="" inherits="GameFontNormalSmall" justifyH="LEFT" justifyV="TOP">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="10" y="8"/>
+						<Anchor point="TOPRIGHT" x="-10" y="8"/>
+					</Anchors>
+					<Color r="0.95" g="0.75" b="0.1"/>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnEnter inherit="prepend">
+				TRP3_RefreshTooltipForFrame(self);
+			</OnEnter>
+			<OnLeave inherit="prepend">
+				TRP3_MainTooltip:Hide();
+			</OnLeave>
+		</Scripts>
+	</Frame>
+
+	<Frame name="TRP3_StaticPopUpCopyDropdownTemplate" hidden="true" frameStrata="FULLSCREEN_DIALOG" enableMouse="true" virtual="true">
+		<Anchors>
+			<Anchor point="CENTER" y="30" />
+		</Anchors>
+		<Size x="360" y="160" />
+		<Layers>
+			<Layer>
+				<FontString parentKey="Text" inherits="GameFontHighlight">
+					<Anchors>
+						<Anchor point="TOP" relativePoint="TOP" y="-25" />
+						<Anchor point="LEFT" x="35" />
+						<Anchor point="RIGHT" x="-35" />
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="CloseButton" inherits="TRP3_RedButtonCloseArtTemplate">
+				<Size x="24" y="24"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-5" y="-5"/>
+				</Anchors>
+				<Scripts>
+					<OnClick function="HideParentPanel"/>
+				</Scripts>
+			</Button>
+			<EditBox parentKey="CopyText">
+				<Anchors>
+					<Anchor point="LEFT" x="35" />
+					<Anchor point="RIGHT" x="-50" />
+					<Anchor point="TOP" relativeKey="$parent.Text" relativePoint="BOTTOM" y="-10" />
+				</Anchors>
+				<Size y="32" />
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="Left" file="Interface\ChatFrame\UI-ChatInputBorder-Left2">
+							<Size x="32" y="32" />
+							<Anchors>
+								<Anchor point="LEFT" x="-10" y="0" />
+							</Anchors>
+						</Texture>
+						<Texture parentKey="Right" file="Interface\ChatFrame\UI-ChatInputBorder-Right2">
+							<Size x="32" y="32" />
+							<Anchors>
+								<Anchor point="RIGHT" x="10" y="0" />
+							</Anchors>
+						</Texture>
+						<Texture parentKey="Mid" file="Interface\ChatFrame\UI-ChatInputBorder-Mid2" horizTile="true">
+							<Size x="0" y="32" />
+							<Anchors>
+								<Anchor point="TOPLEFT" relativeKey="$parent.Left" relativePoint="TOPRIGHT">
+									<Offset x="0" y="0" />
+								</Anchor>
+								<Anchor point="TOPRIGHT" relativeKey="$parent.Right" relativePoint="TOPLEFT">
+									<Offset x="0" y="0" />
+								</Anchor>
+							</Anchors>
+						</Texture>
+					</Layer>
+				</Layers>
+				<FontString inherits="ChatFontNormal" setAllPoints="true" />
+			</EditBox>
+			<Button parentKey="DropdownButton" motionScriptsWhileDisabled="true" >
+				<Size x="32" y="32"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativePoint="TOPRIGHT" relativeKey="$parent.CopyText.Right">
+						<Offset x="-10" y="0" />
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnEnter>
+						ExecuteFrameScript(self:GetParent(), "OnEnter");
+					</OnEnter>
+					<OnLeave>
+						ExecuteFrameScript(self:GetParent(), "OnLeave");
+					</OnLeave>
+				</Scripts>
+				<NormalTexture parentKey="NormalTexture" file="Interface\ChatFrame\UI-ChatIcon-ScrollDown-Up">
+					<Size x="32" y="32"/>
+					<Anchors>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</NormalTexture>
+				<PushedTexture parentKey="PushedTexture" file="Interface\ChatFrame\UI-ChatIcon-ScrollDown-Down">
+					<Size x="32" y="32"/>
+					<Anchors>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</PushedTexture>
+				<DisabledTexture parentKey="DisabledTexture" file="Interface\ChatFrame\UI-ChatIcon-ScrollDown-Disabled">
+					<Size x="32" y="32"/>
+					<Anchors>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</DisabledTexture>
+				<HighlightTexture parentKey="HighlightTexture" file="Interface\Buttons\UI-Common-MouseHilight" alphaMode="ADD">
+					<Size x="32" y="32"/>
+					<Anchors>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+				</HighlightTexture>
+			</Button>
+			<Button parentKey="Button">
+				<Anchors>
+					<Anchor point="BOTTOM" relativePoint="BOTTOM" y="20" />
+				</Anchors>
+				<Size x="128" y="21" />
+				<ButtonText parentKey="Text">
+					<Anchors>
+						<Anchor point="CENTER">
+							<Offset x="0" y="1" />
+						</Anchor>
+					</Anchors>
+				</ButtonText>
+				<NormalTexture file="Interface\Buttons\UI-DialogBox-Button-Up">
+					<TexCoords left="0.0" right="1.0" top="0.0" bottom="0.71875" />
+				</NormalTexture>
+				<PushedTexture file="Interface\Buttons\UI-DialogBox-Button-Down">
+					<TexCoords left="0.0" right="1.0" top="0.0" bottom="0.71875" />
+				</PushedTexture>
+				<DisabledTexture file="Interface\Buttons\UI-DialogBox-Button-Disabled">
+					<TexCoords left="0.0" right="1.0" top="0.0" bottom="0.71875" />
+				</DisabledTexture>
+				<HighlightTexture file="Interface\Buttons\UI-DialogBox-Button-Highlight" alphaMode="ADD">
+					<TexCoords left="0.0" right="1.0" top="0.0" bottom="0.71875" />
+				</HighlightTexture>
+				<NormalFont style="GameFontNormal" />
+				<DisabledFont style="GameFontDisable" />
+				<HighlightFont style="GameFontHighlight" />
+				<Scripts>
+					<OnClick>
+						HideParentPanel(self);
+					</OnClick>
+				</Scripts>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad>
+				-- 9.x: Set backdrop at load time as the XML Backdrop element
+				--      is no longer supported. A mixin could be used, but
+				--      this is the simplest case for now that should work
+				--      on all clients.
+
+				if BackdropTemplateMixin then
+				Mixin(self, BackdropTemplateMixin);
+				self:SetScript("OnSizeChanged", self.OnBackdropSizeChanged);
+				BackdropTemplateMixin.OnBackdropLoaded(self);
+				end
+
+				self:SetBackdrop(BACKDROP_DIALOG_32_32 or {
+				bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+				tile = true,
+				tileEdge = true,
+				tileSize = 32,
+				edgeSize = 32,
+				insets = { left = 11, right = 12, top = 12, bottom = 11 },
+				});
+			</OnLoad>
+		</Scripts>
+	</Frame>
+
+	<EditBox name="TRP3_ReadOnlyEditBoxTemplate" mixin="TRP3_ReadOnlyEditBoxMixin" virtual="true">
+		<Scripts>
+			<OnChar method="OnChar"/>
+		</Scripts>
+	</EditBox>
+
+	<EditBox name="TRP3_FocusHighlightEditBoxTemplate" mixin="TRP3_FocusHighlightEditBoxMixin" virtual="true">
+		<Scripts>
+			<OnEditFocusGained method="OnEditFocusGained"/>
+			<OnEditFocusLost method="OnEditFocusLost"/>
+		</Scripts>
+	</EditBox>
+
+	<EditBox name="TRP3_EscapeSanitizedEditBoxTemplate" mixin="TRP3_EscapeSanitizedEditBoxMixin" virtual="true"/>
+
+	<!-- Reorder button -->
+	<Button name="TRP3_ReorderButtonTemplate" virtual="true">
+		<Size x="36" y="39"/>
+		<NormalTexture file="Interface/AddOns/totalRP3/Resources/UI/ui-button-reorder">
+			<TexCoords left="0" right="0.75" top="0" bottom="0.8125"/>
+		</NormalTexture>
+		<PushedTexture file="Interface/AddOns/totalRP3/Resources/UI/ui-button-reorder-down">
+			<TexCoords left="0" right="0.75" top="0" bottom="0.8125"/>
+		</PushedTexture>
+		<HighlightTexture inherits="UIPanelButtonHighlightTexture">
+			<Anchors>
+				<Anchor point="TOPLEFT" x="2" y="-2"/>
+				<Anchor point="BOTTOMRIGHT" x="-2" y="2"/>
+			</Anchors>
+		</HighlightTexture>
+	</Button>
+</Ui>

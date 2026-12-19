@@ -1,0 +1,88 @@
+-- Collared: what a master can do to a slave, as both the main window and
+-- the control bar offer it. Every action says "Can't: ..." in chat when
+-- Collared won't do it (the collar is off, too fast...).
+
+local ns = Collared
+local UI = ns.UI
+local A = {}
+ns.MasterActions = A
+
+A.EMOTE_TIP = "Shift-click an emote to aim it at you."
+
+function A.Try(ok, why)
+    if ok == false and why then ns:Print("Can't: " .. why .. ".") end
+    return ok, why   -- (windows can show the why too; everyone else ignores it)
+end
+
+function A.Tug(b) A.Try(ns.Leash:Tug(b)) end
+function A.ToggleLeash(b) ns.Leash:SetClipped(b, not (b.leash and b.leash.on)) end
+function A.ToggleGag(b) ns.Gag:Set(b, not (b.gag and b.gag.on)) end
+function A.Command(b, name) A.Try(ns.Control:Command(b, name)) end
+function A.Settings(b) ns.BondSettings:Open(b) end
+function A.Spank(b) ns.SpankWindow:Open(b) end
+function A.Weights(b) ns.WeightsWindow:Open(b) end
+function A.Dress(b) ns.DressWindow:Open(b) end
+
+function A.Inspect(b)
+    if A.Try(ns.Control:Inspect(b)) then ns.InspectWindow:Open(b) end
+end
+
+-- Take opens the inspect window (asking for their bags if it hasn't yet).
+function A.Take(b)
+    ns.InspectWindow:Open(b)
+    if not ns.Control.inspect[b.id] then ns.Control:Inspect(b) end
+end
+
+function A.CommandMenu(anchor, b)
+    local items = {}
+    for _, c in ipairs(ns.Control:CommandList(b)) do local c = c
+        table.insert(items, { label = c.name, fn = function() A.Command(b, c.name) end })
+    end
+    UI:Menu(anchor, items)
+end
+
+function A.EmoteMenu(anchor, b)
+    local items = {}
+    for _, e in ipairs(ns.Control.EMOTES) do local e = e
+        table.insert(items, { label = e[2], fn = function() A.Try(ns.Control:ForceEmote(b, e[1], IsShiftKeyDown())) end })
+    end
+    UI:Menu(anchor, items)
+end
+
+-- Strip: everything visible, or one piece (named from the last Inspect,
+-- when there was one; pieces it showed empty aren't offered). Then
+-- dressing: everything back on, or the Dress panel for any piece.
+function A.StripMenu(anchor, b)
+    local items = { { label = "Everything visible", fn = function() A.Try(ns.Strip:Order(b, "all")) end } }
+    local seen = ns.Control.inspect[b.id]
+    local worn
+    if seen and seen.gear then
+        worn = {}
+        for _, g in ipairs(seen.gear) do worn[g.s] = g.id end
+    end
+    for _, s in ipairs(ns.Strip.SLOTS) do local s = s
+        if not worn or worn[s[1]] then
+            local item = worn and worn[s[1]]
+            local name = item and ns.ItemName(item)
+            table.insert(items, { label = s[2] .. (name and ("  |cffa89f8d" .. name .. "|r") or ""),
+                fn = function() A.Try(ns.Strip:Order(b, { s[1] })) end })
+        end
+    end
+    table.insert(items, { label = "|cff9fd98aPut it all back on|r", fn = function() A.Try(ns.Strip:Dress(b)) end })
+    table.insert(items, { label = "|cff9fd98aDress from their bags...|r", fn = function() A.Dress(b) end })
+    UI:Menu(anchor, items)
+end
+
+-- Button labels that follow the bond's state.
+function A.LeashLabel(b, on, off) return (b.leash and b.leash.on) and on or off end
+function A.GagLabel(b) return (b.gag and b.gag.on) and "Ungag" or "Gag" end
+
+-- Enables the buttons that need the collar on, and Tug only when a tug can
+-- happen (its tooltip says why not).
+function A.UpdateButtons(b, needCollar, tug)
+    local active = ns.Bonds:Active(b)
+    for _, btn in ipairs(needCollar) do if active then btn:Enable() else btn:Disable() end end
+    local canTug, why = ns.Leash:CanTug(b)
+    if canTug then tug:Enable() else tug:Disable() end
+    tug.tip = (not canTug) and ("Can't tug: " .. tostring(why) .. ".") or nil
+end

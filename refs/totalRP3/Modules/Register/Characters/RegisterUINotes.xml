@@ -1,0 +1,109 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../../totalRP3.xsd">
+
+	<!-- Register Notes panel -->
+	<Frame name="TRP3_RegisterNotesTemplate" virtual="true" inherits="TRP3_TooltipBackdropEdgeTemplate">
+		<KeyValues>
+			<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_CREAMY_BROWN" type="global"/>
+		</KeyValues>
+		<Frames>
+			<Frame parentKey="Background" inherits="TRP3_PageBackgroundParchment">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="4" y="-4"/>
+					<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+				</Anchors>
+			</Frame>
+			<Frame name="TRP3_RegisterNotesView">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="10" y="-20"/>
+					<Anchor point="TOPRIGHT" x="-10" y="-20"/>
+					<Anchor point="BOTTOM" x="0" y="10"/>
+				</Anchors>
+				<Frames>
+					<Frame name="TRP3_RegisterNotesViewContainer" inherits="TRP3_GroupBoxTemplate">
+						<KeyValues>
+							<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_CREAMY_BROWN" type="global"/>
+						</KeyValues>
+						<Anchors>
+							<Anchor point="TOPLEFT" x="0" y="0"/>
+							<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+						</Anchors>
+						<Layers>
+							<Layer level="OVERLAY">
+								<FontString parentKey="Notice" inherits="GameFontHighlightSmall" justifyH="LEFT">
+									<Size x="0" y="15"/>
+									<Anchors>
+										<Anchor point="TOP" x="0" y="-15"/>
+										<Anchor point="LEFT" x="15" y="0"/>
+										<Anchor point="RIGHT" x="-15" y="0"/>
+									</Anchors>
+								</FontString>
+							</Layer>
+						</Layers>
+						<Frames>
+							<Frame name="TRP3_RegisterNotesViewProfile" inherits="TRP3_InsetScrollingEditBoxTemplate">
+								<Anchors>
+									<Anchor point="TOP" x="0" y="-40"/>
+									<Anchor point="LEFT" x="10" y="0"/>
+									<Anchor point="RIGHT" x="-10" y="0"/>
+									<Anchor point="BOTTOM" relativePoint="CENTER" x="0" y="-8"/>
+								</Anchors>
+								<Layers>
+									<Layer level="OVERLAY">
+										<FontString parentKey="Title" text="[title]" inherits="GameFontNormalSmall" justifyH="LEFT">
+											<Anchors>
+												<Anchor point="TOPLEFT" x="15" y="10"/>
+												<Anchor point="TOPRIGHT" x="-15" y="10"/>
+											</Anchors>
+											<Color r="0.95" g="0.75" b="0.1"/>
+										</FontString>
+									</Layer>
+								</Layers>
+								<Frames>
+									<Button parentKey="HelpButton" inherits="TRP3_HelpButton">
+										<Size x="14" y="14"/>
+										<Anchors>
+											<Anchor point="TOPRIGHT" x="0" y="13"/>
+										</Anchors>
+									</Button>
+								</Frames>
+							</Frame>
+							<Frame name="TRP3_RegisterNotesViewAccount" inherits="TRP3_InsetScrollingEditBoxTemplate">
+								<Size x="235" y="0"/>
+								<Anchors>
+									<Anchor point="BOTTOM" x="0" y="10"/>
+									<Anchor point="LEFT" x="10" y="0"/>
+									<Anchor point="RIGHT" x="-10" y="0"/>
+									<Anchor point="TOP" relativePoint="CENTER" x="0" y="-27"/>
+								</Anchors>
+								<Layers>
+									<Layer level="OVERLAY">
+										<FontString parentKey="Title" text="[title]" inherits="GameFontNormalSmall" justifyH="LEFT">
+											<Anchors>
+												<Anchor point="TOPLEFT" x="15" y="10"/>
+												<Anchor point="TOPRIGHT" x="-15" y="10"/>
+											</Anchors>
+											<Color r="0.95" g="0.75" b="0.1"/>
+										</FontString>
+									</Layer>
+								</Layers>
+								<Frames>
+									<Button parentKey="HelpButton" inherits="TRP3_HelpButton">
+										<Size x="14" y="14"/>
+										<Anchors>
+											<Anchor point="TOPRIGHT" x="0" y="13"/>
+										</Anchors>
+									</Button>
+								</Frames>
+							</Frame>
+						</Frames>
+					</Frame>
+				</Frames>
+			</Frame>
+		</Frames>
+	</Frame>
+</Ui>

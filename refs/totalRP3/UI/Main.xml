@@ -1,0 +1,387 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../totalRP3.xsd">
+
+	<Button name="TRP3_TutorialButton" virtual="true" frameStrata="DIALOG" hidden="true">
+		<Size x="46" y="46"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<Texture file="Interface\common\help-i" setAllPoints="true"/>
+			</Layer>
+		</Layers>
+		<HighlightTexture alphaMode="ADD" file="Interface\Minimap\UI-Minimap-ZoomButton-Highlight">
+			<Size x="46" y="46"/>
+			<Anchors>
+				<Anchor point="CENTER" x="-1" y="-1"/>
+			</Anchors>
+		</HighlightTexture>
+	</Button>
+
+	<Frame name="TRP3_TutorialTooltip" inherits="GlowBoxTemplate" parent="UIParent" hidden="true" frameStrata="FULLSCREEN_DIALOG">
+		<Size x="220" y="100"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Text" inherits="GameFontHighlightLeft">
+					<Size x="190" y="0"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="15" y="-15"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+			<Layer level="ARTWORK">
+				<Texture parentKey="ArrowUP" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="TOP" relativePoint="BOTTOM" x="0" y="3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowDOWN" inherits="HelpPlateArrowUP" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="BOTTOM" relativePoint="TOP" x="0" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowRIGHT" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="RIGHT" relativePoint="LEFT" x="3" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowLEFT" inherits="HelpPlateArrowDOWN" hidden="true">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="BORDER">
+				<Texture parentKey="ArrowGlowUP" inherits="HelpPlateArrow-GlowDOWN" hidden="true" alphaMode="ADD" alpha="0.5">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="TOP" relativePoint="BOTTOM" x="0" y="3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowGlowDOWN" inherits="HelpPlateArrow-GlowUP" hidden="true" alphaMode="ADD" alpha="0.5">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="BOTTOM" relativePoint="TOP" x="0" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowGlowRIGHT" inherits="HelpPlateArrow-GlowDOWN" hidden="true" alphaMode="ADD" alpha="0.5">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="RIGHT" relativePoint="LEFT" x="3" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="ArrowGlowLEFT" inherits="HelpPlateArrow-GlowDOWN" hidden="true" alphaMode="ADD" alpha="0.5">
+					<Size x="53" y="21"/>
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnLoad>
+				self.Text:SetSpacing(4);
+				SetClampedTextureRotation(self.ArrowLEFT, 270);
+				SetClampedTextureRotation(self.ArrowRIGHT, 90);
+				SetClampedTextureRotation(self.ArrowGlowLEFT, 270);
+				SetClampedTextureRotation(self.ArrowGlowRIGHT, 90);
+			</OnLoad>
+			<OnShow>
+				self:SetHeight(self.Text:GetHeight()+30);
+			</OnShow>
+		</Scripts>
+	</Frame>
+
+	<Frame name="TRP3_MainFrame" mixin="TRP3_MainFrameLayoutMixin" parent="UIParent" toplevel="true" enableMouse="true" clampedToScreen="true" hidden="true" movable="true" dontSavePosition="true" frameBuffer="true">
+		<Size x="840" y="600"/>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-neutral-background" horizTile="true" vertTile="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="4" y="-4"/>
+						<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+					</Anchors>
+					<Color r="0.6" g="0.6" b="0.6"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Backdrop" inherits="TooltipBorderBackdropTemplate" setAllPoints="true">
+				<KeyValues>
+					<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_CREAMY_BROWN" type="global"/>
+				</KeyValues>
+				<Layers>
+					<Layer level="BORDER" textureSubLevel="-3">
+						<Texture parentKey="LeftWoodBorder" file="Interface\AddOns\totalRP3\Resources\UI\!ui-frame-wooden-border" vertTile="true">
+							<Size x="22"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" x="4" y="-4"/>
+								<Anchor point="BOTTOMLEFT" x="4" y="4"/>
+							</Anchors>
+							<Color r="1" g="0.8" b="0.8"/>
+							<TexCoords left="0.0078125" right="0.2265625"/>
+						</Texture>
+						<Texture parentKey="RightWoodBorder" file="Interface\AddOns\totalRP3\Resources\UI\!ui-frame-wooden-border" vertTile="true">
+							<Size x="22"/>
+							<Anchors>
+								<Anchor point="TOPRIGHT" x="-4" y="-4"/>
+								<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+							</Anchors>
+							<Color r="1" g="0.8" b="0.8"/>
+							<TexCoords left="0.2265625" right="0.0078125"/>
+						</Texture>
+					</Layer>
+					<Layer level="BORDER" textureSubLevel="-2">
+						<Texture parentKey="TopWoodBorder" file="Interface\AddOns\totalRP3\Resources\UI\_ui-frame-wooden-border" horizTile="true">
+							<Size y="22"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" x="4" y="-4"/>
+								<Anchor point="TOPRIGHT" x="-4" y="-4"/>
+							</Anchors>
+							<Color r="1" g="0.8" b="0.8"/>
+							<TexCoords top="0.484375" bottom="0.921875"/>
+						</Texture>
+						<Texture parentKey="BottomWoodBorder" file="Interface\AddOns\totalRP3\Resources\UI\_ui-frame-wooden-border" horizTile="true">
+							<Size y="22"/>
+							<Anchors>
+								<Anchor point="BOTTOMLEFT" x="4" y="4"/>
+								<Anchor point="BOTTOMRIGHT" x="-4" y="4"/>
+							</Anchors>
+							<Color r="1" g="0.8" b="0.8"/>
+							<TexCoords top="0.015625" bottom="0.453125"/>
+						</Texture>
+					</Layer>
+				</Layers>
+			</Frame>
+
+			<!-- RIGHT PART : Place for content. Needs to be defined first as the menu scroll invokes OnSizeChanged. -->
+			<Frame name="TRP3_MainFramePageContainer" useParentLevel="true">
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-20" y="-20"/>
+					<Anchor point="BOTTOMRIGHT" x="-20" y="20"/>
+					<Anchor point="LEFT" x="215" y="0"/>
+				</Anchors>
+			</Frame>
+
+			<!-- LEFT PART : Menu -->
+			<ScrollFrame name="TRP3_MainFrameMenuScroll" inherits="ScrollFrameTemplate">
+				<KeyValues>
+					<KeyValue key="scrollBarTemplate" value="MinimalScrollBar" type="string"/>
+					<KeyValue key="scrollBarX" value="8" type="number"/>
+					<KeyValue key="scrollBarTopY" value="0" type="number"/>
+					<KeyValue key="scrollBarBottomY" value="4" type="number"/>
+					<KeyValue key="scrollBarHideIfUnscrollable" value="true" type="boolean"/>
+				</KeyValues>
+				<Size x="175" y="0"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" x="20" y="-24"/>
+					<Anchor point="BOTTOM" y="24"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="Background" file="Interface\AddOns\totalRP3\Resources\UI\ui-frame-neutral-background" horizTile="true" vertTile="true">
+							<Color r="0.6" g="0.6" b="0.6"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" x="-8" y="8"/>
+								<Anchor point="BOTTOMRIGHT" x="8" y="-8"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+					<Layer level="BORDER" textureSubLevel="-3">
+						<Texture parentKey="SidebarWoodBorder" file="Interface\AddOns\totalRP3\Resources\UI\!ui-frame-wooden-border" vertTile="true">
+							<Size x="24"/>
+							<Anchors>
+								<Anchor point="TOP" y="20"/>
+								<Anchor point="LEFT" x="179"/>
+								<Anchor point="BOTTOM" y="-20"/>
+							</Anchors>
+							<Color r="1" g="0.8" b="0.8"/>
+							<TexCoords left="0.0078125" right="0.2265625"/>
+						</Texture>
+					</Layer>
+					<Layer level="ARTWORK">
+						<Texture parentKey="SidebarLogo" mixin="TRP3_SidebarLogoMixin" file="Interface\AddOns\totalRP3\Resources\UI\ui-sidebar-logo">
+							<Size x="112" y="112"/>
+							<Anchors>
+								<Anchor point="BOTTOM" y="30"/>
+							</Anchors>
+							<Color r="0.5" g="0.4" b="0.3" a="0.5"/>
+							<Scripts>
+								<OnLoad method="OnLoad"/>
+								<OnShow method="OnShow"/>
+							</Scripts>
+						</Texture>
+					</Layer>
+				</Layers>
+				<ScrollChild>
+					<Frame name="TRP3_MainFrameMenuContainer">
+						<Size x="195" y="10"/>
+					</Frame>
+				</ScrollChild>
+				<Frames>
+					<Button name="TRP3_MainTutorialButton">
+						<Size x="46" y="46"/>
+						<Anchors>
+							<Anchor point="BOTTOMLEFT" x="70" y="-15"/>
+						</Anchors>
+						<Layers>
+							<Layer level="BACKGROUND">
+								<Texture parentKey="I" file="Interface\common\help-i">
+									<Size x="46" y="46"/>
+									<Anchors>
+										<Anchor point="CENTER"/>
+									</Anchors>
+								</Texture>
+							</Layer>
+							<Layer level="BORDER">
+								<Texture parentKey="Ring" file="Interface\Minimap\MiniMap-TrackingBorder">
+									<Size x="64" y="64"/>
+									<Anchors>
+										<Anchor point="CENTER" x="12" y="-13"/>
+									</Anchors>
+								</Texture>
+							</Layer>
+						</Layers>
+						<HighlightTexture alphaMode="ADD" file="Interface\Minimap\UI-Minimap-ZoomButton-Highlight">
+							<Size x="46" y="46"/>
+							<Anchors>
+								<Anchor point="CENTER" x="-1" y="1"/>
+							</Anchors>
+						</HighlightTexture>
+						<Scripts>
+							<PostClick>
+								PlaySound(TRP3_InterfaceSounds.ButtonClick);
+							</PostClick>
+						</Scripts>
+					</Button>
+				</Frames>
+			</ScrollFrame>
+
+			<!-- RIGHT PART : STATIC POPUP : blocking access to content behind it -->
+			<Frame name="TRP3_PopupsFrame" frameStrata="DIALOG" enableMouse="true" hidden="true" inherits="TRP3_OverlayBackdropTemplate">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="211" y="-18"/>
+					<Anchor point="BOTTOMRIGHT" x="-18" y="18"/>
+				</Anchors>
+			</Frame>
+
+			<!-- Update alert popup -->
+			<Frame name="TRP3_UpdateFrame" frameStrata="DIALOG" enableMouse="true" hidden="true" inherits="TRP3_OverlayBackdropTemplate">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="211" y="-18"/>
+					<Anchor point="BOTTOMRIGHT" x="-18" y="18"/>
+				</Anchors>
+
+				<Frames>
+					<Frame parentKey="popup" inherits="TRP3_AltHoveredFrame">
+						<Size x="0" y="200"/>
+						<Anchors>
+							<Anchor point="RIGHT" x="-50" y="0"/>
+							<Anchor point="LEFT" x="50" y="0"/>
+						</Anchors>
+						<Layers>
+							<Layer level="OVERLAY">
+								<FontString parentKey="title" inherits="GameFontHighlightLarge" justifyH="CENTER">
+									<Size x="0" y="20" />
+									<Anchors>
+										<Anchor point="TOPLEFT" x="5" y="-15"/>
+										<Anchor point="TOPRIGHT" x="-5" y="-15"/>
+									</Anchors>
+								</FontString>
+								<FontString parentKey="text" inherits="GameFontNormal" justifyH="LEFT" justifyV="MIDDLE">
+									<Anchors>
+										<Anchor point="TOPLEFT" relativeKey="$parent.title" x="15" y="-10"/>
+										<Anchor point="TOPRIGHT" relativeKey="$parent.title" x="-15" y="-10"/>
+										<Anchor point="BOTTOM" x="0" y="10"/>
+									</Anchors>
+								</FontString>
+							</Layer>
+						</Layers>
+						<Frames>
+							<Button parentKey="Close" inherits="TRP3_RedButtonCloseArtTemplate">
+								<Size x="24" y="24"/>
+								<Anchors>
+									<Anchor point="TOPRIGHT" x="-5" y="-5"/>
+								</Anchors>
+								<Scripts>
+									<OnClick>
+										TRP3_UpdateFrame:Hide();
+									</OnClick>
+								</Scripts>
+							</Button>
+						</Frames>
+					</Frame>
+				</Frames>
+
+			</Frame>
+
+			<!-- RIGHT PART : TUTORIAL FRAME : blocking access to content behind it -->
+			<Frame name="TRP3_TutorialFrame" frameStrata="DIALOG" enableMouse="true" hidden="true">
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-20" y="-20"/>
+					<Anchor point="BOTTOMRIGHT" x="-20" y="20"/>
+					<Anchor point="LEFT" x="215" y="0"/>
+				</Anchors>
+			</Frame>
+
+			<Frame parentKey="Spinner" frameStrata="DIALOG" hidden="true">
+				<Size x="22" y="22"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" x="30" y="-33"/>
+				</Anchors>
+				<Layers>
+					<Layer level="OVERLAY">
+						<Texture parentKey="Icon" file="Interface\AddOns\totalRP3\Resources\UI\ui-refresh" texelSnappingBias="0.0" snapToPixelGrid="false">
+							<Size x="16" y="16"/>
+							<Anchors>
+								<Anchor point="CENTER"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+				</Layers>
+				<Animations>
+					<AnimationGroup parentKey="SpinAnimation" looping="REPEAT">
+						<Rotation childKey="Icon" duration="1.5" degrees="-360" smoothing="OUT_IN"/>
+						<Scripts>
+							<OnLoad method="Play"/>
+						</Scripts>
+					</AnimationGroup>
+				</Animations>
+			</Frame>
+
+			<Button parentKey="CloseButton" inherits="TRP3_RedButtonCloseArtTemplate" mixin="TRP3_MainFrameCloseButtonMixin">
+				<Size x="24" y="24"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-1" y="-1"/>
+				</Anchors>
+				<Scripts>
+					<OnClick method="OnClick"/>
+				</Scripts>
+			</Button>
+
+			<Button parentKey="ResizeButton" inherits="TRP3_RedButtonResizeArtTemplate, TRP3_TooltipScriptTemplate" mixin="TRP3_MainFrameResizeButtonMixin">
+				<Size x="24" y="24"/>
+				<KeyValues>
+					<KeyValue key="minWidth" value="TRP3_MainFrameSizeConstants.MinimumWidth" type="global"/>
+					<KeyValue key="minHeight" value="TRP3_MainFrameSizeConstants.MinimumHeight" type="global"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="BOTTOMRIGHT" x="-1" y="1"/>
+				</Anchors>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnSizeChanged method="OnSizeChanged"/>
+		</Scripts>
+	</Frame>
+</Ui>

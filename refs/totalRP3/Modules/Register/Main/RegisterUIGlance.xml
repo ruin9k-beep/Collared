@@ -1,0 +1,82 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../../totalRP3.xsd">
+	<Button name="TRP3_GlanceBarSlotTemplate" mixin="TRP3_GlanceBarSlotMixin" virtual="true">
+		<Size x="20" y="20" />
+		<Layers>
+			<Layer level="OVERLAY">
+				<Texture file="Interface\MINIMAP\MiniMap-TrackingBorder.blp">
+					<Size x="40" y="40" />
+					<Anchors>
+						<Anchor point="CENTER" x="8" y="-8" />
+					</Anchors>
+				</Texture>
+				<MaskTexture parentKey="IconMask" file="Interface\CharacterFrame\TempPortraitAlphaMask" hWrapMode="CLAMPTOBLACKADDITIVE" vWrapMode="CLAMPTOBLACKADDITIVE">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="2" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" x="-2" y="2"/>
+					</Anchors>
+				</MaskTexture>
+			</Layer>
+		</Layers>
+		<NormalTexture parentKey="Icon" inherits="TRP3_IconTextureTemplate"/>
+		<HighlightTexture file="Interface\Minimap\UI-Minimap-ZoomButton-Highlight" alphaMode="ADD" />
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnEnter"/>
+			<OnLeave method="OnLeave"/>
+		</Scripts>
+	</Button>
+
+	<Frame name="TRP3_GlanceBarTemplate" hidden="true" frameStrata="MEDIUM" enableMouse="true" virtual="true" inherits="TRP3_TooltipBackdropTemplate">
+		<Size x="140" y="32" />
+		<KeyValues>
+			<KeyValue key="backdropBorderColor" value="TRP3_BACKDROP_COLOR_GREY" type="global"/>
+		</KeyValues>
+		<Anchors>
+			<Anchor point="CENTER" relativePoint="CENTER" x="0" y="0" />
+		</Anchors>
+		<Frames>
+			<Button name="$parentSlot3" inherits="TRP3_GlanceBarSlotTemplate">
+				<Anchors>
+					<Anchor point="CENTER" x="2" y="0" />
+				</Anchors>
+			</Button>
+			<Button name="$parentSlot2" inherits="TRP3_GlanceBarSlotTemplate">
+				<Anchors>
+					<Anchor point="RIGHT" relativePoint="LEFT" relativeTo="$parentSlot3" x="-5" y="0" />
+				</Anchors>
+			</Button>
+			<Button name="$parentSlot1" inherits="TRP3_GlanceBarSlotTemplate">
+				<Anchors>
+					<Anchor point="RIGHT" relativePoint="LEFT" relativeTo="$parentSlot2" x="-5" y="0" />
+				</Anchors>
+			</Button>
+			<Button name="$parentSlot4" inherits="TRP3_GlanceBarSlotTemplate">
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="RIGHT" relativeTo="$parentSlot3" x="5" y="0" />
+				</Anchors>
+			</Button>
+			<Button name="$parentSlot5" inherits="TRP3_GlanceBarSlotTemplate">
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="RIGHT" relativeTo="$parentSlot4" x="5" y="0" />
+				</Anchors>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad inherit="prepend">
+				self:RegisterForDrag("LeftButton")
+			</OnLoad>
+			<OnDragStart>
+				self.isDraging = true;
+			</OnDragStart>
+			<OnDragStop>
+				self.isDraging = nil;
+			</OnDragStop>
+		</Scripts>
+	</Frame>
+
+</Ui>
