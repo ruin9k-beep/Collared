@@ -57,7 +57,10 @@ def echo(s):
     buf.write(str(s) + "\n")
 lua.execute('print = function(...) local a={} for i=1,select("#",...) do a[i]=tostring((select(i,...))) end _G.__echo(table.concat(a, " ")) end')
 lua.globals()["__echo"] = echo  # capture addon prints; tests report via MOCK.Report
-lua.execute(open(os.path.join(HERE, "collared_tests.lua"), encoding="utf-8").read())
+for tname in ("collared_tests.lua", "audit_tests.lua"):
+    tpath = os.path.join(HERE, tname)
+    if os.path.exists(tpath):
+        lua.execute(open(tpath, encoding="utf-8").read())
 out = buf.getvalue()
 print(out, end="")
 n_chat = lua.execute("return #MOCK.chat") or 0
