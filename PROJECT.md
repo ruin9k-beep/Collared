@@ -22,8 +22,13 @@ refs/        third-party reference sources, read-only, not part of the build
   totalRP3_Extended/     TRP3_Extended 2.3.7
   totalRP3_Extended_ImpExport/
   totalRP3_Extended_Tools/
+  TurtleRP-main/         TurtleRP (master branch snapshot)
+  TurtleRP-2.0.3/        TurtleRP 2.0.3 release
 docs/        audits and notes
 ```
+
+TurtleRP is reference-only for now — Collared has no code references to it yet.
+It may matter later for RP context on Turtle WoW (e.g., species/gender conventions).
 
 ## TRP3 integration
 
