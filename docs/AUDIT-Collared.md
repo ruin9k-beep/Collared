@@ -508,3 +508,31 @@ Pure API shims; every game call is nil-guarded or pcall'd (MapSize, Emote,
 AddonSend). No network data passes through.
 
 ### Status: full body audit complete - all 30 files read and accounted for.
+
+
+## Audit 2026-12-19 (headless harness, second pass)
+
+Added test/audit_tests.lua (wire-format + hostile-input probes) and made
+run.py pick up any *_tests.lua in test/. Both dialects green after fixes.
+
+FIXED: Serialize integer path used string.format("%%d"), which casts through
+a 32-bit C int - any integer between 2^31 and 1e15 came back corrupted
+(999999999999999 -> -2147483648). Changed to "%%.0f" (exact to 2^53, far
+past the 1e15 guard). Regression probe: test "integer boundary probe".
+
+OBSERVED, NOT FIXED (by decision):
+- Float path uses "%%.6g": values with more than 6 significant digits lose
+  precision on the wire (1234567.891 -> 1234570). Harmless for the current
+  domain (rates, weights, ids are small); if coordinates or timestamps ever
+  go on the wire at full precision, widen to "%%.17g".
+- Serialize float path also accepts exponents ("n1e+05;") - tonumber
+  handles them, just noting the wire is not human-readable for big floats.
+
+CONFIRMED CONTAINMENT: ns.Deserialize pcalls internally and returns nil on
+any malformed/hostile input (depth bombs, truncated strings, bad type tags)
+- no crash path from wire data. Net:Receive garbage likewise contained.
+
+Static sweeps (this pass): no remaining "%%d" formatting, no discarded
+Try() returns, no raw error() in public ns functions, no unchecked
+tonumber arithmetic. TOC/file reconciliation clean (compat files excluded
+from each other's TOC by design).

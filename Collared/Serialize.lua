@@ -12,7 +12,9 @@ local function ser(v, out)
         out[ns.len(out) + 1] = "s" .. string.len(v) .. ":" .. v
     elseif t == "number" then
         if v == math.floor(v) and v > -1e15 and v < 1e15 then
-            out[ns.len(out) + 1] = "i" .. string.format("%d", v) .. ";"
+            -- %.0f not %d: %d casts through C int and corrupts values above 2^31;
+            -- %.0f is exact for every integer below 2^53, far past the 1e15 guard.
+            out[ns.len(out) + 1] = "i" .. string.format("%.0f", v) .. ";"
         else
             out[ns.len(out) + 1] = "n" .. string.format("%.6g", v) .. ";"
         end
