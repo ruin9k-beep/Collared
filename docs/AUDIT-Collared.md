@@ -536,3 +536,26 @@ Static sweeps (this pass): no remaining "%%d" formatting, no discarded
 Try() returns, no raw error() in public ns functions, no unchecked
 tonumber arithmetic. TOC/file reconciliation clean (compat files excluded
 from each other's TOC by design).
+
+
+## Orphan/duplicate review 2026-12-19
+
+Method: mechanical reference count of every function definition, md5 of
+normalized function bodies, and >=5-line duplicate block detection.
+
+REMOVED: ns.pack from Compat112.lua - identity shim with zero callers in
+either dialect (no CompatModern counterpart, nothing calls it). Both
+suites green after removal.
+
+KEPT (false positives worth remembering):
+- Collared_OnAddonCompartmentClick in Core.lua has no Lua callers but is
+  looked up BY NAME by the client for the addon compartment button. Global
+  entry points are invisible to reference counting.
+
+DUPLICATES FOUND, NOT ACTED ON:
+- SpankWindow.lua shares 64 lines (46%% similarity) with HoldingWindow.lua:
+  the meter-bar render + OnUpdate accumulator + Open-guard pattern. A shared
+  MeterBar helper would remove ~50 lines; deferred as optional refactor.
+- DressWindow/InspectWindow repeat a 3-line item tooltip block. Trivial.
+- No identical function bodies anywhere; no orphaned methods (all 18 scan
+  candidates had exactly one live self: caller).
