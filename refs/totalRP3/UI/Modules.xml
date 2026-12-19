@@ -1,0 +1,94 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../totalRP3.xsd">
+
+	<Frame name="TRP3_ConfigurationModuleFrame" mixin="TRP3_ModuleManagerListElementMixin" virtual="true">
+		<Size y="60"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" inherits="TRP3_UIFrameMediumFillTextureTemplate"/>
+			</Layer>
+			<Layer level="BORDER">
+				<Texture parentKey="Border" inherits="TRP3_UIFrameMediumEdgeTextureTemplate"/>
+			</Layer>
+			<Layer level="OVERLAY">
+				<FontString parentKey="ModuleName" inherits="GameFontHighlight" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="35" y="-8"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="ModuleVersion" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Size x="200" y="10"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeKey="$parent.ModuleName" y="-5"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="ModuleID" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeKey="$parent.ModuleVersion" y="-4"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Status" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" relativeKey="$parent.ModuleVersion" y="-4"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="Info" inherits="TRP3_HelpButton">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="12" y="-8"/>
+				</Anchors>
+			</Button>
+			<Button parentKey="Action" inherits="TRP3_ActionButton">
+				<Size x="24" y="24"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-8" y="-8"/>
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigurationModule" parent="TRP3_MainFramePageContainer" hidden="true">
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlightHuge" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="16" y="-20"/>
+						<Anchor point="RIGHT" x="-16"/>
+					</Anchors>
+				</FontString>
+				<Texture parentKey="Divider" atlas="Options_HorizontalDivider" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Title" relativePoint="BOTTOMLEFT" y="-16"/>
+						<Anchor point="RIGHT" relativeKey="$parent.Title" relativePoint="RIGHT"/>
+					</Anchors>
+					<Color r="1" g="0.675" b="0.125"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Background" inherits="TRP3_PageBackgroundSettings" setAllPoints="true"/>
+			<ScrollFrame parentKey="ScrollFrame" inherits="ScrollFrameTemplate">
+				<KeyValues>
+					<KeyValue key="scrollBarTemplate" value="MinimalScrollBar" type="string"/>
+					<KeyValue key="scrollBarX" value="-8" type="number"/>
+					<KeyValue key="scrollBarTopY" value="-8" type="number"/>
+					<KeyValue key="scrollBarBottomY" value="8" type="number"/>
+					<KeyValue key="scrollBarHideIfUnscrollable" value="true" type="boolean"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeKey="$parent.Divider" relativePoint="BOTTOMLEFT" y="-1"/>
+					<Anchor point="BOTTOMRIGHT" x="-16" y="4"/>
+				</Anchors>
+				<ScrollChild>
+					<Frame parentKey="Content"/>
+				</ScrollChild>
+			</ScrollFrame>
+		</Frames>
+	</Frame>
+</Ui>

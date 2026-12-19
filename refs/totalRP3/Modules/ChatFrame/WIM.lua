@@ -1,0 +1,79 @@
+-- Copyright The Total RP 3 Authors
+-- SPDX-License-Identifier: Apache-2.0
+
+---@type TRP3_API
+local _, TRP3_API = ...;
+
+local loc = TRP3_API.loc;
+
+local function onStart()
+	-- Stop right here if WIM is not installed
+	if not WIM then
+		return TRP3_API.module.status.MISSING_DEPENDENCY, loc.MO_ADDON_NOT_INSTALLED:format("WIM");
+	end
+
+	-- Import Total RP 3 functions
+	local playerID = TRP3_API.globals.player_id;
+	local getFullnameForUnitUsingChatMethod = TRP3_API.chat.getFullnameForUnitUsingChatMethod; -- Get full name using settings
+	local configShowNameCustomColors = TRP3_API.chat.configShowNameCustomColors
+	local getData = TRP3_API.profile.getData;
+	local getConfigValue = TRP3_API.configuration.getValue;
+	local icon = TRP3_API.utils.str.icon;
+	local playerName = TRP3_API.globals.player;
+	local disabledByOOC = TRP3_API.chat.disabledByOOC;
+
+	local classes = WIM.constants.classes;
+
+	-- We store WIM's custom GetColoredName function as we will send it as a fallback to TRP3's GetColoredName function
+	local WIMsGetColoredNameFunction = classes.GetColoredNameByChatEvent;
+
+	-- Replace WIM's GetColoredName function by our own to display RP names and fallback to WIM's GetColoredName function
+	-- if we couldn't handle the name ourselves.
+	classes.GetColoredNameByChatEvent = function(event, ...)
+		return TRP3_API.utils.customGetColoredName(event, nil, ...) or WIMsGetColoredNameFunction(event, ...);
+	end;
+
+	-- Replace WIM's GetMyColoredName to display our full RP name
+	local oldWIMGetMyColoredName = classes.GetMyColoredName;
+	classes.GetMyColoredName = function()
+		if disabledByOOC() then
+			return oldWIMGetMyColoredName();
+		end
+
+		local name = getFullnameForUnitUsingChatMethod(playerID) or playerName;
+		local color = TRP3_API.GetClassDisplayColor((UnitClassBase("player")));
+
+		if configShowNameCustomColors() then
+			local player = AddOn_TotalRP3.Player.GetCurrentUser();
+			local customColor = player:GetCustomColorForDisplay();
+
+			if customColor then
+				color = customColor;
+			end
+		end
+
+		name = color:WrapTextInColorCode(name);
+
+		if getConfigValue("chat_show_icon") then
+			local info = getData("player");
+			if info and info.characteristics and info.characteristics.IC then
+				name = icon(info.characteristics.IC, 15) .. " " .. name;
+			end
+		end
+
+		return name;
+	end
+end
+
+-- Register a Total RP 3 module that can be disabled in the settings
+TRP3_API.module.registerModule({
+	["name"] = "WIM",
+	["description"] = loc.MO_CHAT_CUSTOMIZATIONS_DESCRIPTION:format("WIM (WoW Instant Messenger"),
+	["version"] = 1.000,
+	["id"] = "trp3_wim",
+	["onStart"] = onStart,
+	["minVersion"] = 25,
+	["requiredDeps"] = {
+		{ "trp3_chatframes", 1.100 },
+	}
+});

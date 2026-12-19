@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="CLICK CollaredObeyButton:LeftButton" header="COLLARED" category="ADDONS">
+		-- WoW Forever presses the secure Obey button itself (Obey.lua); 1.12 runs this
+		if Collared and Collared.IS112 and CollaredObeyButton then CollaredObeyButton:Click("LeftButton") end
+	</Binding>
+</Bindings>

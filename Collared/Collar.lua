@@ -1,0 +1,411 @@
+-- Collared: the collar itself.
+--
+-- Item mode uses Total RP 3: Extended. Collared brings its own item, the
+-- Leather Collar, and every collar copy carries the id of its bond in the
+-- item's own variables, so a collar only works for its own bond and does
+-- nothing for anyone else who ends up with it.
+--   "Equipped": in one of the 16 character slots around the model in the
+--   TRP3 inventory (not the quick bag slot, not inside a bag).
+--   "Carried": anywhere in the TRP3 inventory.
+-- Plain mode (or a slave without TRP3 Extended): the collar is always on.
+--
+-- Right-clicking (using) a collar in the TRP3 inventory opens Collared.
+
+local ns = Collared
+local Collar = {}
+ns.Collar = Collar
+
+Collar.DEFAULT_ID = "CollaredLeatherCollar"
+Collar.VAR = "collaredBond"
+
+Collar.DEFAULT_CLASS = {
+    TY = "IT",
+    securityLevel = 3,
+    BA = {
+        NA = "Leather Collar",
+        DE = "A sturdy collar with a small brass bell.",
+        IC = "INV_Jewelry_Necklace_07",
+        QA = 2,
+        WE = 100,
+        VA = 0,
+        WA = true,
+        US = true,
+        LE = "Collared",
+        RI = "Right-click: open Collared",
+    },
+    US = { SC = "onUse", AC = "Open Collared" },
+    SC = { onUse = { ST = {} } },
+    MD = { MO = "NO", V = 1, CB = "Collared", SB = "Collared" },
+}
+
+local function API() return TRP3_API end
+
+function Collar:Available()
+    local api = API()
+    local inv = api and api.inventory
+    return (inv and inv.getInventory and inv.addItem and api.extended and api.extended.getClass) and true or false
+end
+
+---------------------------------------------------------------------------
+-- The default item, known to TRP3 every time Collared loads
+---------------------------------------------------------------------------
+local function Install()
+    local db = TRP3_DB
+    local api = API()
+    local ext = api and api.extended
+    if not db then return end
+    local id, class = Collar.DEFAULT_ID, Collar.DEFAULT_CLASS
+    if db.inner and db.inner[id] ~= class then db.inner[id] = class end
+    if db.global and ext and ext.registerObject and db.global[id] ~= class then
+        pcall(ext.registerObject, id, class, 0)
+    end
+end
+Collar.Install = Install
+
+---------------------------------------------------------------------------
+-- Finding collars in the TRP3 inventory
+---------------------------------------------------------------------------
+-- Calls fn(slot, container, slotID, depth, path) for every item slot; path
+-- is the slot's place from the top ("17/3": slot 3 of the bag in slot 17).
+local function Walk(container, depth, fn, prefix)
+    for slotID, slot in pairs(container and container.content or {}) do
+        if type(slot) == "table" and slot.id then
+            local path = (prefix or "") .. slotID
+            fn(slot, container, slotID, depth, path)
+            if slot.content then Walk(slot, depth + 1, fn, path .. "/") end
+        end
+    end
+end
+Collar.Walk = Walk
+
+-- The container and slot at a path from Walk, or nil.
+function Collar:SlotAt(path)
+    local container = API().inventory.getInventory()
+    local parts = {}
+    for p in ns.gmatch(tostring(path or ""), "[^/]+") do table.insert(parts, p) end
+    if not parts[1] then return nil end
+    for i = 1, ns.len(parts) - 1 do container = container and container.content and container.content[parts[i]] end
+    local slotID = parts[ns.len(parts)]
+    local slot = container and container.content and container.content[slotID]
+    if type(slot) ~= "table" or not slot.id then return nil end
+    return container, slotID, slot
+end
+
+function Collar:IsBag(class)
+    local inv = API().inventory
+    return class and inv.isContainerByClass and inv.isContainerByClass(class) and true or false
+end
+
+-- Where is this bond's collar? "equipped", "carried" or nil
+function Collar:Where(bondID)
+    if not self:Available() then return nil end
+    local ok, inv = pcall(API().inventory.getInventory)
+    if not ok or not inv then return nil end
+    local where
+    Walk(inv, 0, function(slot, container, slotID, depth)
+        if slot.vars and slot.vars[Collar.VAR] == bondID then
+            local n = tonumber(slotID)
+            if depth == 0 and n and n >= 1 and n <= 16 then
+                where = "equipped"
+            elseif not where then
+                where = "carried"
+            end
+        end
+    end)
+    return where
+end
+
+function Collar:FindSlot(bondID, classID)
+    local found
+    local inv = API().inventory.getInventory()
+    Walk(inv, 0, function(slot, container, slotID, depth)
+        if slot.vars and slot.vars[Collar.VAR] == bondID and (not classID or slot.id == classID) then
+            -- a copy already in a character slot wins
+            if not found or (depth == 0 and found.depth ~= 0) then
+                found = { container = container, slotID = slotID, depth = depth }
+            end
+        end
+    end)
+    return found
+end
+
+-- The item a bond's collar is: the master's own, or the default.
+function Collar:ClassFor(bond)
+    if bond.item and bond.item.custom and bond.item.class then return bond.item.class end
+    return Collar.DEFAULT_ID
+end
+
+-- The first free character slot (the 16 around the model). The second slot
+-- on the left, near the neck, first.
+local SLOT_ORDER = { "2", "1", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" }
+function Collar:FreeCharacterSlot()
+    local inv = API().inventory.getInventory()
+    for _, id in ipairs(SLOT_ORDER) do
+        if not (inv.content and inv.content[id]) then return id end
+    end
+    return nil
+end
+
+-- Puts this bond's collar on: into a free character slot of the TRP3
+-- inventory, making a new one (the default collar) if the slave has none.
+-- Returns true, or false, why (text) and what went wrong: "full" (no free
+-- character slot), "waiting" (the item's data hasn't come yet) or "failed".
+function Collar:Equip(bond)
+    if not self:Available() then return false, "no TRP3 Extended" end
+    local api = API()
+    local inv = api.inventory.getInventory()
+    local want = self:ClassFor(bond)
+    local found = self:FindSlot(bond.id, want)
+    if found and found.depth == 0 and tonumber(found.slotID) and tonumber(found.slotID) <= 16 then return true end
+    local free = self:FreeCharacterSlot()
+    if found then
+        if not free then return false, "all 16 character slots are full", "full" end
+        -- move it, the way TRP3 moves items itself (keeps its windows right)
+        if TRP3_Extended and TRP3_Extended.TriggerEvent and TRP3_Extended.Events and TRP3_Extended.Events.ON_SLOT_SWAP then
+            TRP3_Extended:TriggerEvent(TRP3_Extended.Events.ON_SLOT_SWAP, found.container, found.slotID, inv, free)
+        else
+            inv.content[free] = found.container.content[found.slotID]
+            found.container.content[found.slotID] = nil
+        end
+        if self:Where(bond.id) == "equipped" then return true end
+        return false, "TRP3 didn't move it", "failed"
+    end
+    Install()
+    if want ~= Collar.DEFAULT_ID and not (api.extended.classExists and api.extended.classExists(want)) then
+        return false, "the collar's item hasn't arrived yet", "waiting"
+    end
+    local data = { vars = { [Collar.VAR] = bond.id } }
+    local ok, result
+    if free then
+        ok, result = pcall(api.inventory.addItem, inv, want, data, false, free)
+    else
+        ok, result = pcall(api.inventory.addItem, nil, want, data)
+    end
+    if not ok or (result ~= nil and result ~= 0) then return false, "TRP3 couldn't add it (" .. tostring(result) .. ")", "failed" end
+    if not free then return false, "all 16 character slots are full, so it went in your bag", "full" end
+    return true
+end
+
+-- Item classes in my TRP3 inventory a master could pick as a collar.
+function Collar:MyItems()
+    local out, seen = {}, {}
+    if not self:Available() then return out end
+    local api = API()
+    Walk(api.inventory.getInventory(), 0, function(slot)
+        if not seen[slot.id] and slot.id ~= Collar.DEFAULT_ID then
+            seen[slot.id] = true
+            local class = api.extended.getClass(slot.id)
+            if class and class.BA and not self:IsBag(class) then
+                table.insert(out, { class = slot.id, name = class.BA.NA or slot.id, icon = class.BA.IC })
+            end
+        end
+    end)
+    -- items made in TRP3's own creation tools, even if none is in the bags
+    for id, class in pairs(TRP3_DB and TRP3_DB.my or {}) do
+        if not seen[id] and type(class) == "table" and class.TY == "IT" and class.BA and not self:IsBag(class) then
+            seen[id] = true
+            table.insert(out, { class = id, name = class.BA.NA or id, icon = class.BA.IC })
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Giving the slave their collar
+--
+-- The default Leather Collar is made right in the slave's TRP3 inventory.
+-- A master's own collar is a TRP3 item the slave's TRP3 doesn't know yet,
+-- so the slave's Collared asks the master's for the item's data and keeps
+-- it exactly the way TRP3 keeps items received in a TRP3 trade (with TRP3's
+-- security checks on anything the item can do), then makes the collar.
+-- Either way it goes straight into a character slot.
+---------------------------------------------------------------------------
+local function Report(bond, name, ok, why, code)
+    if ok then
+        ns:Print("You're wearing " .. (name or "the collar") .. ": it's in your TRP3 inventory's character slots.")
+    elseif code == "full" then
+        ns:Print((name or "The collar") .. " is in your TRP3 inventory, but " .. why .. ". Free a character slot and move it there to wear it.")
+    elseif code == "waiting" then
+        -- the item's data is on its way
+    else
+        ns:Print("TRP3 couldn't add the collar (" .. tostring(why) .. "). It works without an item for now.")
+        bond.noTRP3 = true
+    end
+end
+
+function Collar:Provide(bond)
+    if bond.role ~= "slave" or bond.mode ~= "item" then return end
+    if not self:Available() then return end
+    Install()
+    local want = self:ClassFor(bond)
+    local api = API()
+    if want ~= Collar.DEFAULT_ID and not (api.extended.classExists and api.extended.classExists(want)) then
+        bond.awaitingItem = true
+        ns.Bonds:Send(bond, { op = "CQ", class = want })
+        ns:Print("Getting " .. tostring(bond.item.name or "your collar") .. " from " .. ns.Tokens:Name(bond.partner) .. "...")
+        return
+    end
+    Report(bond, bond.item and bond.item.custom and bond.item.name or "the Leather Collar", self:Equip(bond))
+    self:Check()
+end
+
+function Collar:OnAccepted(bond)
+    if bond.mode ~= "item" then bond.worn = true return end
+    if not self:Available() then
+        bond.worn = true
+        ns:Print("You don't have Total RP 3: Extended, so this collar works without an item.")
+        return
+    end
+    self:Provide(bond)
+end
+
+-- Master: the slave accepted.
+function Collar:OnPartnerAccepted(bond, theyHaveTRP3)
+    if bond.mode ~= "item" then return end
+    if not theyHaveTRP3 then
+        ns:Print(ns.Tokens:Name(bond.partner) .. " doesn't have TRP3 Extended: their collar works without an item.")
+    end
+end
+
+-- Master: send the item's data, only for this bond's own collar.
+ns.Bonds:OnPartner("CQ", "master", function(bond, msg, key, addr)
+    if not (bond.item and bond.item.custom and bond.item.class == msg.class) then return end
+    if not Collar:Available() then return end
+    local class = API().extended.getClass(msg.class)
+    if not class or class.missing then
+        ns:Print("Couldn't send " .. tostring(bond.item.name) .. ": it's no longer in your TRP3 database.")
+        return
+    end
+    ns.Bonds:Send(bond, { op = "CD", class = msg.class, data = class })
+end)
+
+-- Keeps an item's data sent by another player exactly the way TRP3 keeps
+-- data that comes with a TRP3 trade (with TRP3's security checks on
+-- anything the item can do), unless a copy as new is already here.
+function Collar:Learn(id, class, sender)
+    local api = API()
+    local ext = api.extended
+    if type(id) ~= "string" or type(class) ~= "table" then return end
+    local have = ext.classExists and ext.classExists(id) and ext.getClass(id)
+    local newer = not have or ((have.MD and have.MD.V or 0) < (class.MD and class.MD.V or 0))
+    if not (newer and TRP3_DB and TRP3_DB.exchange) then return end
+    TRP3_DB.exchange[id] = class
+    if api.security and api.security.computeSecurity then pcall(api.security.computeSecurity, id, class) end
+    if ext.unregisterObject then pcall(ext.unregisterObject, id) end
+    pcall(ext.registerObject, id, class, 0)
+    if api.script and api.script.clearRootCompilation then pcall(api.script.clearRootCompilation, id) end
+    if api.security and api.security.registerSender then pcall(api.security.registerSender, id, sender) end
+    if TRP3_Extended and TRP3_Extended.TriggerEvent and TRP3_Extended.Events then
+        pcall(TRP3_Extended.TriggerEvent, TRP3_Extended, TRP3_Extended.Events.REFRESH_BAG)
+        pcall(TRP3_Extended.TriggerEvent, TRP3_Extended, TRP3_Extended.Events.ON_OBJECT_UPDATED)
+    end
+end
+
+-- Slave: keep the item's data, then wear it.
+ns.Bonds:OnPartner("CD", "slave", function(bond, msg, key, addr)
+    if not (bond.item and bond.item.class == msg.class) or type(msg.data) ~= "table" then return end
+    if not Collar:Available() then return end
+    Collar:Learn(msg.class, msg.data, addr)
+    bond.awaitingItem = nil
+    Report(bond, bond.item.name, Collar:Equip(bond))
+    Collar:Check()
+end)
+
+---------------------------------------------------------------------------
+-- Is it on? (slave side)
+---------------------------------------------------------------------------
+function Collar:Check()
+    for _, bond in pairs(ns.db.bonds) do
+        if bond.role == "slave" and bond.status == "active" then
+            local worn
+            if bond.mode ~= "item" or bond.noTRP3 or not self:Available() then
+                worn = true
+            else
+                local where = self:Where(bond.id)
+                if where then bond.awaitingItem = nil end
+                if where == "carried" and bond.autoEquip then
+                    bond.autoEquip = nil
+                    if self:Equip(bond) then where = "equipped" end
+                elseif where == "equipped" then
+                    bond.autoEquip = nil
+                end
+                if bond.wornRule == "carried" then worn = where ~= nil else worn = where == "equipped" end
+            end
+            if bond.worn ~= worn then
+                local before = bond.worn
+                bond.worn = worn
+                ns.Bonds:ReportWorn(bond)
+                if before ~= nil and bond.mode == "item" then
+                    ns.Emotes:Send(bond, worn and "equip" or "remove")
+                    ns.Bonds:Log(bond, worn and "You put the collar on." or "You took the collar off.")
+                end
+                ns.Bonds:Changed(bond)
+                ns.Net:Beacon()
+            end
+        end
+    end
+end
+
+ns:Every(1, function() if ns.db then Collar:Check() end end)
+
+---------------------------------------------------------------------------
+-- TRP3 events: item used (open Collared), inventory changes (check now)
+---------------------------------------------------------------------------
+local hooked = false
+local function Hook()
+    if hooked then return end
+    local api = API()
+    if not (api and api.RegisterCallback and TRP3_Extended and TRP3_Extended.Events) then return end
+    hooked = true
+    local ev = TRP3_Extended.Events
+    if ev.TRP3_ITEM_USED then
+        api.RegisterCallback(TRP3_Extended, ev.TRP3_ITEM_USED, function(_, itemID)
+            if not itemID then return end
+            local isCollar = itemID == Collar.DEFAULT_ID
+            for _, b in pairs(ns.db.bonds) do
+                if b.item and b.item.class == itemID then isCollar = true end
+            end
+            if isCollar and ns.MainWindow then ns.MainWindow:Open() end
+        end)
+    end
+    for _, e in ipairs({ "ON_SLOT_SWAP", "ON_SLOT_REMOVE", "REFRESH_BAG" }) do
+        if ev[e] then
+            api.RegisterCallback(TRP3_Extended, ev[e], function() ns:After(0.1, function() Collar:Check() end) end)
+        end
+    end
+end
+
+ns:On("ADDON_LOADED", function() Install(); Hook() end)
+ns:On("PLAYER_ENTERING_WORLD", function() Install(); Hook(); ns:After(2, function() Collar:Check() end) end)
+
+---------------------------------------------------------------------------
+-- Tooltips: "Collared by ..." on players whose beacons say so
+---------------------------------------------------------------------------
+local function OnUnitTooltip(tooltip, unit)
+    if tooltip ~= GameTooltip then return end
+    if not unit then
+        local _
+        _, unit = tooltip:GetUnit()
+    end
+    if not unit or not UnitIsPlayer(unit) then return end
+    local key, e = ns.Net:KeyForUnit(unit)
+    if not e or type(e.cb) ~= "table" or not e.cb[1] then return end
+    local names = {}
+    for _, m in ipairs(e.cb) do table.insert(names, ns.Tokens:Name(m)) end
+    tooltip:AddLine(ns.Emotes.MARKER .. "Collared by " .. table.concat(names, ", "), 0.91, 0.78, 0.42)
+    tooltip:Show()
+end
+
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, OnUnitTooltip)
+elseif ns.IS112 and GameTooltip and GameTooltip.SetUnit then
+    -- 1.12: after the game fills in a unit's tooltip
+    local setUnit = GameTooltip.SetUnit
+    GameTooltip.SetUnit = function(self, unit)
+        setUnit(self, unit)
+        pcall(OnUnitTooltip, self, unit)
+    end
+elseif GameTooltip and GameTooltip.HookScript then
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tooltip) OnUnitTooltip(tooltip) end)
+end

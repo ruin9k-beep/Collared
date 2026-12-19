@@ -1,0 +1,348 @@
+-- Collared: the main window (My Slaves / My Masters / Command log).
+
+local ns = Collared
+local UI = ns.UI
+local C = UI.C
+local A = ns.MasterActions
+local W = {}
+ns.MainWindow = W
+
+local f
+local tab = "slaves"
+local selected = {}   -- [tab] = bond id
+
+StaticPopupDialogs["COLLARED_CONFIRM"] = {
+    text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+    -- Forever calls OnAccept(self, data); 1.12 calls OnAccept(data)
+    OnAccept = function(a, b)
+        local data = (type(b) == "table" and b) or (type(a) == "table" and a.fn and a) or nil
+        if data and data.fn then data.fn() end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+function ns:Confirm(text, fn)
+    StaticPopup_Show("COLLARED_CONFIRM", text, nil, { fn = fn })
+end
+
+local function Place(bond)
+    if ns.TestMode:IsFake(bond.partner) then return "Test player" end
+    if not ns.Net:Online(bond.partner) then return "Offline" end
+    local d = ns.Leash:Distance(bond)
+    local e = ns.Net:Seen(bond.partner)
+    local zone = e and e.zone
+    if d then return ns.Leash:Nearness(d) .. (zone and (" - " .. zone) or "") end
+    return "Not nearby" .. (zone and (" - " .. zone) or "")
+end
+
+-- Where they are, and a note if their Collared is older than mine.
+local function Where(bond)
+    local text = Place(bond)
+    local old = ns.Bonds:OldVersionNote(bond.partner)
+    if old then text = text .. " - |cfff2a898" .. old .. "|r" end
+    return text
+end
+
+local function CollarState(bond)
+    if bond.status ~= "active" then return "Offered", UI.CHIP.off end
+    if ns.Bonds:Active(bond) then return "Collar on", UI.CHIP.on end
+    return "Collar off", UI.CHIP.off
+end
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
+local function MakeRow(list)
+    local r = ns.CreateFrame("Button", nil, list, "BackdropTemplate")
+    r:SetHeight(58)
+    UI:Backdrop(r, { 0.114, 0.094, 0.075, 1 }, C.panelBorder)
+    r.portrait = ns.Portraits:Create(r, 44, 44)
+    r.portrait:SetPoint("LEFT", 6, 0)
+    r.name = UI:Text(r, 13, C.text)
+    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 58, -5)
+    r.name:SetWidth(186); r.name:SetWordWrap(false)
+    r.line = UI:Text(r, 11, { 0.72, 0.68, 0.60 })
+    r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+    r.line:SetWidth(180); r.line:SetWordWrap(false)
+    r.where = UI:Text(r, 10, C.muted)
+    r.where:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -1)
+    r.where:SetWidth(180); r.where:SetWordWrap(false)
+    r.c1 = UI:Chip(r, "", UI.CHIP.on); r.c1:SetPoint("TOPRIGHT", -6, -6)
+    r.c2 = UI:Chip(r, "", UI.CHIP.leash); r.c2:SetPoint("TOPRIGHT", r.c1, "BOTTOMRIGHT", 0, -2)
+    r.c3 = UI:Chip(r, "", UI.CHIP.gag); r.c3:SetPoint("TOPRIGHT", r.c2, "BOTTOMRIGHT", 0, -2)
+    -- the log tab lists every bond, and picks the log to show
+    r:SetScript("OnClick", function(self)
+        selected[tab] = self.bond.id
+        W:Refresh()
+    end)
+    return r
+end
+
+local function FillRow(r, bond)
+    r.bond = bond
+    r.portrait:SetKey(bond.partner)
+    r.name:SetText(ns.Tokens:Name(bond.partner))
+    r.line:SetText(ns.Bonds:TitleLine(bond))
+    r.where:SetText(Where(bond))
+    local label, color = CollarState(bond)
+    r.c1:SetLabel(label)
+    r.c1:SetBackdropColor(color[1], color[2], color[3], 1)
+    local chips = {}
+    if bond.leash and bond.leash.on then
+        local paused = ns.Leash:Paused(bond)
+        local label = paused and "Leash paused" or (ns.Leash.taut[bond.id] and "Taut" or "Leashed")
+        table.insert(chips, { label, ns.Leash.taut[bond.id] and UI.CHIP.taut or (paused and UI.CHIP.off or UI.CHIP.leash) })
+    end
+    if bond.gag and bond.gag.on then table.insert(chips, { "Gagged", UI.CHIP.gag }) end
+    for i, c in ipairs({ r.c2, r.c3 }) do
+        if chips[i] then c:SetLabel(chips[i][1]); c:SetBackdropColor(chips[i][2][1], chips[i][2][2], chips[i][2][3], 1); c:Show() else c:Hide() end
+    end
+    local sel = selected[tab] == bond.id
+    UI:Backdrop(r, sel and C.sel or { 0.114, 0.094, 0.075, 1 }, sel and C.selBorder or C.panelBorder)
+end
+
+local function Build()
+    f = UI:Window("CollaredMainWindow", 900, 600, "Collared")
+    -- tabs
+    f.tabs = {}
+    local function Tab(id, x)
+        local b = UI:Button(f, "", 140, 28, function() tab = id; W:Refresh() end, "tab")
+        b:SetPoint("TOPLEFT", x, -46)
+        f.tabs[id] = b
+        return b
+    end
+    Tab("slaves", 14); Tab("masters", 158); Tab("log", 302)
+    f.offer = UI:Button(f, "+ Offer a collar", 130, 26, function() ns.OfferComposer:Open() end, "good")
+    f.offer:SetPoint("TOPRIGHT", -14, -46)
+    local line = f:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(0.29, 0.235, 0.157, 1)
+    line:SetPoint("TOPLEFT", 4, -74); line:SetPoint("TOPRIGHT", -4, -74); line:SetHeight(1)
+
+    -- left list
+    f.list = UI:List(f, 62, MakeRow, FillRow)
+    f.list:SetPoint("TOPLEFT", 12, -84)
+    f.list:SetSize(330, 470)
+    f.empty = UI:Text(f, 12, C.muted, "CENTER")
+    f.empty:SetPoint("TOP", f.list, "TOP", 0, -60)
+    f.empty:SetWidth(300)
+
+    -- right detail
+    local d = ns.CreateFrame("Frame", nil, f)
+    d:SetPoint("TOPLEFT", 356, -84)
+    d:SetPoint("BOTTOMRIGHT", -14, 40)
+    f.detail = d
+    d.portrait = ns.Portraits:Create(d, 120, 150, true)
+    d.portrait:SetPoint("TOPLEFT")
+    d.name = UI:Title(d, "", 20); d.name:SetPoint("TOPLEFT", d.portrait, "TOPRIGHT", 14, -2)
+    d.l1 = UI:Text(d, 13, C.text); d.l1:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -6)
+    d.l2 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l2:SetPoint("TOPLEFT", d.l1, "BOTTOMLEFT", 0, -5)
+    d.l3 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l3:SetPoint("TOPLEFT", d.l2, "BOTTOMLEFT", 0, -5)
+    d.l4 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l4:SetPoint("TOPLEFT", d.l3, "BOTTOMLEFT", 0, -5)
+    for _, l in ipairs({ d.l1, d.l2, d.l3, d.l4 }) do l:SetWidth(380) end
+
+    -- master actions
+    local m = ns.CreateFrame("Frame", nil, d)
+    m:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
+    m:SetPoint("RIGHT", d, "RIGHT")
+    m:SetHeight(140)
+    d.master = m
+    -- each acts on the selected bond
+    local function On(fn) return function(self) local b = W.Bond(); if b then fn(b, self) end end end
+    local acts = {
+        { "tug", "Tug leash", On(A.Tug) },
+        { "clip", "Clip leash", On(A.ToggleLeash) },
+        { "command", "Command " .. UI.ICON.down, On(function(b, self) A.CommandMenu(self, b) end) },
+        { "emote", "Force emote " .. UI.ICON.down, On(function(b, self) A.EmoteMenu(self, b) end), A.EMOTE_TIP },
+        { "gag", "Gag", On(A.ToggleGag) },
+        { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
+        { "spank", "Spank", On(A.Spank) },
+        { "inspect", "Inspect", On(A.Inspect) },
+        { "take", "Take", On(A.Take) },
+        { "settings", "Bond settings", On(A.Settings) },
+    }
+    m.buttons = {}
+    local bw = 98
+    for i, a in ipairs(acts) do
+        local b = UI:Button(m, a[2], bw, 32, a[3])
+        local col, row = ns.mod(i - 1, 5), math.floor((i - 1) / 5)
+        b:SetPoint("TOPLEFT", col * (bw + 8), -row * 40)
+        b.tip = a[4]
+        m.buttons[a[1]] = b
+    end
+    m.quickLabel = UI:Label(m, "Quick commands:", 11)
+    m.quickLabel:SetPoint("TOPLEFT", 0, -92)
+    m.quick = {}
+    local prev = m.quickLabel
+    for i = 1, 6 do
+        local q = UI:Button(m, "", 60, 22, On(function(b, self) A.Command(b, self.cmd) end), "chip")
+        q:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+        m.quick[i] = q
+        prev = q
+    end
+
+    -- slave panel
+    local s = ns.CreateFrame("Frame", nil, d)
+    s:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
+    s:SetPoint("RIGHT", d, "RIGHT")
+    s:SetHeight(140)
+    d.slave = s
+    s.info = UI:Text(s, 12, C.text)
+    s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
+    s.note = UI:Label(s, "Commands are obeyed at once; following waits for your Obey press.", 11)
+    s.note:SetPoint("TOPLEFT", 0, -64)
+    s.remove = UI:Button(s, "Remove collar...", 150, 28, function()
+        local b = W.Bond()
+        if not b then return end
+        ns:Confirm("Remove " .. ns.Tokens:Name(b.partner) .. "'s collar? This ends the bond.", function() ns.Bonds:End(b) end)
+    end, "bad")
+    s.remove:SetPoint("TOPLEFT", 0, -104)
+
+    -- recent log
+    local log = UI:Section(d, "Recent")
+    log:SetPoint("BOTTOMLEFT", 0, 0)
+    log:SetPoint("BOTTOMRIGHT", 0, 0)
+    log:SetHeight(120)
+    -- the bond's whole log: the wheel or the bar scrolls back
+    log.list = UI:List(log, 15, function(list)
+        local l = ns.CreateFrame("Frame", nil, list)
+        l:SetHeight(15)
+        l.t = UI:Text(l, 11, { 0.72, 0.68, 0.60 }); l.t:SetPoint("LEFT", 0, 0); l.t:SetPoint("RIGHT", 0, 0)
+        l.t:SetWordWrap(false)
+        return l
+    end, function(l, e)
+        l.t:SetText("|cffa89f8d" .. date("%H:%M", e.t) .. "|r - " .. e.s)
+    end, { bar = true })
+    log.list:SetPoint("TOPLEFT", 10, -24)
+    log.list:SetPoint("BOTTOMRIGHT", -8, 8)
+    d.log = log
+
+    -- full log tab
+    f.fullLog = UI:List(f, 18, function(list)
+        local r = ns.CreateFrame("Frame", nil, list)
+        r:SetHeight(18)
+        r.t = UI:Text(r, 11, C.muted); r.t:SetPoint("LEFT", 4, 0); r.t:SetWidth(44)
+        r.s = UI:Text(r, 12, C.text); r.s:SetPoint("LEFT", 52, 0); r.s:SetPoint("RIGHT", -4, 0); r.s:SetWordWrap(false)
+        return r
+    end, function(r, e)
+        r.t:SetText(date("%H:%M", e.t))
+        r.s:SetText(e.s)
+    end, { bar = true })
+    f.fullLog:SetPoint("TOPLEFT", 356, -84)
+    f.fullLog:SetPoint("BOTTOMRIGHT", -14, 40)
+
+    -- footer
+    f.foot = UI:Text(f, 11, C.muted)
+    f.foot:SetPoint("BOTTOMLEFT", 14, 14)
+    local opt = UI:Button(f, "Options", 90, 22, function() ns.Options:Toggle() end)
+    opt:SetPoint("BOTTOMRIGHT", -14, 10)
+    f.Refresh = function() W:Refresh() end
+end
+
+---------------------------------------------------------------------------
+-- Refreshing
+---------------------------------------------------------------------------
+function W.Bond()
+    return ns.Bonds:Get(selected[tab ~= "log" and tab or "slaves"])
+        or ns.Bonds:Get(selected.slaves) or ns.Bonds:Get(selected.masters)
+end
+
+local function RefreshDetail(bond)
+    local d = f.detail
+    if not bond then d:Hide() return end
+    d:Show()
+    d.portrait:SetKey(bond.partner)
+    d.name:SetText(ns.Tokens:Name(bond.partner))
+    local mt, st = ns.Bonds:Title(bond, "master"), ns.Bonds:Title(bond, "slave")
+    if bond.role == "master" then
+        d.l1:SetText(st .. " to you, " .. ns.Tokens:PronounsOf(bond.partner).his .. " " .. mt)
+    else
+        d.l1:SetText("You are " .. ns.Tokens:PronounsOf(bond.partner).his .. " " .. st .. "; " ..
+            ns.Tokens:PronounsOf(bond.partner).he .. " " .. ns.Tokens:PronounsOf(bond.partner).is .. " your " .. mt)
+    end
+    d.l2:SetText(Where(bond))
+    local item = bond.mode == "item" and ((bond.item and bond.item.name or "Leather Collar") .. (bond.item and bond.item.custom and " (custom)" or " (default)")) or "Plain collar (no item)"
+    d.l3:SetText("Collar: |cffece5d6" .. item .. "|r  -  " .. (CollarState(bond)))
+    local leashText = "unclipped"
+    if bond.leash and bond.leash.on then
+        local status = ns.Leash:Status(bond)
+        leashText = ns.Leash:LengthWord(bond.leash.length) .. " - " .. status
+    end
+    d.l4:SetText("Leash: |cffece5d6" .. leashText ..
+        "|r  -  Worn rule: |cffece5d6" .. (bond.wornRule == "carried" and "equipped or carried" or "equipped only") .. "|r")
+    if bond.role == "master" then
+        d.master:Show(); d.slave:Hide()
+        local m = d.master
+        local bt = m.buttons
+        bt.clip:SetLabel(A.LeashLabel(bond, "Unclip leash", "Clip leash"))
+        bt.gag:SetLabel(A.GagLabel(bond))
+        local cmds = ns.Control:CommandList(bond)
+        for i, q in ipairs(m.quick) do
+            local c = cmds[i]
+            if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(q.label:GetStringWidth() + 20); q:Show() else q:Hide() end
+        end
+        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.spank, bt.inspect, bt.take }, bt.tug)
+    else
+        d.master:Hide(); d.slave:Show()
+        local s = d.slave
+        local lines = {}
+        if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
+        if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
+        if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on: " ..
+            (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
+        s.info:SetText(table.concat(lines, "\n"))
+    end
+    -- the newest lines, until they scroll back; a new bond starts at the end
+    d.log.list:SetItems(bond.log or {}, true)
+    if d.log.shown ~= bond.id then d.log.shown = bond.id; d.log.list:ScrollToEnd() end
+end
+
+function W:Refresh()
+    if not f or not f:IsShown() then return end
+    local slaves, masters = ns.Bonds:List("master"), ns.Bonds:List("slave")
+    f.tabs.slaves:SetLabel("My " .. ns.db.titles.slaves .. " (" .. ns.len(slaves) .. ")")
+    f.tabs.masters:SetLabel("My " .. ns.db.titles.masters .. " (" .. ns.len(masters) .. ")")
+    f.tabs.log:SetLabel("Command log")
+    for id, b in pairs(f.tabs) do UI:StyleButton(b, id == tab and "tabOn" or "tab") end
+    f.foot:SetText("Your default titles: " .. ns.db.titles.master .. " / " .. ns.db.titles.slave .. " - each bond has its own titles")
+    if tab == "log" then
+        f.list:SetItems(ns.Bonds:List())
+        f.empty:SetText("")
+        f.detail:Hide()
+        local b = ns.Bonds:Get(selected.log) or ns.Bonds:List()[1]
+        selected.log = b and b.id
+        f.fullLog:Show()
+        f.fullLog:SetItems(b and b.log or {}, true)
+        if f.fullLog.shown ~= (b and b.id) then f.fullLog.shown = b and b.id; f.fullLog:ScrollToEnd() end
+        return
+    end
+    f.fullLog:Hide()
+    local items = tab == "slaves" and slaves or masters
+    if not ns.Bonds:Get(selected[tab]) and items[1] then selected[tab] = items[1].id end
+    f.list:SetItems(items)
+    if not items[1] then
+        f.empty:SetText(tab == "slaves" and "No one wears your collar yet.\nUse \"+ Offer a collar\"." or "You wear no one's collar.")
+    else
+        f.empty:SetText("")
+    end
+    RefreshDetail(ns.Bonds:Get(selected[tab]))
+end
+
+function W:Open(which)
+    if not f then Build() end
+    if which then tab = which end
+    f:Show()
+    W:Refresh()
+end
+function W:Toggle()
+    if f and f:IsShown() then f:Hide() else W:Open() end
+end
+function W:Select(id)
+    local b = ns.Bonds:Get(id)
+    if not b then return end
+    tab = b.role == "master" and "slaves" or "masters"
+    selected[tab] = id
+    W:Open()
+end
+
+ns:Listen("BOND_CHANGED", function() W:Refresh() end)
+ns:Listen("LOG_CHANGED", function() W:Refresh() end)
+ns:Every(2, function() if f and f:IsShown() then W:Refresh() end end)

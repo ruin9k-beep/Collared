@@ -1,0 +1,17 @@
+## Interface: 120105, 16001
+## Title: Total RP 3: Data
+## Author: Telkostrasz & Ellypse
+## Version: 3.5.5
+## Notes: The best data storage for the best roleplaying addon for World of Warcraft.|n|n|cffffd200Version:|r 3.5.5
+## IconTexture: Interface\AddOns\totalRP3\Resources\UI\transparent
+## Group: totalRP3
+## SavedVariables: TRP3_AbsolutelyZero, TRP3_Register
+## LoadSavedVariablesFirst: 1
+## LoadOnDemand: 1
+
+## X-Category: Roleplay
+## X-License: Apache-2.0
+## X-Website: http://totalrp.com
+## X-Curse-Project-ID: 75973
+## X-Wago-ID: q96dnGOm
+## X-WoWI-ID: 24113

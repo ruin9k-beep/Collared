@@ -1,0 +1,106 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../../totalRP3.xsd">
+	<Include file="AutomationSettings.lua"/>
+
+	<Frame name="TRP3_AutomationSettingsTemplate" mixin="TRP3_AutomationSettingsMixin" virtual="true">
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="TitleText" inherits="GameFontHighlightHuge" justifyH="LEFT" justifyV="TOP">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="16" y="-20"/>
+						<Anchor point="RIGHT" x="-16"/>
+					</Anchors>
+				</FontString>
+				<Texture parentKey="Divider" atlas="Options_HorizontalDivider" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.TitleText" relativePoint="BOTTOMLEFT" y="-16"/>
+						<Anchor point="RIGHT" relativeKey="$parent.TitleText" relativePoint="RIGHT"/>
+					</Anchors>
+					<Color r="1" g="0.675" b="0.125"/>
+				</Texture>
+				<FontString parentKey="DescriptionText" inherits="GameFontNormal" justifyH="LEFT" justifyV="TOP" wordwrap="true">
+					<Size x="475"/>
+					<Anchors>
+						<Anchor point="LEFT" x="16"/>
+						<Anchor point="TOP" relativeKey="$parent.Divider" relativePoint="BOTTOM" y="-10"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="HelpText" inherits="GameFontNormal" justifyH="LEFT" justifyV="TOP" wordwrap="true">
+					<Size x="475"/>
+					<Anchors>
+						<Anchor point="LEFT" x="16"/>
+						<Anchor point="TOP" relativeKey="$parent.DescriptionText" relativePoint="BOTTOM" y="-10"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Background" inherits="TRP3_PageBackgroundSettings" setAllPoints="true"/>
+			<Frame parentKey="Actions" inherits="TRP3_DropdownButtonTemplate">
+				<Size x="250" y="32"/>
+				<Anchors>
+					<Anchor point="LEFT" x="18"/>
+					<Anchor point="TOP" relativeKey="$parent.HelpText" relativePoint="BOTTOM" y="-20"/>
+				</Anchors>
+			</Frame>
+			<Frame parentKey="Profiles" inherits="TRP3_DropdownButtonTemplate">
+				<Size x="170" y="32"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-18"/>
+					<Anchor point="TOP" relativeKey="$parent.HelpText" relativePoint="BOTTOM" y="-20"/>
+				</Anchors>
+			</Frame>
+			<EventButton parentKey="SaveButton" parentArray="editorFrames" text="SAVE" inherits="UIPanelButtonTemplate">
+				<Size x="130" y="22"/>
+				<Anchors>
+					<Anchor point="BOTTOMRIGHT" x="-16" y="16"/>
+				</Anchors>
+			</EventButton>
+			<EventButton parentKey="TestButton" parentArray="editorFrames" inherits="UIPanelButtonNoTooltipTemplate" mixin="UIButtonMixin">
+				<KeyValues>
+					<KeyValue key="tooltipTextColor" value="NORMAL_FONT_COLOR" type="global"/>
+				</KeyValues>
+				<Size x="130" y="22"/>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT" x="16" y="16"/>
+				</Anchors>
+				<Scripts>
+					<OnEnter method="OnEnter"/>
+					<OnLeave method="OnLeave"/>
+				</Scripts>
+			</EventButton>
+			<Frame parentKey="Editor" parentArray="editorFrames">
+				<Size y="200"/>
+				<Anchors>
+					<Anchor point="LEFT" x="16"/>
+					<Anchor point="RIGHT" x="-16"/>
+					<Anchor point="TOP" relativeKey="$parent.Actions" relativePoint="BOTTOM" y="-10"/>
+					<Anchor point="BOTTOM" relativeKey="$parent.SaveButton" relativePoint="TOP" y="10"/>
+				</Anchors>
+				<Frames>
+					<Frame parentKey="InsetFrame" inherits="InsetFrameTemplate3" setAllPoints="true" useParentLevel="true"/>
+					<Frame parentKey="ScrollFrame" inherits="ScrollingEditBoxTemplate"/>
+					<EventFrame parentKey="ScrollBar" inherits="MinimalScrollBar">
+						<Anchors>
+							<Anchor point="TOPRIGHT" x="-12" y="-8"/>
+							<Anchor point="BOTTOMRIGHT" x="-12" y="8"/>
+						</Anchors>
+					</EventFrame>
+					<Frame parentKey="FocusRegion" inherits="TRP3_FocusRegionTemplate" setAllPoints="true">
+						<KeyValues>
+							<KeyValue key="targetKey" value="ScrollFrame"/>
+						</KeyValues>
+					</Frame>
+				</Frames>
+			</Frame>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnShow method="OnShow"/>
+		</Scripts>
+	</Frame>
+</Ui>

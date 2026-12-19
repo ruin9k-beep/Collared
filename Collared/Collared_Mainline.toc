@@ -1,0 +1,43 @@
+## Interface: 16001
+## Title: |cffe8c66aCollared|r
+## Notes: Roleplay collars and leashes between players. Type /collared to open.
+## Author: ruin9k
+## Version: 0.5.8
+## IconTexture: Interface\Icons\INV_Belt_12
+## AddonCompartmentFunc: Collared_OnAddonCompartmentClick
+## OptionalDeps: totalRP3, totalRP3_Extended
+## SavedVariables: CollaredDB
+## SavedVariablesPerCharacter: CollaredCharDB
+
+# WoW Forever. The 1.12 client (Octo / Turtle) reads Collared.toc instead.
+CompatModern.lua
+Core.lua
+Serialize.lua
+Net.lua
+Tokens.lua
+Emotes.lua
+Bonds.lua
+Collar.lua
+Leash.lua
+Obey.lua
+Control.lua
+Strip.lua
+Spank.lua
+Weights.lua
+Gag.lua
+Scripts.lua
+UI.lua
+Portraits.lua
+HUD.lua
+MasterActions.lua
+ControlBar.lua
+MainWindow.lua
+OfferWindows.lua
+BondSettings.lua
+InspectWindow.lua
+SpankWindow.lua
+WeightsWindow.lua
+DressWindow.lua
+Options.lua
+Minimap.lua
+TestMode.lua

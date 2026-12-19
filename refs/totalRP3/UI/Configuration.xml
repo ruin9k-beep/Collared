@@ -1,0 +1,182 @@
+<!--
+	Copyright The Total RP 3 Authors
+	SPDX-License-Identifier: Apache-2.0
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+../totalRP3.xsd">
+
+	<!--
+		WIDGETS
+	-->
+
+	<Frame name="TRP3_ConfigH1" virtual="true">
+		<Size y="35"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlightLarge" mixin="TRP3_TruncatedTextMixin" wordwrap="false" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="LEFT"/>
+						<Anchor point="RIGHT"/>
+					</Anchors>
+					<Scripts>
+						<OnEnter method="OnEnter"/>
+						<OnLeave method="OnLeave"/>
+					</Scripts>
+				</FontString>
+			</Layer>
+		</Layers>
+	</Frame>
+
+	<Frame name="TRP3_ConfigParagraph" virtual="true">
+		<Size y="65"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlightSmall" mixin="TRP3_TruncatedTextMixin" setAllPoints="true" wordwrap="true" justifyH="LEFT">
+					<Scripts>
+						<OnEnter method="OnEnter"/>
+						<OnLeave method="OnLeave"/>
+					</Scripts>
+				</FontString>
+			</Layer>
+		</Layers>
+	</Frame>
+
+	<Frame name="TRP3_ConfigNote" virtual="true">
+		<Size y="35"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlight" mixin="TRP3_TruncatedTextMixin" wordwrap="false" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="LEFT" x="25"/>
+						<Anchor point="RIGHT" x="-200"/>
+					</Anchors>
+					<Scripts>
+						<OnEnter method="OnEnter"/>
+						<OnLeave method="OnLeave"/>
+					</Scripts>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="Help" inherits="TRP3_HelpButton">
+				<Size x="14" y="14"/>
+				<Anchors>
+					<Anchor point="RIGHT" relativePoint="LEFT" relativeKey="$parent.Title" x="-10" y="1"/>
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigColorPicker" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<Button parentKey="ColorPicker" inherits="TRP3_ColorPickerButton">
+				<Anchors>
+					<Anchor point="RIGHT" x="-14"/>
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigEditBox" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<EditBox parentKey="EditBox" inherits="TRP3_TitledEditBox">
+				<Size x="140" y="20"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BORDER">
+						<FontString parentKey="Instructions" justifyH="LEFT" justifyV="MIDDLE" inherits="GameFontDisableSmall" setAllPoints="true"/>
+					</Layer>
+				</Layers>
+			</EditBox>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigDropDown" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<Frame parentKey="Dropdown" inherits="TRP3_DropdownButtonTemplate" enableMouse="true">
+				<Size x="150" y="32"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10"/>
+				</Anchors>
+			</Frame>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigCheck" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<CheckButton parentKey="Checkbox" inherits="TRP3_CheckBox" enableMouse="true">
+				<Anchors>
+					<Anchor point="RIGHT" x="-10"/>
+				</Anchors>
+			</CheckButton>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigButton" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<Button parentKey="Button" inherits="TRP3_CommonButton" enableMouse="true">
+				<Size x="150" y="22"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10"/>
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+
+	<Frame name="TRP3_ConfigSlider" inherits="TRP3_ConfigNote" virtual="true">
+		<Frames>
+			<Frame parentKey="Slider" inherits="MinimalSliderWithSteppersTemplate">
+				<Size x="140" y="15"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10"/>
+				</Anchors>
+			</Frame>
+		</Frames>
+	</Frame>
+
+	<!--
+		GENERAL SETTINGS
+	-->
+
+	<Frame name="TRP3_ConfigurationPage" virtual="true">
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Title" inherits="GameFontHighlightHuge" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="16" y="-20"/>
+						<Anchor point="RIGHT" x="-16"/>
+					</Anchors>
+				</FontString>
+				<Texture parentKey="Divider" atlas="Options_HorizontalDivider" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Title" relativePoint="BOTTOMLEFT" y="-16"/>
+						<Anchor point="RIGHT" relativeKey="$parent.Title" relativePoint="RIGHT"/>
+					</Anchors>
+					<Color r="1" g="0.675" b="0.125"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Background" inherits="TRP3_PageBackgroundSettings" setAllPoints="true"/>
+			<ScrollFrame parentKey="ScrollFrame" inherits="ScrollFrameTemplate">
+				<KeyValues>
+					<KeyValue key="scrollBarTemplate" value="MinimalScrollBar" type="string"/>
+					<KeyValue key="scrollBarX" value="-8" type="number"/>
+					<KeyValue key="scrollBarTopY" value="-8" type="number"/>
+					<KeyValue key="scrollBarBottomY" value="8" type="number"/>
+					<KeyValue key="scrollBarHideIfUnscrollable" value="true" type="boolean"/>
+				</KeyValues>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeKey="$parent.Divider" relativePoint="BOTTOMLEFT" y="-1"/>
+					<Anchor point="BOTTOMRIGHT" x="-16" y="4"/>
+				</Anchors>
+				<ScrollChild>
+					<Frame parentKey="Content"/>
+				</ScrollChild>
+			</ScrollFrame>
+		</Frames>
+	</Frame>
+
+</Ui>
