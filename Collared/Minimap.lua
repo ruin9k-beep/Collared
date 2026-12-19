@@ -58,3 +58,14 @@ ns:Listen("DB_READY", function()
     if ns.db.options.minimap.hide then b:Hide() end
 end)
 ns:Listen("LOGIN", function() Place() end)
+
+-- Public toggle used by /collared minimap (and any future UI).
+function ns.MinimapRefresh()
+    if not b then return end
+    if ns.db and ns.db.options.minimap.hide then
+        b:Hide()
+    else
+        Place()
+        b:Show()
+    end
+end

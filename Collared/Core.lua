@@ -283,6 +283,11 @@ SlashCmdList["COLLARED"] = function(msg)
     elseif msg == "debug" then
         ns.db.options.debug = not ns.db.options.debug
         ns:Print("debug " .. (ns.db.options.debug and "on" or "off"))
+    elseif msg == "minimap" then
+        local o = ns.db.options
+        o.minimap.hide = not o.minimap.hide
+        if ns.MinimapRefresh then ns.MinimapRefresh() end
+        ns:Print("minimap " .. (o.minimap.hide and "hidden" or "shown"))
     elseif msg == "uicheck" then
         -- what the game says about the main window's button labels (for fixing display problems)
         local w = CollaredMainWindow

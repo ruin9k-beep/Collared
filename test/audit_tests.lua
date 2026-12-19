@@ -117,6 +117,15 @@ T("Gag:Garble hides speech when callable", function()
     end
 end)
 
+T("slash: /collared minimap toggles hide both ways", function()
+    local o = ns.db.options.minimap
+    local before = o.hide
+    SlashCmdList.COLLARED("minimap")
+    assert_eq(o.hide, not before, "hide did not toggle")
+    SlashCmdList.COLLARED("minimap")
+    assert_eq(o.hide, before, "hide did not toggle back")
+end)
+
 print(string.rep("-", 46))
 if MOCK.failures and MOCK.failures > 0 then
     print(MOCK.failures .. " AUDIT TEST(S) FAILED")
