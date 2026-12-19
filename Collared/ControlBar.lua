@@ -72,7 +72,7 @@ local function Build()
     Add("gag", "Gag", 50, On(A.ToggleGag))
     Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Strip everything visible or one piece; or dress them again")
     Add("spank", "Spank", 56, On(A.Spank), "Spank: light, medium, hard or brutal")
-    Add("weights", "Weights", 56, On(A.Weights), "Make them hold a weight: small, medium, large or oversized")
+    Add("weights", "Weights", 56, On(A.Holding), "Make them hold a weight: small, medium, large or oversized")
     Add("inspect", "Inspect", 62, On(A.Inspect))
     Add("take", "Take", 46, On(A.Take))
     Add("settings", UI.ICON.gear, 28, On(A.Settings), "Bond settings")
@@ -91,6 +91,7 @@ function Bar:Refresh()
     if not b or ns.db.options.controlBar == false then f:Hide() return end
     current = b.id
     local btn = f.buttons
+    if btn.weights then btn.weights.tip = ns.Holding:OrderTip(b) end
     local status = (b.leash and b.leash.on) and ns.Leash:Status(b) or (ns.Bonds:Active(b) and "collar on" or "collar off")
     local many = ns.len(Slaves()) > 1
     btn.who:SetLabel(ns.Tokens:Name(b.partner) .. " - " .. status .. (many and " " .. UI.ICON.down or ""))

@@ -1,6 +1,13 @@
 # build/release artifacts
 *.zip
 
+# test rig dependency (lupa wheels, install via: pip install lupa)
+libs/
+
+# python noise
+__pycache__/
+*.pyc
+
 # OS noise
 Thumbs.db
 Desktop.ini

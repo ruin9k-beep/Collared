@@ -384,11 +384,14 @@ ns:On("PLAYER_ENTERING_WORLD", function() Install(); Hook(); ns:After(2, functio
 ---------------------------------------------------------------------------
 local function OnUnitTooltip(tooltip, unit)
     if tooltip ~= GameTooltip then return end
-    if not unit then
+    -- the modern client passes (tooltip, tooltipData) here, not a unit string:
+    -- only trust a real string, otherwise ask the tooltip itself
+    if type(unit) ~= "string" then unit = nil end
+    if not unit and tooltip.GetUnit then
         local _
         _, unit = tooltip:GetUnit()
     end
-    if not unit or not UnitIsPlayer(unit) then return end
+    if type(unit) ~= "string" or not UnitIsPlayer(unit) then return end
     local key, e = ns.Net:KeyForUnit(unit)
     if not e or type(e.cb) ~= "table" or not e.cb[1] then return end
     local names = {}

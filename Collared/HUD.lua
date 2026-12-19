@@ -279,12 +279,12 @@ HUD.tiredMeter = tired
 
 function HUD:UpdateTired()
     if not ns.db then return end
-    local t = ns.Weights:MyTired()
+    local t = ns.Holding:MyTired()
     if t <= 0 or ns.db.options.tiredMeter == false then tired:Hide() return end
     tired:Place()
-    tired.fill:SetWidth(math.max(1, 198 * math.min(t, ns.Weights.MAX) / ns.Weights.MAX))
-    tired.fill:SetVertexColor(ns.Weights:Color(t))
-    tired.text:SetText(ns.Weights:Word(t))
+    tired.fill:SetWidth(math.max(1, 198 * math.min(t, ns.Holding.MAX) / ns.Holding.MAX))
+    tired.fill:SetVertexColor(ns.Holding:Color(t))
+    tired.text:SetText(ns.Holding:WordFor(t))
     tired:Show()
 end
 ns:Listen("TIRED_CHANGED", function() HUD:UpdateTired() end)

@@ -77,6 +77,80 @@ local PET_SPARE = { { id = 2504, f = { 18 } }, { id = 4560, f = { 16, 17 } } }
 local petGear, petOff, petSpare
 
 ---------------------------------------------------------------------------
+-- Test Pet holding a weight: tiredness builds every second the way a real
+-- slave's does, a WTR report follows along, something they hold it through
+-- gets emoted now and then, and at the give-up point the weight drops on
+-- its own. Your Weights panel (master side) watches it exactly as it would
+-- watch a real slave.
+---------------------------------------------------------------------------
+local petW, petWnext
+
+-- The fake pet's emote for a weight event, with the line to report along
+-- with it (the way the real slave's Collared sends it).
+local function PetHoldEmote(id)
+    local text, on = ns.Emotes:Setting(id)
+    if not on or text == "" then return nil end
+    local b = ns.Bonds:Get(PET_BOND)
+    if not b then return nil end
+    local line = ns.Tokens:Line(PET, ns.Tokens:Render(text, ns.Tokens:Context(b, { other = ns:Me() })))
+    ns.Emotes:Show({ id = ns.NewID(), line = line })
+    return line
+end
+
+-- A WT order from you (the pretend slave's master): take one, or set down.
+local function PetHoldOrder(msg)
+    local w = type(msg.w) == "string" and ns.Holding.BY_ID[msg.w] or nil
+    if w then
+        petW = { tired = 0, w = w.id, at = GetTime() }
+        petWnext = GetTime() + 6 + math.random() * 8
+        local rep = ns.Holding:Report(petW, "wttake", PetHoldEmote("wttake"))
+        rep.id = PET_BOND
+        From(PET, rep, 0.5)
+    elseif petW and petW.w then
+        petW.w, petW.at = nil, GetTime()
+        local rep = ns.Holding:Report(petW, "wtsetdown", PetHoldEmote("wtsetdown"))
+        rep.id = PET_BOND
+        From(PET, rep, 0.5)
+    end
+end
+
+ns:Every(1, function()
+    if not T.on or not (petW and petW.w) then return end
+    local w = ns.Holding.BY_ID[petW.w]
+    if not w then return end
+    local o = (ns.db and ns.db.options and ns.db.options.weights) or ns.Holding.DEF
+    petW.tired = math.min(ns.Holding.CAP, petW.tired + w.rate)
+    petW.at = GetTime()
+    -- the master's panel follows along while it's held
+    local rep = ns.Holding:Report(petW)
+    rep.id = PET_BOND
+    From(PET, rep, 0.5)
+    -- given up: the weight drops on its own
+    if petW.tired >= (tonumber(o.giveUp) or ns.Holding.DEF.giveUp) then
+        petW.w, petW.at = nil, GetTime()
+        local drop = ns.Holding:Report(petW, "wtdrop", PetHoldEmote("wtdrop"))
+        drop.id = PET_BOND
+        From(PET, drop, 0.5)
+        return
+    end
+    -- something happens while they hold (tiered, like the real thing)
+    if GetTime() >= (petWnext or 0) then
+        petWnext = GetTime() + math.max(5, tonumber(o.runEvery) or ns.Holding.DEF.runEvery) * (0.75 + math.random() * 0.5)
+        local evs = {}
+        for _, ev in ipairs({ "jump", "hurt", "sit", "run" }) do if o[ev] ~= false then table.insert(evs, ev) end end
+        if evs[1] then
+            local id = "wt" .. ns.Holding.TIERS[ns.Holding:Tier(petW.tired)] .. evs[math.random(#evs)]
+            local line = PetHoldEmote(id)
+            if line then
+                local r = ns.Holding:Report(petW, id, line)
+                r.id = PET_BOND
+                From(PET, r, 0.5)
+            end
+        end
+    end
+end)
+
+---------------------------------------------------------------------------
 -- The pretend slave answers your orders
 ---------------------------------------------------------------------------
 local function PetFollows(command)
@@ -177,6 +251,9 @@ local function PetAnswers(msg)
         end
     elseif op == "WQ" then
         From(PET, { op = "WR", id = id, w = PetWardrobe() }, 0.5)
+    elseif op == "WT" then
+        -- you've ordered them to take (or set down) a weight
+        PetHoldOrder(msg)
     elseif op == "DR" then
         -- they put on what you stripped, or the piece you picked (what it replaces goes to their bags)
         local done = {}
@@ -238,6 +315,17 @@ local function MistressHears(msg)
     elseif op == "TT" then Told(msg.taut and "the leash pulled taut" or "the leash is slack again")
     elseif op == "SPR" then Told("sting: " .. ns.Spank:Word(msg.over or msg.sting))
     elseif op == "PNR" then Told((msg.down and "pants down" or "pants up") .. (msg.ok and "" or (" - " .. tostring(msg.why))))
+    elseif op == "WTR" then
+        -- you're the one holding now; the reports come every second while
+        -- you do, so only the meaningful ones are said out loud here
+        if msg.r and msg.r ~= T.lastWTR then
+            T.lastWTR = msg.r
+            Told(msg.line and (ns.Tokens:Names(msg.line) .. "  |cffa89f8d(" .. string.lower(ns.Holding:Word(msg.tired)) .. ")|r")
+                or ("tiredness while holding: " .. ns.Holding:Word(msg.tired)))
+        elseif not msg.w and T.lastWTR then
+            T.lastWTR = nil
+            Told("weight set down - " .. string.lower(ns.Holding:Word(msg.tired)))
+        end
     end
 end
 
@@ -282,7 +370,8 @@ end
 function T:Toggle()
     self.on = not self.on
     self.away, self.far, self.flying, self.petCollarOff, self.petSting = {}, {}, {}, nil, nil
-    self.mistressPants = nil
+    self.mistressPants, self.lastWTR = nil, nil
+    petW, petWnext = nil, nil
     if self.on then
         Keep()
         MakeBonds()
@@ -389,6 +478,19 @@ local MISTRESS_ACTS = {
         end
         Menu(self, list)
     end, true },
+    { "Make me hold a weight", function(self)
+        local list = {}
+        for _, w in ipairs(ns.Holding.WEIGHTS) do local w = w
+            table.insert(list, { w.label .. "  |cffa89f8d(" .. w.flavor .. ")|r", function()
+                Emote(MISTRESS, MISTRESS_BOND, "wt" .. w.id)
+                From(MISTRESS, { op = "WT", id = MISTRESS_BOND, w = w.id }, 0.1)
+            end })
+        end
+        table.insert(list, { "Let me set it down", function()
+            From(MISTRESS, { op = "WT", id = MISTRESS_BOND }, 0.1)
+        end })
+        Menu(self, list)
+    end, true },
     { "Pants down / up", function()
         T.mistressPants = not T.mistressPants
         Emote(MISTRESS, MISTRESS_BOND, T.mistressPants and "pantsdown" or "pantsup")
@@ -447,7 +549,7 @@ T.ACTS = { mistress = MISTRESS_ACTS, pet = PET_ACTS }
 
 function T:Panel()
     if not self.panel then
-        local p = UI:Window("CollaredTestPanel", 520, 594, "Test mode")
+        local p = UI:Window("CollaredTestPanel", 520, 640, "Test mode")
         local function Column(x, title, sub, acts)
             UI:Label(p, title, 13, UI.C.gold):SetPoint("TOPLEFT", x, -48)
             local s = UI:Label(p, sub, 10); s:SetPoint("TOPLEFT", x, -66); s:SetWidth(236)

@@ -1,0 +1,73 @@
+# Collared — developer notes
+
+Working notes for developing the addon (and for AI assistants picking the
+project up). PROJECT.md covers design intent; this covers mechanics and tooling.
+
+## Two dialects, one codebase
+- `Collared/Collared.toc` — vanilla 1.12 (Turtle WoW, Octowow, WoF-classic forks).
+- `Collared/Collared_Mainline.toc` — modern client (World of Warcraft Forever / retail-era API).
+- `Compat112.lua` adapts the modern-style frame API down to 1.12 (frame adaptation,
+  backdrop emulation from textures, `tinsert`/`strsplit` globals, script wrapping).
+  `CompatModern.lua` is the mirror for the mainline build.
+- Any change must load under **both** TOCs. The test rig enforces this.
+
+## Event dispatch convention (important, easy to trip over)
+Compat112's `Wrap` makes OnEvent handlers read the 1.12 dispatch **globals**:
+`this`, `event`, `arg1`..`arg9` — not the arguments the script was "called" with.
+Anything that fires events (the mock, TestMode) must set those globals around the
+dispatch, or handlers silently receive nils.
+
+## Core data model
+- Bond records live in `CollaredCharDB` (per character, SavedVariables `Collared`)
+  and `CollaredDB` (global). `ns.db` is built on ADDON_LOADED — note the addon
+  name check is `name ~= "Collared"` (capital C).
+- A bond has ONE `partner` field plus `role` ("master"/"slave") saying which side
+  the local character is on. `Bonds:Master(bond)` / `Bonds:Slave(bond)` are
+  role-relative: `role == "master" and ns:Me() or bond.partner`.
+- Master-set customization precedence: bond `wtTerms` (custom nouns/verbs) override
+  the slave's own word choices for bond-related emotes; `wtRates`/frozen/manual
+  tiredness controls live on the same bond record (see Holding.lua +
+  HoldingWindow.lua).
+- `ns:On/Listen/Fire/Every/After` is the internal event bus; `ns.Net` is the
+  wire layer (op codes dispatched through `Net:On`).
+
+## Headless test rig (test/)
+Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
+
+    python test/run.py 112        # vanilla dialect
+    python test/run.py mainline   # modern dialect
+
+What it does:
+1. `test/wowmock.lua` — a mocked WoW API: stateful `CreateFrame` (Show/Hide/
+   IsShown, RegisterEvent + dispatch, SetText/GetText, textures, font strings,
+   real Get/SetWidth/Height, GetStringWidth), chat capture, SendChatMessage /
+   C_ChatInfo recorders, virtual clock (`MOCK.clock`, `MOCK.Advance`), event
+   injection (`MOCK.Fire(event, ...)` — also sets `this`/`event`/`arg1..9`),
+   fake units, 1.12 globals (`getglobal`, `tinsert`, `StaticPopupDialogs`,
+   `UISpecialFrames`, `Minimap`, `time()`...).
+2. Loads every TOC file in order per dialect; any load error fails the run.
+3. Runs `test/collared_tests.lua` — regressions for the bugs that actually
+   happened in game: boot/db build, slash command, token substitution, bond
+   word overrides, master rate clamping + freeze + manual tiredness, emote
+   anti-spam, Master/Slave role resolution, Net unknown-op safety.
+
+### Mock rules (follow these when extending)
+- `FrameMT.__index` fabricates a no-op recorder **only for PascalCase keys**.
+  Lowercase/underscore/`__` fields resolve to nil — the addon stores its own
+  state on frames (`f.count`, `self.__edges`, `f.__collared`) and branches on
+  those being nil (`self.count or 0`). A fabricated function there breaks the
+  addon's logic in confusing ways. This has bitten us twice.
+- Methods defined before `local function NewFrame` must call it via
+  `MOCK.NewFrame` (upvalue-not-yet-local trap).
+- Tests report via `MOCK.Report(name, ok, msg)`; the driver prints PASS/FAIL
+  and any addon chat emitted during the run.
+
+## Release packaging
+Zips are named `Collared-YYYY-MM-DD-N.zip` (N bumps within a day) with a single
+top-level `Collared/` folder — never zip the repo root. Built from
+`Collared/` + `Bindings.xml` + `media/` (whatever the TOC references).
+
+## Environment
+- Lua tooling in this repo targets Lua 5.1 (lupa) for the rig; the addon itself
+  targets the client's Lua (5.1-era vanilla, 5.x modern).
+- `luacheck.py` (if present alongside the rig) does syntax-only parses.
