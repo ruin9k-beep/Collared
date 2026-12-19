@@ -17,7 +17,7 @@ local ns = Collared
 local Bonds = {}
 ns.Bonds = Bonds
 
-Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
+Bonds.SHARED = { "titles", "mode", "item", "weightItem", "wornRule", "tag", "color", "style", "leash",
     "gag", "scripts", "commands", "rev", "group" }
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
@@ -112,6 +112,11 @@ local function CleanSettings(s)
         out.item = { class = str(it.class), name = str(it.name) or "Leather Collar",
             icon = str(it.icon), custom = (it.custom and true or false) }
     end
+    -- what the slave holds when given a weight: a TRP3 Extended item (like
+    -- the collar can be one), false for the generic weight, or unset
+    local wi = s.weightItem
+    if type(wi) == "table" and str(wi.name) then out.weightItem = { name = str(wi.name), icon = str(wi.icon) }
+    elseif wi == false then out.weightItem = false end
     if s.wornRule == "equipped" or s.wornRule == "carried" then out.wornRule = s.wornRule end
     out.tag, out.style = str(s.tag), str(s.style)
     if str(s.color) and s.color:find("^%x+$") then out.color = s.color end

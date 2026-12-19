@@ -72,7 +72,7 @@ local function Build()
     Add("gag", "Gag", 50, On(A.ToggleGag))
     Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Strip everything visible or one piece; or dress them again")
     Add("spank", "Spank", 56, On(A.Spank), "Spank: light, medium, hard or brutal")
-Add("weights", "Weights", 56, On(A.Weights), "Make them hold a weight: small, medium, large or oversized")
+    Add("weights", "Weights", 56, On(A.Weights), "Make them hold a weight: small, medium, large or oversized")
     Add("inspect", "Inspect", 62, On(A.Inspect))
     Add("take", "Take", 46, On(A.Take))
     Add("settings", UI.ICON.gear, 28, On(A.Settings), "Bond settings")
@@ -97,10 +97,10 @@ function Bar:Refresh()
     btn.who.tip = ns.Tokens:Name(b.partner) .. " - " .. status .. (many and "\nClick to pick another slave." or "")
     btn.leash:SetLabel(A.LeashLabel(b, "Unleash", "Leash"))
     btn.gag:SetLabel(A.GagLabel(b))
-    A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.spank, btn.inspect, btn.take }, btn.tug)
+    A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
     -- width follows the buttons
     local w = 22
-    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "spank", "inspect", "take", "settings", "main" }) do
+    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "spank", "weights", "inspect", "take", "settings", "main" }) do
         w = w + btn[k]:GetWidth() + 4
     end
     f:SetWidth(w)
