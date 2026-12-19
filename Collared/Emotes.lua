@@ -62,29 +62,29 @@ Emotes.EVENTS = {
     -- weights: the master's four orders, the slave's take / set-down / drop, and
     -- what the slave does while holding - four events (jump, hurt, sit, run) in
     -- each of four tiredness tiers (the tiers' ranges are set in Options)
-    { id = "wtlight",   actor = "master", label = "Weights: small",     text = "makes {slave} hold a small weight out at {slavehis} side." },
-    { id = "wtmedium",  actor = "master", label = "Weights: medium",    text = "presses a medium weight into {slave}'s hand and closes {slavehis} fingers around it." },
-    { id = "wtheavy",   actor = "master", label = "Weights: large",     text = "orders {slave} to hold a large, heavy weight out, arm straight." },
-    { id = "wtmassive", actor = "master", label = "Weights: oversized", text = "places an oversized weight in {slave}'s hand - far too much for one arm." },
-    { id = "wttake",    actor = "slave",  label = "Weights: taken up",  text = "takes the weight, {slavehis} arm going out straight." },
-    { id = "wtsetdown", actor = "slave",  label = "Weights: set down",  text = "sets the weight down and lets {slavehis} arm fall to {slavehis} side." },
-    { id = "wtdrop",    actor = "slave",  label = "Weights: dropped",   text = "can't hold on any longer - the weight thuds to the ground." },
-    { id = "wtfreshjump",     actor = "slave", label = "Holding: fresh - jump",     text = "jumps with the weight, {slavehis} arm never wavering." },
+    { id = "wtlight",   actor = "master", label = "Weights: small",     text = "makes {slave} {hold} a small {object} out at {slavehis} side." },
+    { id = "wtmedium",  actor = "master", label = "Weights: medium",    text = "presses a medium {object} into {slave}'s hand and closes {slavehis} fingers around it." },
+    { id = "wtheavy",   actor = "master", label = "Weights: large",     text = "orders {slave} to {hold} a large, heavy {object} out, arm straight." },
+    { id = "wtmassive", actor = "master", label = "Weights: oversized", text = "places an oversized {object} in {slave}'s hand - far too much for one arm." },
+    { id = "wttake",    actor = "slave",  label = "Weights: taken up",  text = "takes the {object}, {slavehis} arm going out straight." },
+    { id = "wtsetdown", actor = "slave",  label = "Weights: set down",  text = "sets the {object} down and lets {slavehis} arm fall to {slavehis} side." },
+    { id = "wtdrop",    actor = "slave",  label = "Weights: dropped",   text = "can't hold on any longer - the {object} thuds to the ground." },
+    { id = "wtfreshjump",     actor = "slave", label = "Holding: fresh - jump",     text = "jumps with the {object}, {slavehis} arm never wavering." },
     { id = "wtstrainingjump", actor = "slave", label = "Holding: straining - jump", text = "jumps, {slavehis} held arm jinking with the effort." },
     { id = "wtfailingjump",   actor = "slave", label = "Holding: failing - jump",   text = "lands heavy from a jump, {slavehis} tired arm buckling for a moment." },
-    { id = "wtspenthurt",     actor = "slave", label = "Holding: spent - hurt",     text = "can barely stand under the next blow, the weight dragging {slavehis} arm down." },
-    { id = "wtspentjump",     actor = "slave", label = "Holding: spent - jump",     text = "lands and has to brace {slavehis} whole body to keep the weight up." },
+    { id = "wtspenthurt",     actor = "slave", label = "Holding: spent - hurt",     text = "can barely stand under the next blow, the {object} dragging {slavehis} arm down." },
+    { id = "wtspentjump",     actor = "slave", label = "Holding: spent - jump",     text = "lands and has to brace {slavehis} whole body to keep the {object} up." },
     { id = "wtfreshhurt",     actor = "slave", label = "Holding: fresh - hurt",     text = "takes the blow without flinching, {slavehis} held arm jerking all the same." },
-    { id = "wtstraininghurt", actor = "slave", label = "Holding: straining - hurt", text = "grits {slavehis} teeth through the blow; the weight dips." },
+    { id = "wtstraininghurt", actor = "slave", label = "Holding: straining - hurt", text = "grits {slavehis} teeth through the blow; the {object} dips." },
     { id = "wtfailinghurt",   actor = "slave", label = "Holding: failing - hurt",   text = "cries out as the blow rattles straight down {slavehis} tired arm." },
-    { id = "wtfreshsit",      actor = "slave", label = "Holding: fresh - sit",      text = "sits down, the weight still held steady." },
+    { id = "wtfreshsit",      actor = "slave", label = "Holding: fresh - sit",      text = "sits down, the {object} still held steady." },
     { id = "wtstrainingsit",  actor = "slave", label = "Holding: straining - sit",  text = "sits down slowly, {slavehis} arm trembling with the change." },
-    { id = "wtfailingsit",    actor = "slave", label = "Holding: failing - sit",    text = "sits and instantly regrets it, {slavehis} arm shaking under the weight." },
-    { id = "wtspentsit",      actor = "slave", label = "Holding: spent - sit",      text = "sits, fighting to keep the weight from dragging {slavehis} arm down." },
-    { id = "wtfreshrun",      actor = "slave", label = "Holding: fresh - run",      text = "moves off at a jog, the weight swinging a little with each step." },
-    { id = "wtstrainingrun",  actor = "slave", label = "Holding: straining - run",  text = "runs with {slavehis} arm burning, the weight bouncing with every stride." },
+    { id = "wtfailingsit",    actor = "slave", label = "Holding: failing - sit",    text = "sits and instantly regrets it, {slavehis} arm shaking under the {object}." },
+    { id = "wtspentsit",      actor = "slave", label = "Holding: spent - sit",      text = "sits, fighting to keep the {object} from dragging {slavehis} arm down." },
+    { id = "wtfreshrun",      actor = "slave", label = "Holding: fresh - run",      text = "moves off at a jog, the {object} swinging a little with each step." },
+    { id = "wtstrainingrun",  actor = "slave", label = "Holding: straining - run",  text = "runs with {slavehis} arm burning, the {object} bouncing with every stride." },
     { id = "wtfailingrun",    actor = "slave", label = "Holding: failing - run",    text = "stumbles along, half-carried arm threatening to give out." },
-    { id = "wtspentrun",     actor = "slave", label = "Holding: spent - run",      text = "scarcely able to keep up, the weight pulling {slavehis} arm out of true." },
+    { id = "wtspentrun",     actor = "slave", label = "Holding: spent - run",      text = "scarcely able to keep up, the {object} pulling {slavehis} arm out of true." },
 }
 Emotes.BY_ID = {}
 for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
@@ -94,10 +94,22 @@ for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
 local MARKER = ns.IS112 and "|cffe8c66a~|r " or "|TInterface\\Icons\\INV_Jewelry_Necklace_07:12:12:0:0:64:64:5:59:5:59|t "
 Emotes.MARKER = MARKER
 
+-- Text saved by older versions still spelled the weight words out literally.
+-- A saved text identical to what the current default renders to under the
+-- default words counts as "not customized", so the couple's own words apply.
+local LEGACY_TERMS = { object = "weight", tired = "tiredness", hold = "hold",
+    setdown = "set down", drop = "drop" }
+function Emotes:Legacy(text)
+    return (string.gsub(text or "", "{(%w+)}", function(t) return LEGACY_TERMS[t] end))
+end
+
 function Emotes:Setting(id)
     local s = ns.db.options.emotes[id]
     local def = self.BY_ID[id]
     local text = (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
+    if def and s and s.text and text == s.text and text == self:Legacy(def.text) then
+        text = def.text
+    end
     local on = not (s and s.off)
     return text, on
 end

@@ -21,7 +21,7 @@ Obey.lua
 Control.lua
 Strip.lua
 Spank.lua
-Weights.lua
+Holding.lua
 Gag.lua
 Scripts.lua
 UI.lua
@@ -34,8 +34,9 @@ OfferWindows.lua
 BondSettings.lua
 InspectWindow.lua
 SpankWindow.lua
-WeightsWindow.lua
+HoldingWindow.lua
 DressWindow.lua
 Options.lua
+Help.lua
 Minimap.lua
 TestMode.lua

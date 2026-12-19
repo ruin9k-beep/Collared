@@ -10,6 +10,7 @@
 --   log  { {t = time, s = text}, ... } (each side keeps its own)
 -- and the master's settings (Bonds.SHARED):
 --   titles {master, slave}, mode "item"/"plain", item {class, name, icon,
+--   wtTerms (the holding-weights game's words, the master's copy),
 --   custom}, wornRule "equipped"/"carried", tag, color, style, leash {on, length},
 --   gag {on, channels, style}, scripts {...}, commands {...}, rev, group
 
@@ -17,7 +18,7 @@ local ns = Collared
 local Bonds = {}
 ns.Bonds = Bonds
 
-Bonds.SHARED = { "titles", "mode", "item", "weightItem", "wornRule", "tag", "color", "style", "leash",
+Bonds.SHARED = { "titles", "mode", "item", "weightItem", "wtTerms", "wtRates", "wtFrozen", "wornRule", "tag", "color", "style", "leash",
     "gag", "scripts", "commands", "rev", "group" }
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
@@ -66,6 +67,10 @@ function Bonds:NewSettings()
         gag = { on = false, channels = { SAY = true, YELL = true }, style = "mmph" },
         scripts = ns.Copy(self.DEFAULT_SCRIPTS),
         commands = {},
+        -- the holding-weights game's words, from this character's options;
+        -- a master's copy is what the slave sees (Holding:Terms falls back
+        -- to the defaults when a bond has none)
+        wtTerms = (ns.Holding and ns.Copy((ns.db.options.weights and ns.db.options.weights.terms) or ns.Holding.DEF_TERMS)) or nil,
         rev = 1,
     }
 end
@@ -113,10 +118,36 @@ local function CleanSettings(s)
             icon = str(it.icon), custom = (it.custom and true or false) }
     end
     -- what the slave holds when given a weight: a TRP3 Extended item (like
-    -- the collar can be one), false for the generic weight, or unset
+    -- the collar can be one), false for the generic weight, or unset.
+    -- Naming note: this is the holding-weights minigame's held OBJECT (see
+    -- Holding.lua), not a weight stat of the TRP3 item itself. Key name kept
+    -- as "weightItem" so existing synced bonds survive.
     local wi = s.weightItem
     if type(wi) == "table" and str(wi.name) then out.weightItem = { name = str(wi.name), icon = str(wi.icon) }
     elseif wi == false then out.weightItem = false end
+    -- the holding-weights words: well-formed strings only, up to 24 letters;
+    -- missing keys simply fall back to the defaults at use time
+    local wt = s.wtTerms
+    if type(wt) == "table" and ns.Holding then
+        local terms, any = {}, false
+        for _, k in ipairs(ns.Holding.TERM_KEYS) do
+            local v = str(wt[k])
+            if v then terms[k] = string.sub(v, 1, 24); any = true end
+        end
+        if any then out.wtTerms = terms end
+    end
+    -- the master's build-up rates: numbers only, 0-100 per second; missing
+    -- keys simply fall back to the defaults at use time
+    local wr = s.wtRates
+    if type(wr) == "table" and ns.Holding then
+        local rates = {}
+        for _, k in ipairs(ns.Holding.RATE_KEYS) do
+            local n = tonumber(wr[k])
+            if n then rates[k] = math.max(0, math.min(100, n)) end
+        end
+        if next(rates) then out.wtRates = rates end
+    end
+    if type(s.wtFrozen) == "boolean" then out.wtFrozen = s.wtFrozen end
     if s.wornRule == "equipped" or s.wornRule == "carried" then out.wornRule = s.wornRule end
     out.tag, out.style = str(s.tag), str(s.style)
     if str(s.color) and s.color:find("^%x+$") then out.color = s.color end
@@ -431,6 +462,7 @@ Bonds:OnPartner("SET", "slave", function(bond, msg, key, addr)
     if type(msg.s) ~= "table" then return end
     local oldItem = ns.Serialize({ bond.mode, bond.item and bond.item.class or "" })
     Apply(bond, msg.s)
+    ns:Fire("TIRED_CHANGED")   -- the words on the tiredness meter may have arrived
     if ns.Collar and oldItem ~= ns.Serialize({ bond.mode, bond.item and bond.item.class or "" }) then
         ns.Collar:Provide(bond)   -- a new collar item: get it and put it on
     end

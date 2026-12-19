@@ -20,7 +20,7 @@ function A.ToggleGag(b) ns.Gag:Set(b, not (b.gag and b.gag.on)) end
 function A.Command(b, name) A.Try(ns.Control:Command(b, name)) end
 function A.Settings(b) ns.BondSettings:Open(b) end
 function A.Spank(b) ns.SpankWindow:Open(b) end
-function A.Weights(b) ns.WeightsWindow:Open(b) end
+function A.Holding(b) ns.HoldingWindow:Open(b) end
 function A.Dress(b) ns.DressWindow:Open(b) end
 
 function A.Inspect(b)

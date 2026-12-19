@@ -9,6 +9,9 @@
 --   ...and the same eleven for {master...}
 --   {tag} {command} {emote} (the emote someone aimed at the slave)
 --   {gear} (what Strip takes off or Dress puts on: "gloves", or "gear" for several)
+--   {object} {tired} {hold} {setdown} {drop}  the weight words (Options -> Weights;
+--   on a bond, the master's words win over the slave's own)
+--   {rest} {steady} {strain} {fail} {spent}   the meter's five words
 -- A token that starts a sentence is capitalized.
 --
 -- Names travel as "@[First Last]" markers and are turned into names by
@@ -126,6 +129,12 @@ function Tokens:Render(template, ctx)
         if t == "command" then return ctx.command or "" end
         if t == "emote" then return ctx.emote or "" end
         if t == "gear" then return ctx.gear or "gear" end
+        if t == "object" or t == "tired" or t == "hold" or t == "setdown"
+                or t == "drop" or t == "rest" or t == "steady" or t == "strain"
+                or t == "fail" or t == "spent" then
+            local w = ctx.wt or (ns.Holding and ns.Holding.DEF_TERMS)
+            return (w and w[t]) or nil
+        end
         local who, form = ns.match(t, "^(master)(%a+)$")
         if not who then who, form = ns.match(t, "^(slave)(%a+)$") end
         if who then
@@ -160,6 +169,7 @@ function Tokens:Context(bond, extra)
         mastertitle = bond.titles and bond.titles.master,
         slavetitle = bond.titles and bond.titles.slave,
         tag = bond.tag,
+        wt = ns.Holding and ns.Holding.Terms and ns.Holding:Terms(bond),
     }
     for k, v in pairs(extra or {}) do ctx[k] = v end
     return ctx

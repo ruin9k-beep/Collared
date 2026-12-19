@@ -9,7 +9,7 @@ ns.Options = O
 local f
 
 -- The Weights tab: everything about the holding-weights minigame.
-local function BuildWeights(f, o)
+local function BuildHolding(f, o)
     local wg = f.pages.weights
     local w = o.weights
 
@@ -40,7 +40,9 @@ local function BuildWeights(f, o)
     f.wtRunEvery.tip = 'Seconds between "while running" emotes, on average'
 
     local wtReset = UI:Button(tw, "Reset to defaults", 130, 20, function()
-        for k, v in pairs(ns.Weights.DEF) do w[k] = v end
+        for k, v in pairs(ns.Holding.DEF) do w[k] = v end
+        w.rates = ns.Copy(ns.Holding.DEF_RATES)
+        ns.Holding:PushRates()
         O:Refresh()
     end)
     wtReset:SetPoint("BOTTOMLEFT", 10, 8)
@@ -72,6 +74,79 @@ local function BuildWeights(f, o)
         f.wtStrain:SetText(tostring(w.straining)); f.wtFailing:SetText(tostring(w.failing))
         f.wtGiveUp:SetText(tostring(w.giveUp)); f.wtRunEvery:SetText(tostring(w.runEvery))
     end
+
+    -- The words: the nouns and verbs every part of this game is written
+    -- with. A master's words are sent to their slaves and used there; a
+    -- slave's side always shows what the master chose (Bonds.SHARED).
+    local br = UI:Section(wg, "Build-up rates")
+    br:SetPoint("TOPLEFT", 12, -308); br:SetSize(776, 96)
+    UI:Label(br, "How fast tiredness builds with each weight while it is held, and how fast it recovers once it is set down.", 10):SetPoint("TOPLEFT", 10, -26)
+    UI:Label(br, "The master's rates are sent to their slaves and used there; a blank field falls back to the default.", 10):SetPoint("TOPLEFT", 10, -38)
+    f.wtRates = {}
+    local rateDefs = { { "light", "Small" }, { "medium", "Medium" }, { "heavy", "Large" }, { "massive", "Oversized" }, { "recover", "Recovery" } }
+    for i, r in ipairs(rateDefs) do
+        local x = 10 + (i - 1) * 152
+        UI:Label(br, r[2] .. " rate", 11):SetPoint("TOPLEFT", x, -52)
+        f.wtRates[r[1]] = UI:Edit(br, 100, 20, function(v)
+            w.rates[r[1]] = math.max(0, math.min(100, tonumber(v) or ns.Holding.DEF_RATES[r[1]]))
+            ns.Holding:PushRates()
+        end)
+        f.wtRates[r[1]]:SetPoint("TOPLEFT", x, -68)
+        f.wtRates[r[1]].tip = r[1] == "recover"
+            and "Tiredness per second that comes back after the weight is set down (0-100)"
+            or ("Tiredness per second while the " .. string.lower(r[2]) .. " weight is held (0-100)")
+    end
+
+    local wsec = UI:Section(wg, "Weight words")
+    wsec:SetPoint("TOPLEFT", 12, -416); wsec:SetSize(776, 252)
+    UI:Label(wsec, "The words both sides see for this game. A master's words are sent to their slaves and used there;", 10):SetPoint("TOPLEFT", 10, -26)
+    UI:Label(wsec, "on a slave's side the master's words win. A blank field falls back to the default.", 10):SetPoint("TOPLEFT", 10, -38)
+    w.terms = ns.Defaults(type(w.terms) == "table" and w.terms or {}, ns.Copy(ns.Holding.DEF_TERMS))
+    w.rates = ns.Defaults(type(w.rates) == "table" and w.rates or {}, ns.Copy(ns.Holding.DEF_RATES))
+    f.wtTerms = {}
+    local function NoteText()
+        local k = w.terms
+        return "The meter shows words, not numbers - " .. k.rest .. ", " .. k.steady .. ", " .. k.strain .. ", " .. k.fail .. ", " .. k.spent .. "."
+    end
+    f.wtNote = UI:Label(wsec, NoteText(), 10)
+    f.wtNote:SetPoint("TOPLEFT", 10, -52)
+    local function SetTerm(k, v)
+        w.terms[k] = (v ~= "" and v) or ns.Holding.DEF_TERMS[k]
+        ns.Holding:PushTerms()
+        if f.wtNote then f.wtNote:SetText(NoteText()) end
+        if ns.HUD and ns.HUD.UpdateTired then ns.HUD:UpdateTired() end
+    end
+    local function TermEdit(x, y, key, wdt)
+        UI:Label(wsec, ns.Holding.TERMLABELS[key], 10):SetPoint("TOPLEFT", x, y)
+        local e = UI:Edit(wsec, wdt or 150, 22, function(v) SetTerm(key, v) end)
+        if e.SetMaxLetters then e:SetMaxLetters(24) end
+        e:SetPoint("TOPLEFT", x, y - 12)
+        e.tip = ns.Holding.TERTIPS[key]
+        f.wtTerms[key] = e
+        return e
+    end
+    TermEdit(10, -84, "object")
+    TermEdit(200, -84, "tired")
+    TermEdit(10, -136, "hold")
+    TermEdit(200, -136, "setdown")
+    TermEdit(390, -136, "drop")
+    for i, k in ipairs({ "rest", "steady", "strain", "fail", "spent" }) do
+        TermEdit(10 + (i - 1) * 152, -188, k, 140)
+    end
+    if f.wtTerms.object and f.wtTerms.object.SetText then
+        for _, k in ipairs(ns.Holding.TERM_KEYS) do f.wtTerms[k]:SetText(w.terms[k] or "") end
+    for _, k in ipairs(ns.Holding.RATE_KEYS) do f.wtRates[k]:SetText(tostring(w.rates[k])) end
+    end
+    local wtReset = UI:Button(wsec, "Reset to defaults", 130, 20, function()
+        w.terms = ns.Copy(ns.Holding.DEF_TERMS)
+        ns.Holding:PushTerms()
+        if f.wtTerms.object and f.wtTerms.object.SetText then
+            for _, k in ipairs(ns.Holding.TERM_KEYS) do f.wtTerms[k]:SetText(w.terms[k]) end
+        end
+        if f.wtNote then f.wtNote:SetText(NoteText()) end
+    end)
+    wtReset:SetPoint("BOTTOMLEFT", 10, 8)
+    wtReset.tip = "Every word goes back to its Collared default"
 end
 
 local function Build()
@@ -96,8 +171,8 @@ local function Build()
     end
     f.pages.weights:Hide()
     local o = ns.db.options
-    o.weights = ns.Defaults(o.weights or {}, ns.Copy(ns.Weights.DEF))
-    BuildWeights(f, o)
+    o.weights = ns.Defaults(o.weights or {}, ns.Copy(ns.Holding.DEF))
+    BuildHolding(f, o)
 
     -- Pronouns
     local p = UI:Section(f.pages.general, "My pronouns")
@@ -272,6 +347,10 @@ local function Build()
     f.testPanel = UI:Button(f, "Test panel", 90, 26, function() ns.TestMode:Panel() end)
     f.testPanel:SetPoint("LEFT", test, "RIGHT", 6, 0)
     f.testLabel = UI:Label(f, "", 11); f.testLabel:SetPoint("LEFT", f.testPanel, "RIGHT", 10, 0)
+    local helpBtn = UI:Button(f, "Token help", 96, 26, function() ns.Help:Open() end)
+    -- in the tab row, at the far right: clear of the title bar's close X
+    helpBtn:SetPoint("TOPRIGHT", -12, -43)
+    helpBtn.tip = "Every emote token: what it means, what it stands for right now, and which strings use it."
     f.version = UI:Label(f, "Collared " .. ns.VERSION, 10); f.version:SetPoint("BOTTOMRIGHT", -14, 18)
     f.Refresh = function() O:Refresh() end
 end

@@ -155,7 +155,7 @@ local function Build()
         { "gag", "Gag", On(A.ToggleGag) },
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
         { "spank", "Spank", On(A.Spank) },
-        { "weights", "Weights", On(A.Weights), "Make them hold a weight: small, medium, large or oversized" },
+        { "weights", "Weights", On(A.Holding), "Make them hold a weight: small, medium, large or oversized" },
         { "inspect", "Inspect", On(A.Inspect) },
         { "take", "Take", On(A.Take) },
         { "settings", "Bond settings", On(A.Settings) },
@@ -275,6 +275,7 @@ local function RefreshDetail(bond)
         local bt = m.buttons
         bt.clip:SetLabel(A.LeashLabel(bond, "Unclip leash", "Clip leash"))
         bt.gag:SetLabel(A.GagLabel(bond))
+        bt.weights.tip = ns.Holding:OrderTip(bond)
         local cmds = ns.Control:CommandList(bond)
         for i, q in ipairs(m.quick) do
             local c = cmds[i]
