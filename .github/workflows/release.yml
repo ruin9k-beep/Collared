@@ -22,13 +22,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - run: python test/run_all.py
+      - run: pip install -r dev/requirements.txt
+      - run: python dev/test/run_all.py
       - name: Build the zip
         id: build
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: python tools/makezip.py ${TAG:+"$TAG"}
+        run: python dev/tools/makezip.py ${TAG:+"$TAG"}
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,5 +41,5 @@ jobs:
           fi
           flags=()
           case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "v$VERSION" "$ZIP" dist/release.json \
+          gh release create "v$VERSION" "$ZIP" dev/dist/release.json \
             --target "$GITHUB_SHA" --title "Collared $VERSION" --generate-notes "${flags[@]}"

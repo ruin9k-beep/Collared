@@ -1,16 +1,17 @@
-# tools/makezip.py - check the addon folder and package it for a release.
-# Usage: python tools/makezip.py [vX.Y.Z]
+# dev/tools/makezip.py - check the addon and package it for a release.
+# Usage: python dev/tools/makezip.py [vX.Y.Z]
 #   With a tag, also fails unless the tag matches the addon's version.
-# Output, in dist/:
+# The repo root is the addon folder; dev/ and dot files stay out of the zip.
+# Output, in dev/dist/:
 #   Collared-<version>.zip   one top-level Collared/ folder, for both clients
 #   release.json             tells WowUp which game the zip is for
 # See "Releases" in PROJECT-NOTES.md for why the names matter.
 import json, os, re, sys, zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDON = "Collared"
-SRC = os.path.join(ROOT, ADDON)
-DIST = os.path.join(ROOT, "dist")
+SRC = os.path.dirname(DEV)
+DIST = os.path.join(DEV, "dist")
 TOCS = ("Collared.toc", "Collared_Mainline.toc")
 
 
@@ -49,7 +50,7 @@ for name, text in tocs.items():
     for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith("#") and not on_disk(line.replace("\\", "/")):
-            errors.append("%s lists %s, which isn't in %s/" % (name, line, ADDON))
+            errors.append("%s lists %s, which doesn't exist" % (name, line))
 
 if errors:
     sys.exit("\n".join("ERROR: " + e for e in errors))
@@ -58,10 +59,13 @@ os.makedirs(DIST, exist_ok=True)
 zipname = "%s-%s.zip" % (ADDON, version)
 with zipfile.ZipFile(os.path.join(DIST, zipname), "w", zipfile.ZIP_DEFLATED) as z:
     for dirpath, dirs, files in os.walk(SRC):
+        if dirpath == SRC:
+            dirs[:] = [d for d in dirs if d != "dev" and not d.startswith(".")]
         dirs.sort()
         for fn in sorted(files):
-            full = os.path.join(dirpath, fn)
-            z.write(full, os.path.relpath(full, ROOT))
+            if not fn.startswith("."):
+                full = os.path.join(dirpath, fn)
+                z.write(full, os.path.join(ADDON, os.path.relpath(full, SRC)))
     count = len(z.namelist())
 
 # Only Forever is listed: "classic" would offer the 1.12 build to Classic Era.
@@ -73,7 +77,7 @@ meta = {"releases": [{
 with open(os.path.join(DIST, "release.json"), "w", encoding="utf-8") as f:
     json.dump(meta, f)
 
-print("dist/%s: %d files" % (zipname, count))
+print("dev/dist/%s: %d files" % (zipname, count))
 if os.environ.get("GITHUB_OUTPUT"):
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-        f.write("version=%s\nzip=dist/%s\n" % (version, zipname))
+        f.write("version=%s\nzip=dev/dist/%s\n" % (version, zipname))
