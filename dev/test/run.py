@@ -1,9 +1,9 @@
 # run.py - headless test driver: loads Collared into the mocked WoW API
-# and runs test/collared_tests.lua. Usage: python test/run.py [112|mainline]
+# and runs collared_tests.lua. Usage: python dev/test/run.py [112|mainline]
 import sys, os, io
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)  # repo root
+ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root, which is the addon folder
 
 # lupa lives in libs/ (gitignored); fall back to an adjacent checkout if needed
 for cand in (os.path.join(ROOT, "libs"), os.path.join(os.path.dirname(ROOT), "libs")):
@@ -14,7 +14,7 @@ from lupa.lua51 import LuaRuntime  # noqa: E402
 
 dialect = (sys.argv[1] if len(sys.argv) > 1 else "112").lower()
 toc_name = "Collared_Mainline.toc" if dialect == "mainline" else "Collared.toc"
-src_dir = os.path.join(ROOT, "Collared")
+src_dir = ROOT
 
 lua = LuaRuntime()
 lua.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
