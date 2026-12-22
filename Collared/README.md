@@ -29,7 +29,7 @@ On 1.12:
 - **The slave's way out** is removing the collar (or, for an item collar, taking the item off). Either side can end the bond.
 - **Many-to-many.** Any number of masters and slaves; several collars can be worn at once.
 - **The master stays in charge.** Titles, the collar, the leash, the gag, commands and scripts can be changed at any time in Bond settings; the slave is told privately.
-- **Offers** stay open for three minutes. Offers from strangers can be declined automatically (Options); party members are always allowed, and guild and friends by default. There's also a block list.
+- **Offers** stay open for three minutes. Until they're answered they're listed under your slaves in the main window, where **Take back offer** withdraws one. Offers from strangers can be declined automatically (Options); party members are always allowed, and guild and friends by default. There's also a block list.
 
 ## The collar
 

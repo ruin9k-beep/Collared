@@ -530,7 +530,11 @@ local MISTRESS_ACTS = {
         local s = ns.Bonds:NewSettings()
         s.titles = { master = "Keeper", slave = "Ward" }
         s.tag = "Property of Test Mistress"
-        From(MISTRESS, { op = "OF", id = "test" .. ns.NewID(), s = s, others = { ns:Me(), PET }, pr = ns.Tokens.PRESETS.she }, 0.1)
+        T.offerID = "test" .. ns.NewID()
+        From(MISTRESS, { op = "OF", id = T.offerID, s = s, others = { ns:Me(), PET }, pr = ns.Tokens.PRESETS.she }, 0.1)
+    end },
+    { "Take that offer back", function()
+        if T.offerID then From(MISTRESS, { op = "OC", id = T.offerID }, 0.1) end
     end },
 }
 

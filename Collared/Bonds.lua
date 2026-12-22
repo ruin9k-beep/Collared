@@ -55,6 +55,7 @@ local OLD_PAT = "'s bell jingles softly as {other} pats {slavehim}."
 ns:Listen("DB_READY", function()
     for _, b in pairs(ns.db.bonds) do
         b.synced = nil   -- (a GetTime() from an earlier session means nothing now)
+        b.asked = nil
         b.powers = nil   -- no powers any more: the collar allows everything
         for _, sc in ipairs(type(b.scripts) == "table" and b.scripts or {}) do
             sc.match = nil
@@ -207,6 +208,16 @@ function Bonds:List(role)
     return out
 end
 
+-- My collar offers still waiting for an answer, oldest first.
+function Bonds:Offers()
+    local out = {}
+    for _, b in pairs(ns.db.bonds) do
+        if b.role == "master" and b.status == "offered" then table.insert(out, b) end
+    end
+    table.sort(out, function(a, b) return (a.created or 0) < (b.created or 0) end)
+    return out
+end
+
 -- Is the collar working? (active, and worn by the worn rule)
 function Bonds:Active(bond)
     if not bond or bond.status ~= "active" then return false end
@@ -293,6 +304,8 @@ end
 ---------------------------------------------------------------------------
 local OFFER_REACH = 30     -- seconds for the slave's Collared to say the offer arrived
 local OFFER_OPEN = 180     -- seconds the slave has to answer
+local OFFER_LATE = 10      -- seconds past that before the master's side asks what became of it
+local OFFER_ASK = 30       -- seconds it waits for that answer before giving the offer up
 -- targets: { {key=, addr=}, ... }; settings from NewSettings (edited)
 function Bonds:Offer(targets, settings)
     local group = ns.NewID()
@@ -324,6 +337,33 @@ function Bonds:Offer(targets, settings)
     end
     self:Changed(nil)
 end
+
+-- Master: takes an open offer back. The slave's popup closes; if they
+-- accepted at that very moment, that collar comes off again.
+function Bonds:CancelOffer(bond, why)
+    if not bond or bond.role ~= "master" or bond.status ~= "offered" then return end
+    ns.db.bonds[bond.id] = nil
+    self:Send(bond, { op = "OC" })
+    local name = ns.Tokens:Name(bond.partner)
+    self:Notice(why == "no answer" and (name .. " never answered your collar offer.")
+        or ("You took back your collar offer to " .. name .. "."))
+    self:Changed(nil)
+end
+
+-- An offer that's still open after the slave's time ran out: their answer
+-- got lost. Ask their Collared (a slave who accepted answers with the
+-- collar's state, which settles it), then give it up.
+ns:Every(5, function()
+    if not ns.db then return end
+    for _, b in ipairs(Bonds:Offers()) do
+        if b.asked then
+            if GetTime() - b.asked > OFFER_ASK then Bonds:CancelOffer(b, "no answer") end
+        elseif time() - (b.created or 0) > OFFER_OPEN + OFFER_LATE then
+            b.asked = GetTime()
+            Bonds:Send(b, { op = "SY", rev = b.rev, role = b.role, status = b.status })
+        end
+    end
+end)
 
 -- Is this player in my party or raid? By their GUID (sent with the offer,
 -- or from their beacon), then by name (whole, or first name only where
@@ -415,20 +455,60 @@ function Bonds:DeclineOffer(id, why)
     ns:Fire("OFFER_RECEIVED", nil)
 end
 
-Bonds:OnPartner("OA", "master", function(bond, msg, key, addr)
+-- Master: the slave has the collar. From their answer (OA), or, if that got
+-- lost, from the first word their side of the bond sends (SY, ST).
+local function Accepted(bond, msg, key)
+    if bond.status ~= "offered" then return end
     bond.status = "active"
-    bond.partnerPr = ns.Tokens.Clean(msg.pr)
+    bond.asked, bond.offerSeen = nil, nil
+    bond.partnerPr = ns.Tokens.Clean(msg.pr) or bond.partnerPr
     bond.partnerTRP3 = msg.trp3
     Bonds:Log(bond, ns.Tokens:Name(key) .. " accepted your collar.")
     Bonds:Notice(ns.Tokens:Name(key) .. " accepted your collar.")
-    if ns.Collar then ns.Collar:OnPartnerAccepted(bond, msg.trp3) end
+    if ns.Collar and msg.trp3 ~= nil then ns.Collar:OnPartnerAccepted(bond, msg.trp3) end
     Bonds:Changed(bond)
+end
+
+ns.Net:On("OA", function(msg, key, addr)
+    local bond = Bonds:Get(msg.id)
+    if bond and bond.partner == key and bond.role == "master" then
+        Accepted(bond, msg, key)
+    elseif not bond and msg.id then
+        ns.Net:Whisper(addr, { op = "UNK", id = msg.id })   -- too late: the offer's gone
+    end
+end)
+
+-- Slave: the master took the offer back.
+ns.Net:On("OC", function(msg, key)
+    local o = msg.id and Bonds.pending[msg.id]
+    if o and o.from == key then
+        Bonds.pending[msg.id] = nil
+        ns:Print(ns.Tokens:Name(key) .. " took back the collar offer.")
+        ns:Fire("OFFER_RECEIVED", nil)
+        return
+    end
+    -- it crossed with my accepting it
+    local bond = Bonds:Get(msg.id)
+    if not bond or bond.partner ~= key or bond.role ~= "slave" then return end
+    ns.db.bonds[msg.id] = nil
+    if ns.Leash then ns.Leash:Forget(msg.id) end
+    Bonds:Notice(ns.Tokens:Name(key) .. " took back the collar offer.")
+    Bonds:Changed(nil)
+    ns.Net:Beacon()
 end)
 
 -- the slave's Collared has the offer (it answers, or lets it lapse, itself)
 Bonds:OnPartner("OR", "master", function(bond) bond.offerSeen = true end)
 
 Bonds:OnPartner("OD", "master", function(bond, msg, key, addr)
+    if bond.status ~= "offered" then return end
+    if msg.why == "lapsed" then
+        if time() - (bond.created or 0) < 15 then return end   -- (it may still be on its way)
+        ns.db.bonds[msg.id] = nil
+        Bonds:Notice("Your collar offer to " .. ns.Tokens:Name(key) .. " was lost (one of you reloaded or disconnected). Offer it again.")
+        Bonds:Changed(nil)
+        return
+    end
     ns.db.bonds[msg.id] = nil
     local why = (msg.why == "stranger" and " (they only take offers from their group, guild or friends)")
         or (msg.why == "blocked" and " (blocked)") or (msg.why == "no answer" and " (no answer in time)")
@@ -466,6 +546,8 @@ Bonds:OnPartner("SET", "slave", function(bond, msg, key, addr)
     Bonds:Changed(bond)
 end)
 
+local function HasTRP3() return ns.Collar and ns.Collar:Available() and true or false end
+
 -- Partners check in with each other when they see each other's beacon.
 ns:Listen("PLAYER_SEEN", function(key, e)
     for _, b in pairs(ns.db.bonds) do
@@ -475,7 +557,8 @@ ns:Listen("PLAYER_SEEN", function(key, e)
             if pr then b.partnerPr = pr end
             if not b.synced or GetTime() - b.synced > 120 then
                 b.synced = GetTime()
-                Bonds:Send(b, { op = "SY", rev = b.rev, role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status })
+                Bonds:Send(b, { op = "SY", rev = b.rev, role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status,
+                    trp3 = b.role == "slave" and HasTRP3() or nil })
             end
         end
     end
@@ -484,12 +567,17 @@ end)
 ns.Net:On("SY", function(msg, key, addr)
     local bond = Bonds:Get(msg.id)
     if not bond or bond.partner ~= key then
-        if msg.id and msg.status == "active" then ns.Net:Whisper(addr, { op = "UNK", id = msg.id }) end
+        if msg.id and msg.status == "active" then ns.Net:Whisper(addr, { op = "UNK", id = msg.id })
+        elseif msg.id and msg.status == "offered" and not bond and not Bonds.pending[msg.id] then
+            -- an offer I no longer have (a /reload or a disconnect)
+            ns.Net:Whisper(addr, { op = "OD", id = msg.id, why = "lapsed" })
+        end
         return
     end
     bond.partnerAddr = addr
     bond.synced = GetTime()
     if bond.role == "master" then
+        if msg.status == "active" then Accepted(bond, msg, key) end
         if msg.worn ~= nil then bond.worn = msg.worn and true or false end
         if (msg.rev or 0) < (bond.rev or 1) then Bonds:Send(bond, { op = "SET", s = Shared(bond) }) end
         Bonds:Changed(bond)
@@ -507,10 +595,11 @@ end)
 
 -- Slave -> master: is the collar on?
 function Bonds:ReportWorn(bond)
-    self:Send(bond, { op = "ST", worn = bond.worn })
+    self:Send(bond, { op = "ST", worn = bond.worn, trp3 = HasTRP3() })
 end
 
 Bonds:OnPartner("ST", "master", function(bond, msg, key, addr)
+    Accepted(bond, msg, key)
     local was = bond.worn
     bond.worn = msg.worn and true or false
     if was ~= bond.worn then
