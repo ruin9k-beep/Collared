@@ -4,8 +4,8 @@ Working notes for developing the addon (and for AI assistants picking the
 project up). PROJECT.md covers design intent; this covers mechanics and tooling.
 
 ## Two dialects, one codebase
-- `Collared/Collared.toc` — vanilla 1.12 (Turtle WoW, Octowow, WoF-classic forks).
-- `Collared/Collared_Mainline.toc` — modern client (World of Warcraft Forever / retail-era API).
+- `Collared.toc` — vanilla 1.12 (Turtle WoW, Octowow, WoF-classic forks).
+- `Collared_Mainline.toc` — modern client (World of Warcraft Forever / retail-era API).
 - `Compat112.lua` adapts the modern-style frame API down to 1.12 (frame adaptation,
   backdrop emulation from textures, `tinsert`/`strsplit` globals, script wrapping).
   `CompatModern.lua` is the mirror for the mainline build.
@@ -32,14 +32,14 @@ dispatch, or handlers silently receive nils.
 - `ns:On/Listen/Fire/Every/After` is the internal event bus; `ns.Net` is the
   wire layer (op codes dispatched through `Net:On`).
 
-## Headless test rig (test/)
+## Headless test rig (dev/test/)
 Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
 
-    python test/run.py 112        # vanilla dialect
-    python test/run.py mainline   # modern dialect
+    python dev/test/run.py 112        # vanilla dialect
+    python dev/test/run.py mainline   # modern dialect
 
 What it does:
-1. `test/wowmock.lua` — a mocked WoW API: stateful `CreateFrame` (Show/Hide/
+1. `dev/test/wowmock.lua` — a mocked WoW API: stateful `CreateFrame` (Show/Hide/
    IsShown, RegisterEvent + dispatch, SetText/GetText, textures, font strings,
    real Get/SetWidth/Height, GetStringWidth), chat capture, SendChatMessage /
    C_ChatInfo recorders, virtual clock (`MOCK.clock`, `MOCK.Advance`), event
@@ -47,7 +47,7 @@ What it does:
    fake units, 1.12 globals (`getglobal`, `tinsert`, `StaticPopupDialogs`,
    `UISpecialFrames`, `Minimap`, `time()`...).
 2. Loads every TOC file in order per dialect; any load error fails the run.
-3. Runs `test/collared_tests.lua` — regressions for the bugs that actually
+3. Runs `dev/test/collared_tests.lua` — regressions for the bugs that actually
    happened in game: boot/db build, slash command, token substitution, bond
    word overrides, master rate clamping + freeze, taking back an offer, Obey on 1.12,
    emote anti-spam, Master/Slave role resolution, Net unknown-op safety.
@@ -63,10 +63,31 @@ What it does:
 - Tests report via `MOCK.Report(name, ok, msg)`; the driver prints PASS/FAIL
   and any addon chat emitted during the run.
 
-## Release packaging
-Zips are named `Collared-YYYY-MM-DD-N.zip` (N bumps within a day) with a single
-top-level `Collared/` folder — never zip the repo root. Built from
-`Collared/` + `Bindings.xml` + `media/` (whatever the TOC references).
+## Releases (WowUp)
+WowUp installs straight from this repo's GitHub releases. To cut one:
+
+1. Bump the version in `Collared.toc`, `Collared_Mainline.toc` and the fallback
+   in `Core.lua` (`ns.VERSION`), and merge to `main`.
+2. Actions > release > Run workflow. It runs the tests, builds the zip, tags
+   `vX.Y.Z` and publishes. Pushing a `vX.Y.Z` tag does the same.
+
+A version with a dash (`0.7.0-beta1`) is published as a pre-release.
+`python dev/tools/makezip.py` builds the same files locally, in `dev/dist/`.
+
+What WowUp needs, so don't change these casually:
+- The zip holds a single top-level `Collared/` folder, without `dev/`.
+- WowUp uses the zip's file name as the version, so it must change every release.
+- `release.json` marks the zip for WoW Forever (needs WowUp 2.26 or later).
+- WowUp has no 1.12 client type. A 1.12 `WoW.exe` added by hand counts as Retail,
+  which has no entry in `release.json`, so WowUp falls back to a zip whose name
+  has no client suffix (`-forever`, `-classic`...). Keep the name plain.
+
+## OctoWoW Launcher
+The launcher clones this repo into `Interface/AddOns/Collared` and follows `main`,
+so a merge to `main` reaches those players at once, release or not. It needs:
+- The repo root to be the addon folder. It names the folder after the last part of
+  the URL and calls the addon invalid unless `<that name>.toc` is at the root.
+- No rewritten history on `main` (it pulls).
 
 ## Environment
 - Lua tooling in this repo targets Lua 5.1 (lupa) for the rig; the addon itself
