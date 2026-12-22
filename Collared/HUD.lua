@@ -41,7 +41,7 @@ end
 
 function HUD:UpdateObey()
     if not ns.db then return end
-    local want = ns.db.options.obeyButton ~= false and HasSlaveBonds()
+    local want = ns.db.options.obeyButton ~= false and HasSlaveBonds() and not ns.suspended
     if not ns.InCombatLockdown() then
         obey:Place()
         if want then obey:Show() else obey:Hide() end
@@ -71,6 +71,9 @@ ns:Listen("OBEY_CHANGED", function() HUD:UpdateObey() end)
 ns:Listen("BOND_CHANGED", function() HUD:UpdateObey(); HUD:UpdateGag() end)
 ns:On("PLAYER_REGEN_ENABLED", function() HUD:UpdateObey() end)
 ns:Listen("LOGIN", function() HUD:UpdateObey(); HUD:UpdateGag() end)
+ns:Listen("SUSPEND_CHANGED", function()
+    HUD:UpdateObey(); HUD:UpdateGag(); HUD:UpdateLeashLines(); HUD:UpdateSting(); HUD:UpdateTired()
+end)
 
 ---------------------------------------------------------------------------
 -- Banner and notices
@@ -165,7 +168,7 @@ function HUD:UpdateLeashLines()
     if not ns.db then return end
     lines:Place()
     local list = {}
-    if ns.db.options.leashLines ~= false then
+    if ns.db.options.leashLines ~= false and not ns.suspended then
         for _, b in pairs(ns.db.bonds) do
             if b.status == "active" and b.leash and b.leash.on then table.insert(list, b) end
         end
@@ -196,7 +199,7 @@ function HUD:UpdateLeashLines()
     lines:SetHeight(math.max(24, ns.len(list) * 26))
     lines:SetShown(ns.len(list) > 0)
 end
-ns:Every(0.05, function() HUD:UpdateLeashLines() end)
+ns:Every(0.1, function() HUD:UpdateLeashLines() end)
 
 ---------------------------------------------------------------------------
 -- Gag badge
@@ -223,7 +226,7 @@ function HUD:UpdateGag()
         end
     end
     gag:Place()
-    if parts[1] and ns.db.options.gagBadge ~= false then
+    if parts[1] and ns.db.options.gagBadge ~= false and not ns.suspended then
         gag.text:SetText(table.concat(parts, "\n"))
         gag:SetSize(gag.text:GetStringWidth() + 24, 10 + 14 * ns.len(parts))
         gag:Show()
@@ -250,12 +253,12 @@ HUD.stingMeter = sting
 
 function HUD:UpdateSting()
     if not ns.db then return end
-    local st = ns.Spank:MySting()
-    if st <= 0 or ns.db.options.stingMeter == false then sting:Hide() return end
+    local st, bond = ns.Spank:MySting()
+    if st <= 0 or ns.db.options.stingMeter == false or ns.suspended then sting:Hide() return end
     sting:Place()
     sting.fill:SetWidth(math.max(1, 198 * math.min(st, ns.Spank.MAX) / ns.Spank.MAX))
     sting.fill:SetVertexColor(ns.Spank:Color(st))
-    sting.text:SetText(ns.Spank:Word(st))
+    sting.text:SetText(ns.Spank:Word(st, bond))
     sting:Show()
 end
 ns:Listen("STING_CHANGED", function() HUD:UpdateSting() end)
@@ -273,19 +276,64 @@ tired.fill:SetColorTexture(1, 1, 1, 0.92)    -- (tinted by how tired they are)
 tired.text = UI:Text(tired, 12, { 0.96, 0.90, 0.78 }, "CENTER")
 tired.text:SetPoint("CENTER")
 tired:Hide()
-UI:Movable(tired, { key = "tired", point = { "TOP", "TOP", 0, -86 }, tip = "Tiredness",
+UI:Movable(tired, { key = "tired", point = { "TOP", "TOP", 0, -8 }, tip = "Tiredness",
     hide = "tiredMeter", hidden = "Tiredness meter hidden. Turn it back on in Options." })
 HUD.tiredMeter = tired
 
 function HUD:UpdateTired()
     if not ns.db then return end
-    local t = ns.Holding:MyTired()
-    if t <= 0 or ns.db.options.tiredMeter == false then tired:Hide() return end
+    local t, bond = ns.Weights:MyTired()
+    if t <= 0 or ns.db.options.tiredMeter == false or ns.suspended then tired:Hide() return end
     tired:Place()
-    tired.fill:SetWidth(math.max(1, 198 * math.min(t, ns.Holding.MAX) / ns.Holding.MAX))
-    tired.fill:SetVertexColor(ns.Holding:Color(t))
-    tired.text:SetText(ns.Holding:WordFor(t))
+    tired.fill:SetWidth(math.max(1, 198 * math.min(t, ns.Weights.MAX) / ns.Weights.MAX))
+    tired.fill:SetVertexColor(ns.Weights:Color(t))
+    tired.text:SetText(ns.Weights:Word(t, bond))
     tired:Show()
 end
 ns:Listen("TIRED_CHANGED", function() HUD:UpdateTired() end)
 ns:Every(0.25, function() if tired:IsShown() then HUD:UpdateTired() end end)
+
+---------------------------------------------------------------------------
+-- Favor meter: where I stand with a master who has rules on (from the
+-- middle: right for favor, left for disfavor). Words only, no numbers.
+---------------------------------------------------------------------------
+local favor = UI:Frame(UIParent, 200, 22, { 0.08, 0.06, 0.05, 0.92 }, C.panelBorder)
+favor:SetFrameStrata("MEDIUM")
+if favor.SetClipsChildren then favor:SetClipsChildren(true) end
+favor.fill = favor:CreateTexture(nil, "ARTWORK")
+favor.fill:SetColorTexture(1, 1, 1, 0.92)    -- (tinted by the level)
+local favorMid = favor:CreateTexture(nil, "OVERLAY")
+favorMid:SetColorTexture(0.6, 0.55, 0.45, 0.8)
+favorMid:SetPoint("TOP", favor, "TOP", 0, -1); favorMid:SetPoint("BOTTOM", favor, "BOTTOM", 0, 1); favorMid:SetWidth(1)
+favor.text = UI:Text(favor, 12, { 0.96, 0.92, 0.85 }, "CENTER")
+favor.text:SetPoint("CENTER")
+favor:Hide()
+local favorOpts = { key = "favor", point = { "TOP", "TOP", 0, -92 }, tip = "Favor",
+    hide = "favorMeter", hidden = "Favor meter hidden. Turn it back on in Options (Rules tab)." }
+UI:Movable(favor, favorOpts)
+HUD.favorMeter = favor
+
+-- My oldest slave bond whose master has rules on
+local function FavorBond()
+    local best
+    for _, b in pairs(ns.db.bonds) do
+        if b.role == "slave" and b.status == "active" and ns.Rules:On(b) and (not best or (b.created or 0) < (best.created or 0)) then best = b end
+    end
+    return best
+end
+
+function HUD:UpdateFavor()
+    if not ns.db then return end
+    local bond = FavorBond()
+    if not bond or ns.db.options.favorMeter == false or ns.suspended then favor:Hide() return end
+    favor:Place()
+    local R = ns.Rules
+    local f = R:Favor(bond)
+    ns.RulesWindow.SetFavorMeter(favor, favor.fill, favor.text, f, R:Word(f, bond))
+    favorOpts.tip = R.Cap(R:Names(bond).favor) .. " - " .. ns.Tokens:Name(bond.partner)
+    favor:Show()
+end
+ns:Listen("FAVOR_CHANGED", function() HUD:UpdateFavor() end)
+ns:Listen("BOND_CHANGED", function() HUD:UpdateFavor() end)
+ns:Listen("LOGIN", function() HUD:UpdateFavor() end)
+ns:Listen("SUSPEND_CHANGED", function() HUD:UpdateFavor() end)

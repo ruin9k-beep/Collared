@@ -316,6 +316,7 @@ end)
 -- Is it on? (slave side)
 ---------------------------------------------------------------------------
 function Collar:Check()
+    if ns.suspended then return end
     for _, bond in pairs(ns.db.bonds) do
         if bond.role == "slave" and bond.status == "active" then
             local worn
@@ -347,7 +348,7 @@ function Collar:Check()
     end
 end
 
-ns:Every(1, function() if ns.db then Collar:Check() end end)
+ns:Every(3, function() if ns.db then Collar:Check() end end)   -- (TRP3 events catch most changes sooner)
 
 ---------------------------------------------------------------------------
 -- TRP3 events: item used (open Collared), inventory changes (check now)
@@ -361,7 +362,7 @@ local function Hook()
     local ev = TRP3_Extended.Events
     if ev.TRP3_ITEM_USED then
         api.RegisterCallback(TRP3_Extended, ev.TRP3_ITEM_USED, function(_, itemID)
-            if not itemID then return end
+            if not itemID or ns.suspended then return end
             local isCollar = itemID == Collar.DEFAULT_ID
             for _, b in pairs(ns.db.bonds) do
                 if b.item and b.item.class == itemID then isCollar = true end
@@ -376,39 +377,113 @@ local function Hook()
     end
 end
 
-ns:On("ADDON_LOADED", function() Install(); Hook() end)
+ns:On("ADDON_LOADED", function(name)
+    if name == "Collared" or name == "totalRP3" or name == "totalRP3_Extended" then Install(); Hook() end
+end)
 ns:On("PLAYER_ENTERING_WORLD", function() Install(); Hook(); ns:After(2, function() Collar:Check() end) end)
 
 ---------------------------------------------------------------------------
--- Tooltips: "Collared by ..." on players whose beacons say so
+-- Tooltips: "Collared by ..." on players whose beacons say so.
+-- With TRP3's own character tooltips on (its "Characters and companions
+-- tooltip" module), the line goes on TRP3's tooltip and the game's tooltip
+-- is left alone. Without them, it goes on the game's tooltip.
 ---------------------------------------------------------------------------
-local function OnUnitTooltip(tooltip, unit)
-    if tooltip ~= GameTooltip then return end
-    -- the modern client passes (tooltip, tooltipData) here, not a unit string:
-    -- only trust a real string, otherwise ask the tooltip itself
-    if type(unit) ~= "string" then unit = nil end
-    if not unit and tooltip.GetUnit then
-        local _
-        _, unit = tooltip:GetUnit()
-    end
-    if type(unit) ~= "string" or not UnitIsPlayer(unit) then return end
+local function Global(name)
+    if getglobal then return getglobal(name) end
+    return _G[name]
+end
+
+-- The line for this unit, or nil
+local function CollaredLine(unit)
+    if ns.suspended or type(unit) ~= "string" then return nil end
+    local ok, isPlayer = pcall(UnitIsPlayer, unit)
+    if not ok or not ns.Plain(isPlayer) then return nil end
     local key, e = ns.Net:KeyForUnit(unit)
-    if not e or type(e.cb) ~= "table" or not e.cb[1] then return end
+    if not e or type(e.cb) ~= "table" or not e.cb[1] then return nil end
     local names = {}
     for _, m in ipairs(e.cb) do table.insert(names, ns.Tokens:Name(m)) end
-    tooltip:AddLine(ns.Emotes.MARKER .. "Collared by " .. table.concat(names, ", "), 0.91, 0.78, 0.42)
+    return ns.Emotes.MARKER .. "Collared by " .. table.concat(names, ", ")
+end
+
+local function HasLine(tooltip, line)
+    local name = tooltip.GetName and tooltip:GetName()
+    if not name then return false end
+    for i = 1, tooltip:NumLines() do
+        local fs = Global(name .. "TextLeft" .. i)
+        if fs and ns.Plain(fs:GetText()) == line then return true end
+    end
+    return false
+end
+
+-- Are TRP3's character tooltips showing instead of the game's?
+local function TRP3TooltipsOn()
+    if ns.IS112 or not TRP3_CharacterTooltip or not TRP3_API then return false end
+    local m = TRP3_API.module
+    if m and m.isModuleLoaded then return m.isModuleLoaded("trp3_tooltips") and true or false end
+    local act = TRP3_Configuration and TRP3_Configuration.MODULE_ACTIVATION
+    return not (act and act.trp3_tooltips == false)
+end
+
+-- The game's tooltip (TRP3 tooltips off, or no TRP3)
+local function OnGameTooltip(tooltip, unit)
+    if tooltip ~= GameTooltip or TRP3TooltipsOn() then return end
+    if type(unit) ~= "string" then
+        local ok, _, u = pcall(tooltip.GetUnit, tooltip)
+        unit = ok and ns.Plain(u) or nil
+    end
+    local line = CollaredLine(unit)
+    -- 1.12 can reach here twice for one tooltip (SetUnit and mouseover)
+    if not line or HasLine(tooltip, line) then return end
+    tooltip:AddLine(line, 0.91, 0.78, 0.42)
     tooltip:Show()
 end
 
+-- TRP3's character tooltip: TRP3 builds it from scratch and shows it each
+-- time; the line goes on after, and Show() again sizes it to fit.
+local addingToTRP3
+local function OnTRP3Tooltip(tooltip)
+    if addingToTRP3 or not TRP3TooltipsOn() then return end
+    local unit = ns.Plain(tooltip.targetType)
+    local line = CollaredLine(unit)
+    if not line or HasLine(tooltip, line) then return end
+    tooltip:AddLine(line, 0.91, 0.78, 0.42)
+    addingToTRP3 = true
+    pcall(tooltip.Show, tooltip)
+    addingToTRP3 = false
+end
+
+local trp3Hooked
+local function HookTRP3Tooltip()
+    if trp3Hooked or ns.IS112 or not TRP3_CharacterTooltip or not hooksecurefunc then return end
+    trp3Hooked = true
+    hooksecurefunc(TRP3_CharacterTooltip, "Show", function(self)
+        local ok, err = pcall(OnTRP3Tooltip, self)
+        if not ok then ns:Debug("TRP3 tooltip: " .. tostring(err)) end
+    end)
+end
+HookTRP3Tooltip()
+ns:On("ADDON_LOADED", function(name) if name == "totalRP3" then HookTRP3Tooltip() end end)
+ns:On("PLAYER_LOGIN", HookTRP3Tooltip)
+
+local function SafeGameTooltip(tooltip, unit)
+    local ok, err = pcall(OnGameTooltip, tooltip, unit)
+    if not ok then ns:Debug("tooltip: " .. tostring(err)) end
+end
+
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, OnUnitTooltip)
+    -- (the post-call gets the tooltip's data table, not a unit: OnGameTooltip asks the tooltip)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip) SafeGameTooltip(tooltip) end)
 elseif ns.IS112 and GameTooltip and GameTooltip.SetUnit then
     -- 1.12: after the game fills in a unit's tooltip
     local setUnit = GameTooltip.SetUnit
     GameTooltip.SetUnit = function(self, unit)
         setUnit(self, unit)
-        pcall(OnUnitTooltip, self, unit)
+        SafeGameTooltip(self, unit)
     end
+    -- players in the world: the game fills the tooltip itself, no SetUnit
+    ns:On("UPDATE_MOUSEOVER_UNIT", function()
+        if GameTooltip:IsVisible() then SafeGameTooltip(GameTooltip, "mouseover") end
+    end)
 elseif GameTooltip and GameTooltip.HookScript then
-    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tooltip) OnUnitTooltip(tooltip) end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tooltip) SafeGameTooltip(tooltip) end)
 end

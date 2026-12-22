@@ -159,6 +159,7 @@ function UnitIsPlayer(unit) return UnitGUID(unit) ~= nil end
 function UnitExists(unit) return UnitGUID(unit) ~= nil end
 function UnitIsUnit(a, b) return a == b end
 function UnitHealth() return 100 end
+function UnitAffectingCombat() return nil end
 function UnitFactionGroup() return "Horde" end
 function UnitInParty() return nil end
 function UnitInRaid() return nil end

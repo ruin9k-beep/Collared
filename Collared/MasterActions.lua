@@ -20,8 +20,27 @@ function A.ToggleGag(b) ns.Gag:Set(b, not (b.gag and b.gag.on)) end
 function A.Command(b, name) A.Try(ns.Control:Command(b, name)) end
 function A.Settings(b) ns.BondSettings:Open(b) end
 function A.Spank(b) ns.SpankWindow:Open(b) end
-function A.Holding(b) ns.HoldingWindow:Open(b) end
+function A.Weights(b) ns.WeightsWindow:Open(b) end
 function A.Dress(b) ns.DressWindow:Open(b) end
+function A.Rules(b) ns.RulesWindow:Open(b) end
+-- Praise, Scold, or the Rules panel (the control bar's Rules button)
+function A.RulesMenu(anchor, b)
+    local R = ns.Rules
+    local n = R:Names(b)
+    UI:Menu(anchor, {
+        { label = "|cff9fd98a" .. n.praise .. "|r", fn = function() A.Try(R:Praise(b)) end },
+        { label = "|cfff2a898" .. n.scold .. "|r", fn = function() A.Try(R:Praise(b, true)) end },
+        { label = R:Say(b, "rulesopen"), fn = function() A.Rules(b) end },
+    })
+end
+-- The Rules button's label: their favor level while rules are on
+function A.RulesLabel(b)
+    local R = ns.Rules
+    local n = R:Names(b)
+    if not R:On(b) then return R.Cap(n.rules) .. " " .. UI.ICON.down end
+    local r, g, bl = R:Color(R:Favor(b))
+    return R.Cap(n.rules) .. ": " .. string.format("|cff%02x%02x%02x", math.floor(r * 255), math.floor(g * 255), math.floor(bl * 255)) .. R:Word(R:Favor(b), b) .. "|r " .. UI.ICON.down
+end
 
 function A.Inspect(b)
     if A.Try(ns.Control:Inspect(b)) then ns.InspectWindow:Open(b) end

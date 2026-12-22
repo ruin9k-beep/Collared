@@ -77,80 +77,6 @@ local PET_SPARE = { { id = 2504, f = { 18 } }, { id = 4560, f = { 16, 17 } } }
 local petGear, petOff, petSpare
 
 ---------------------------------------------------------------------------
--- Test Pet holding a weight: tiredness builds every second the way a real
--- slave's does, a WTR report follows along, something they hold it through
--- gets emoted now and then, and at the give-up point the weight drops on
--- its own. Your Weights panel (master side) watches it exactly as it would
--- watch a real slave.
----------------------------------------------------------------------------
-local petW, petWnext
-
--- The fake pet's emote for a weight event, with the line to report along
--- with it (the way the real slave's Collared sends it).
-local function PetHoldEmote(id)
-    local text, on = ns.Emotes:Setting(id)
-    if not on or text == "" then return nil end
-    local b = ns.Bonds:Get(PET_BOND)
-    if not b then return nil end
-    local line = ns.Tokens:Line(PET, ns.Tokens:Render(text, ns.Tokens:Context(b, { other = ns:Me() })))
-    ns.Emotes:Show({ id = ns.NewID(), line = line })
-    return line
-end
-
--- A WT order from you (the pretend slave's master): take one, or set down.
-local function PetHoldOrder(msg)
-    local w = type(msg.w) == "string" and ns.Holding.BY_ID[msg.w] or nil
-    if w then
-        petW = { tired = 0, w = w.id, at = GetTime() }
-        petWnext = GetTime() + 6 + math.random() * 8
-        local rep = ns.Holding:Report(petW, "wttake", PetHoldEmote("wttake"))
-        rep.id = PET_BOND
-        From(PET, rep, 0.5)
-    elseif petW and petW.w then
-        petW.w, petW.at = nil, GetTime()
-        local rep = ns.Holding:Report(petW, "wtsetdown", PetHoldEmote("wtsetdown"))
-        rep.id = PET_BOND
-        From(PET, rep, 0.5)
-    end
-end
-
-ns:Every(1, function()
-    if not T.on or not (petW and petW.w) then return end
-    local w = ns.Holding.BY_ID[petW.w]
-    if not w then return end
-    local o = (ns.db and ns.db.options and ns.db.options.weights) or ns.Holding.DEF
-    petW.tired = math.min(ns.Holding.CAP, petW.tired + w.rate)
-    petW.at = GetTime()
-    -- the master's panel follows along while it's held
-    local rep = ns.Holding:Report(petW)
-    rep.id = PET_BOND
-    From(PET, rep, 0.5)
-    -- given up: the weight drops on its own
-    if petW.tired >= (tonumber(o.giveUp) or ns.Holding.DEF.giveUp) then
-        petW.w, petW.at = nil, GetTime()
-        local drop = ns.Holding:Report(petW, "wtdrop", PetHoldEmote("wtdrop"))
-        drop.id = PET_BOND
-        From(PET, drop, 0.5)
-        return
-    end
-    -- something happens while they hold (tiered, like the real thing)
-    if GetTime() >= (petWnext or 0) then
-        petWnext = GetTime() + math.max(5, tonumber(o.runEvery) or ns.Holding.DEF.runEvery) * (0.75 + math.random() * 0.5)
-        local evs = {}
-        for _, ev in ipairs({ "jump", "hurt", "sit", "run" }) do if o[ev] ~= false then table.insert(evs, ev) end end
-        if evs[1] then
-            local id = "wt" .. ns.Holding.TIERS[ns.Holding:Tier(petW.tired)] .. evs[math.random(#evs)]
-            local line = PetHoldEmote(id)
-            if line then
-                local r = ns.Holding:Report(petW, id, line)
-                r.id = PET_BOND
-                From(PET, r, 0.5)
-            end
-        end
-    end
-end)
-
----------------------------------------------------------------------------
 -- The pretend slave answers your orders
 ---------------------------------------------------------------------------
 local function PetFollows(command)
@@ -226,7 +152,7 @@ local function PetAnswers(msg)
     elseif op == "SP" then
         -- they react like a real slave's Collared would (with your own reaction texts)
         T.petSting = T.petSting or {}
-        local reaction = ns.Spank:Hit(T.petSting, msg.p)
+        local reaction = ns.Spank:Hit(T.petSting, msg.p, ns.Bonds:Get(PET_BOND))
         if reaction then ns:After(0.6, function() if T.on then Emote(PET, PET_BOND, reaction) end end) end
         local rep = ns.Spank:Report(T.petSting, reaction)
         rep.id = id
@@ -251,9 +177,6 @@ local function PetAnswers(msg)
         end
     elseif op == "WQ" then
         From(PET, { op = "WR", id = id, w = PetWardrobe() }, 0.5)
-    elseif op == "WT" then
-        -- you've ordered them to take (or set down) a weight
-        PetHoldOrder(msg)
     elseif op == "DR" then
         -- they put on what you stripped, or the piece you picked (what it replaces goes to their bags)
         local done = {}
@@ -280,8 +203,100 @@ local function PetAnswers(msg)
             left = done[1] and {} or { { s = msg.slot or 0, why = msg.all and "there's nothing to put back on" or "it's not in their bags any more" } } }, 1)
     elseif op == "SY" then
         From(PET, { op = "ST", id = id, worn = not T.petCollarOff }, 0.5)
+    elseif op == "WT" then
+        T:PetWeight(msg.w, msg.p)
+    elseif op == "WTS" then
+        T:PetTired(msg.t)
+    elseif op == "FV" then
+        -- praised or scolded: their rule script for it, as a real slave's Collared would
+        local b = ns.Bonds:Get(PET_BOND)
+        if b and msg.kind then
+            local trig = msg.kind == "scold" and "RU_SCOLDED" or "RU_PRAISED"
+            ns:After(0.8, function() if T.on and T.PetScript then T.PetScript(trig, ns.Rules:TierId(ns.Rules:Favor(b), b)) end end)
+        end
     end
 end
+
+-- Test Pet holds a weight like a real slave's Collared would: tiredness
+-- builds, your weight scripts for each new tier play, it's reported every
+-- second, and it drops at the give-up point.
+local function PetScript(trigger, tier)
+    local b = ns.Bonds:Get(PET_BOND)
+    if not b then return nil end
+    for _, sc in ipairs(b.scripts or {}) do
+        if sc.trigger == trigger and not sc.off and sc.text and sc.text ~= "" and (not sc.tier or sc.tier == "any" or sc.tier == tier) then
+            local line = ns.Tokens:Line(PET, ns.Tokens:Render(sc.text, ns.Tokens:Context(b, { placeid = T.petHold and T.petHold.p })))
+            ns.Emotes:Show({ id = ns.NewID(), line = line })
+            return line
+        end
+    end
+end
+
+T.PetScript = PetScript
+
+local function PetSays(event, s)
+    local b = ns.Bonds:Get(PET_BOND)
+    local text, on = ns.Emotes:Setting(event)
+    if not (b and on and text ~= "") then return nil end
+    local line = ns.Tokens:Line(PET, ns.Tokens:Render(text, ns.Tokens:Context(b, { placeid = s.p })))
+    ns.Emotes:Show({ id = ns.NewID(), line = line })
+    return line
+end
+
+local function PetReport(s, r, line)
+    local rep = ns.Weights:Report(s, r, line)
+    rep.id = PET_BOND
+    From(PET, rep, 0.1)
+end
+
+function T:PetTired(t)
+    local b = ns.Bonds:Get(PET_BOND)
+    self.petHold = self.petHold or {}
+    local s = self.petHold
+    ns.Weights:Now(s, b)
+    s.tired, s.at = tonumber(t) or 0, GetTime()
+    s.tier = ns.Weights:Tier(s.tired, b)
+    PetReport(s)
+end
+
+function T:PetWeight(w, p)
+    local W = ns.Weights
+    self.petHold = self.petHold or {}
+    local s = self.petHold
+    p = W.PLACE[tostring(p)] and p or "out"
+    if w and W.BY_ID[w] then
+        if s.w == w and s.p == p then return end
+        local b = ns.Bonds:Get(PET_BOND)
+        s.tired = W:Now(s, b)
+        s.w, s.p, s.at, s.tier = w, p, GetTime(), W:Tier(s.tired, b)
+        ns:After(0.6, function() if T.on then PetReport(s, "wttake", PetSays("wttake", s)) end end)
+    elseif s.w then
+        s.w, s.at = nil, GetTime()
+        ns:After(0.6, function() if T.on then PetReport(s, "wtsetdown", PetSays("wtsetdown", s)) end end)
+    end
+end
+
+ns:Every(1, function()
+    local s = T.on and T.petHold
+    if not (s and s.w) then return end
+    local W = ns.Weights
+    local b = ns.Bonds:Get(PET_BOND)
+    local c = W:Cfg(b)
+    W:Now(s, b)
+    if not W:Frozen(b) then s.tired = math.min(c.cap, (s.tired or 0) + c.sizes[s.w].rate) end
+    s.at = GetTime()
+    local tier = W:Tier(s.tired, b)
+    local r, line
+    if tier > (s.tier or 1) then
+        s.tier = tier
+        r, line = "WT_TIER", PetScript("WT_TIER", W.TIERS[tier])
+    end
+    if not W:Frozen(b) and s.tired >= c.giveUp then
+        s.w = nil
+        r, line = "wtdrop", PetSays("wtdrop", s)
+    end
+    PetReport(s, r, line)
+end)
 
 ---------------------------------------------------------------------------
 -- What your Collared tells the pretend master, shown in chat
@@ -315,16 +330,14 @@ local function MistressHears(msg)
     elseif op == "TT" then Told(msg.taut and "the leash pulled taut" or "the leash is slack again")
     elseif op == "SPR" then Told("sting: " .. ns.Spank:Word(msg.over or msg.sting))
     elseif op == "PNR" then Told((msg.down and "pants down" or "pants up") .. (msg.ok and "" or (" - " .. tostring(msg.why))))
+    elseif op == "RUV" then Told("you broke a rule: " .. (msg.kind == "honor" and "no honorific" or ("\"" .. tostring(msg.word) .. "\"")))
     elseif op == "WTR" then
-        -- you're the one holding now; the reports come every second while
-        -- you do, so only the meaningful ones are said out loud here
-        if msg.r and msg.r ~= T.lastWTR then
-            T.lastWTR = msg.r
-            Told(msg.line and (ns.Tokens:Names(msg.line) .. "  |cffa89f8d(" .. string.lower(ns.Holding:Word(msg.tired)) .. ")|r")
-                or ("tiredness while holding: " .. ns.Holding:Word(msg.tired)))
-        elseif not msg.w and T.lastWTR then
-            T.lastWTR = nil
-            Told("weight set down - " .. string.lower(ns.Holding:Word(msg.tired)))
+        local b = ns.Bonds:Get(MISTRESS_BOND)
+        local n = ns.Weights:Names(b)
+        if msg.r or not T.lastWTR or GetTime() - T.lastWTR > 5 then
+            T.lastWTR = GetTime()
+            Told((msg.w and (n.holding .. " " .. n[msg.w .. "Flavor"]) or ("no " .. n.weight)) .. ", " .. n.tiredness .. ": "
+                .. string.lower(ns.Weights:Word(msg.over or msg.tired, b)) .. (msg.r and (" (" .. msg.r .. ")") or ""))
         end
     end
 end
@@ -370,8 +383,7 @@ end
 function T:Toggle()
     self.on = not self.on
     self.away, self.far, self.flying, self.petCollarOff, self.petSting = {}, {}, {}, nil, nil
-    self.mistressPants, self.lastWTR = nil, nil
-    petW, petWnext = nil, nil
+    self.mistressPants, self.petHold, self.lastWTR = nil, nil, nil
     if self.on then
         Keep()
         MakeBonds()
@@ -479,22 +491,46 @@ local MISTRESS_ACTS = {
         Menu(self, list)
     end, true },
     { "Make me hold a weight", function(self)
+        local b = ns.Bonds:Get(MISTRESS_BOND)
+        local n = ns.Weights:Names(b)
         local list = {}
-        for _, w in ipairs(ns.Holding.WEIGHTS) do local w = w
-            table.insert(list, { w.label .. "  |cffa89f8d(" .. w.flavor .. ")|r", function()
-                Emote(MISTRESS, MISTRESS_BOND, "wt" .. w.id)
-                From(MISTRESS, { op = "WT", id = MISTRESS_BOND, w = w.id }, 0.1)
+        for _, w in ipairs(ns.Weights:Offered(b)) do local w = w
+            table.insert(list, { n[w.id] .. "  |cffa89f8d" .. n[w.id .. "Flavor"] .. "|r", function()
+                -- somewhere different each time
+                local places = ns.Weights.PLACES
+                local p = places[math.random(ns.len(places))]
+                Emote(MISTRESS, MISTRESS_BOND, "wt" .. w.id, { weightsize = n[w.id .. "Flavor"], weightname = n[w.id], placeid = p })
+                From(MISTRESS, { op = "WT", id = MISTRESS_BOND, w = w.id, p = p }, 0.1)
             end })
         end
-        table.insert(list, { "Let me set it down", function()
-            From(MISTRESS, { op = "WT", id = MISTRESS_BOND }, 0.1)
-        end })
+        table.insert(list, { "Let me " .. n.setdown .. " the " .. n.weight, function() From(MISTRESS, { op = "WT", id = MISTRESS_BOND }, 0.1) end })
         Menu(self, list)
     end, true },
     { "Pants down / up", function()
         T.mistressPants = not T.mistressPants
         Emote(MISTRESS, MISTRESS_BOND, T.mistressPants and "pantsdown" or "pantsup")
         From(MISTRESS, { op = "PN", id = MISTRESS_BOND, down = T.mistressPants }, 0.1)
+    end },
+    { "Set rules on me / lift them", function()
+        local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
+        local r = ns.Copy(b.rules or ns.Rules:New())
+        r.on = not r.on
+        if r.on then r.forbidden, r.honorifics, r.honorWhisper, r.honorName = "no, never, damn*", "{mastertitle}, ma'am", true, true end
+        MistressSets({ rules = r }, r.on and "You have rules now: never say no, never or damn; call her Mistress or ma'am when you speak to or of her." or "Your rules were lifted.")
+    end },
+    { "Praise / scold me", function(self)
+        local function Say(kind)
+            local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
+            local c = ns.Rules:Cfg(b)
+            T.mistressFavor = math.max(-100, math.min(100, (T.mistressFavor or 0) + (kind == "scold" and -c.scold or c.praise)))
+            Emote(MISTRESS, MISTRESS_BOND, kind)
+            From(MISTRESS, { op = "FV", id = MISTRESS_BOND, favor = T.mistressFavor, kind = kind }, 0.1)
+        end
+        Menu(self, { { ns.Rules:Names(nil).praise, function() Say("praise") end }, { ns.Rules:Names(nil).scold, function() Say("scold") end } })
+    end, true },
+    { "An ambient line from you, now", function()
+        local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
+        if not ns.Ambient:Fire(b, true) then ns:Print("No ambient script of hers fits right now, or one just went out (cooldowns).") end
     end },
     { "Inspect me", function() From(MISTRESS, { op = "IQ", id = MISTRESS_BOND }, 0.1) end },
     { "Emote at me (/pat)", function() From(MISTRESS, { op = "EA", tok = "PAT" }, 0.1) end },
@@ -507,7 +543,11 @@ local MISTRESS_ACTS = {
         local s = ns.Bonds:NewSettings()
         s.titles = { master = "Keeper", slave = "Ward" }
         s.tag = "Property of Test Mistress"
-        From(MISTRESS, { op = "OF", id = "test" .. ns.NewID(), s = s, others = { ns:Me(), PET }, pr = ns.Tokens.PRESETS.she }, 0.1)
+        T.offerID = "test" .. ns.NewID()
+        From(MISTRESS, { op = "OF", id = T.offerID, s = s, others = { ns:Me(), PET }, pr = ns.Tokens.PRESETS.she }, 0.1)
+    end },
+    { "Take that offer back", function()
+        if T.offerID then From(MISTRESS, { op = "OC", id = T.offerID }, 0.1) end
     end },
 }
 
@@ -529,6 +569,20 @@ local PET_ACTS = {
     { "Log out / come back", function()
         From(PET, { op = Toggle(T.away, PET) and "BYE" or "HI" }, 0.1)
     end },
+    { "Break one of your rules", function()
+        local b = ns.Bonds:Get(PET_BOND); if not b then return end
+        if not ns.Rules:On(b) then ns:Print("Turn Test Pet's rules on first (Collared > Test Pet > Rules).") return end
+        local t = ns.Rules.Terms(b.rules.forbidden)[1]
+        local word = t and t.text or "no"
+        Emote(PET, PET_BOND, "ruleslip", { ruleword = word })
+        From(PET, { op = "RUV", id = PET_BOND, kind = "word", word = word }, 0.1)
+    end },
+    { "Their ambient line", function()
+        local b = ns.Bonds:Get(PET_BOND); if not b then return end
+        local sc = ns.Ambient:Pick(b, { AM_ANY = "any", AM_NEAR = "any", AM_FAVOR = ns.Rules:TierId(ns.Rules:Favor(b), b) })
+        if not sc then ns:Print("Test Pet's collar has no ambient script that fits (Bond settings > Ambient).") return end
+        ns.Emotes:Show({ id = ns.NewID(), line = ns.Tokens:Line(PET, ns.Tokens:Render(sc.text, ns.Tokens:Context(b))) })
+    end },
     { "Their collar script (bell)", function()
         local b = ns.Bonds:Get(PET_BOND)
         local sc = b and b.scripts and b.scripts[1]
@@ -549,7 +603,7 @@ T.ACTS = { mistress = MISTRESS_ACTS, pet = PET_ACTS }
 
 function T:Panel()
     if not self.panel then
-        local p = UI:Window("CollaredTestPanel", 520, 640, "Test mode")
+        local p = UI:Window("CollaredTestPanel", 520, 730, "Test mode")
         local function Column(x, title, sub, acts)
             UI:Label(p, title, 13, UI.C.gold):SetPoint("TOPLEFT", x, -48)
             local s = UI:Label(p, sub, 10); s:SetPoint("TOPLEFT", x, -66); s:SetWidth(236)
