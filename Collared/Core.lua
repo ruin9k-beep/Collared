@@ -13,7 +13,7 @@
 Collared = Collared or {}
 local ns = Collared
 
-ns.VERSION = ns.AddonVersion() or "0.5.8"
+ns.VERSION = ns.AddonVersion() or "0.6.7"
 ns.PROTOCOL = 1
 
 ns.COLOR = {
@@ -61,7 +61,13 @@ function ns:Fire(name, a1, a2, a3, a4, a5)
     end
 end
 
+-- Events that still run while Collared is off here (see "Off in
+-- battlegrounds" below): loading, and finding out where we are.
+local ALWAYS = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true,
+    ZONE_CHANGED_NEW_AREA = true, PLAYER_LOGOUT = true }
+
 eventFrame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9)
+    if ns.suspended and not ALWAYS[event] then return end
     for _, fn in ipairs(handlers[event] or {}) do
         local ok, err = pcall(fn, a1, a2, a3, a4, a5, a6, a7, a8, a9)
         if not ok then ns:Print("error in " .. event .. ": " .. tostring(err)) end
@@ -73,7 +79,13 @@ end)
 ---------------------------------------------------------------------------
 -- Forever's C_Timer; on 1.12, Collared's own list (run below)
 local timers = {}
-function ns:After(seconds, fn)
+-- While Collared is off (ns.suspended), a timer that comes due does nothing,
+-- unless always is set.
+function ns:After(seconds, fn, always)
+    if not always then
+        local inner = fn
+        fn = function() if not ns.suspended then return inner() end end
+    end
     if ns.USE_C_TIMER and C_Timer and C_Timer.After then
         C_Timer.After(seconds, fn)
     else
@@ -97,6 +109,7 @@ eventFrame:SetScript("OnUpdate", function(_, elapsed)
             if not ok then ns:Debug("timer: " .. tostring(err)) end
         end
     end
+    if ns.suspended then return end
     for _, t in ipairs(tickers) do
         t.left = t.left - elapsed
         if t.left <= 0 then
@@ -104,6 +117,77 @@ eventFrame:SetScript("OnUpdate", function(_, elapsed)
             local ok, err = pcall(t.fn)
             if not ok then ns:Debug("ticker: " .. tostring(err)) end
         end
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Off in battlegrounds (always: the game blocks what Collared needs there)
+-- and in raids (Options). While off, Collared sends and hears nothing, its
+-- timers and game events stop, chat goes out untouched and its on-screen
+-- pieces hide. ns.suspended says why ("battleground" / "raid"), or nil.
+---------------------------------------------------------------------------
+ns.suspended = nil
+
+-- 1.12 without IsInInstance: raids by zone name
+local RAID_ZONES = {
+    ["Molten Core"] = true, ["Onyxia's Lair"] = true, ["Blackwing Lair"] = true,
+    ["Zul'Gurub"] = true, ["Ruins of Ahn'Qiraj"] = true, ["Ahn'Qiraj"] = true,
+    ["Temple of Ahn'Qiraj"] = true, ["Naxxramas"] = true, ["Emerald Sanctum"] = true,
+    ["Tower of Karazhan"] = true, ["Lower Karazhan Halls"] = true, ["Upper Karazhan Halls"] = true,
+}
+
+-- "pvp" (battleground or arena), "raid" or nil
+function ns.InstanceKind()
+    if IsInInstance then
+        local inside, kind = IsInInstance()
+        inside, kind = ns.Plain(inside), ns.Plain(kind)
+        if inside then
+            if kind == "pvp" or kind == "arena" then return "pvp" end
+            if kind == "raid" then return "raid" end
+            return nil
+        end
+    end
+    if GetBattlefieldStatus then
+        for i = 1, (MAX_BATTLEFIELD_QUEUES or 3) do
+            local ok, status = pcall(GetBattlefieldStatus, i)
+            if ok and status == "active" then return "pvp" end
+        end
+    end
+    if not IsInInstance and GetRealZoneText and RAID_ZONES[GetRealZoneText() or ""] then return "raid" end
+    return nil
+end
+
+function ns:CheckSuspended()
+    if not ns.db then return end
+    local kind = ns.InstanceKind()
+    local why
+    if kind == "pvp" then why = "battleground"
+    elseif kind == "raid" and ns.db.options.offInRaids then why = "raid" end
+    if why == ns.suspended then return end
+    local was = ns.suspended
+    ns.suspended = why
+    if why then
+        ns:Print("off in this " .. why .. ". It comes back on when you leave.")
+    elseif was then
+        ns:Print("back on.")
+    end
+    ns:Fire("SUSPEND_CHANGED", why, was)
+end
+
+ns:On("PLAYER_ENTERING_WORLD", function() ns:CheckSuspended() end)
+ns:On("ZONE_CHANGED_NEW_AREA", function() ns:CheckSuspended() end)
+-- the zone can come in late after a loading screen
+ns:On("PLAYER_ENTERING_WORLD", function() ns:After(3, function() ns:CheckSuspended() end, true) end)
+
+-- Collared's windows close when it goes off (Options and Tokens stay usable)
+local WINDOWS = { "CollaredMainWindow", "CollaredBondSettings", "CollaredDress", "CollaredInspect",
+    "CollaredOfferComposer", "CollaredOfferPopup", "CollaredRules", "CollaredSpank", "CollaredWeights",
+    "CollaredTestPanel", "CollaredPacks", "CollaredMenu" }
+ns:Listen("SUSPEND_CHANGED", function(why)
+    if not why then return end
+    for _, name in ipairs(WINDOWS) do
+        local w = getglobal and getglobal(name) or _G[name]
+        if w and w.IsShown and w:IsShown() then w:Hide() end
     end
 end)
 
@@ -198,7 +282,6 @@ end
 -- Saved data
 ---------------------------------------------------------------------------
 ns.CHAR_DEFAULTS = {
-    version = 1,
     bonds = {},
     me = {},
     stripped = {},   -- [slot id] = link of what Collared last took off (Pants up puts it back)
@@ -218,6 +301,7 @@ ns.CHAR_DEFAULTS = {
         emotes = {},
         minimap = { angle = 215, hide = false },
         windows = {},
+        offInRaids = false,   -- turn Collared off inside raid instances
     },
 }
 
@@ -237,7 +321,11 @@ function ns:Migrate(db)
         local step = ns.MIGRATIONS[v]
         if step then
             local ok, err = pcall(step, db)
-            if not ok then ns:Debug("migration to v" .. v .. ": " .. tostring(err)) end
+            if not ok then
+                -- stop here: the step runs again next login, on the same data
+                ns:Debug("migration to v" .. v .. ": " .. tostring(err))
+                return
+            end
         end
         db.version = v
     end
@@ -245,10 +333,16 @@ end
 
 ns:On("ADDON_LOADED", function(name)
     if name ~= "Collared" then return end
+    -- a brand-new character is already in today's shape; saved data without
+    -- a version predates versioning. Migrate first, then fill in defaults,
+    -- so migrations see the data as it was saved.
+    local fresh = CollaredCharDB == nil
     CollaredCharDB = CollaredCharDB or {}
     CollaredDB = CollaredDB or {}
+    if fresh then CollaredCharDB.version = ns.DB_VERSION end
+    CollaredCharDB.version = CollaredCharDB.version or 0
+    ns:Migrate(CollaredCharDB)
     ns.db = ns.Defaults(CollaredCharDB, ns.CHAR_DEFAULTS)
-    ns:Migrate(ns.db)
     ns.global = CollaredDB
     ns:Fire("DB_READY")
 end)
@@ -284,10 +378,10 @@ SlashCmdList["COLLARED"] = function(msg)
         ns.db.options.debug = not ns.db.options.debug
         ns:Print("debug " .. (ns.db.options.debug and "on" or "off"))
     elseif msg == "minimap" then
-        local o = ns.db.options
-        o.minimap.hide = not o.minimap.hide
-        if ns.MinimapRefresh then ns.MinimapRefresh() end
-        ns:Print("minimap " .. (o.minimap.hide and "hidden" or "shown"))
+        local m = ns.db.options.minimap
+        m.hide = not m.hide
+        ns.MinimapRefresh()
+        ns:Print("minimap button " .. (m.hide and "hidden" or "shown"))
     elseif msg == "uicheck" then
         -- what the game says about the main window's button labels (for fixing display problems)
         local w = CollaredMainWindow
@@ -306,10 +400,12 @@ SlashCmdList["COLLARED"] = function(msg)
                 b:GetWidth() or -1, b:GetHeight() or -1, tostring(font), tostring(size), l:GetStringWidth() or -1,
                 table.concat({ l:GetTextColor() }, " ")))
         end
+    elseif msg == "packs" or msg == "pack" then
+        if ns.Packs then ns.Packs:Toggle() end
     elseif msg == "net" then
         if ns.Net then ns.Net:Report() end
     elseif msg == "help" then
-        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared net; /ce <text> - a Collared emote in your own words")
+        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net; /ce <text> - a Collared emote in your own words")
     else
         if ns.MainWindow then ns.MainWindow:Toggle() end
     end

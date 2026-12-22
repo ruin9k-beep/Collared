@@ -6,29 +6,37 @@
 
 local ns = Collared
 
+-- out.n counts the pieces: ns.len (table.getn on 1.12) would walk the
+-- whole table on every append.
+local function put(out, piece)
+    local n = out.n + 1
+    out.n = n
+    out[n] = piece
+end
+
 local function ser(v, out)
     local t = type(v)
     if t == "string" then
-        out[ns.len(out) + 1] = "s" .. string.len(v) .. ":" .. v
+        put(out, "s" .. string.len(v) .. ":" .. v)
     elseif t == "number" then
         if v == math.floor(v) and v > -1e15 and v < 1e15 then
-            -- %.0f not %d: %d casts through C int and corrupts values above 2^31;
-            -- %.0f is exact for every integer below 2^53, far past the 1e15 guard.
-            out[ns.len(out) + 1] = "i" .. string.format("%.0f", v) .. ";"
+            -- %.0f, not %d: %d overflows past 2^31 on 1.12
+            put(out, "i" .. string.format("%.0f", v) .. ";")
         else
-            out[ns.len(out) + 1] = "n" .. string.format("%.6g", v) .. ";"
+            put(out, "n" .. string.format("%.6g", v) .. ";")
         end
     elseif t == "boolean" then
-        out[ns.len(out) + 1] = v and "T" or "F"
+        put(out, v and "T" or "F")
     elseif t == "table" then
-        out[ns.len(out) + 1] = "{"
+        put(out, "{")
         -- array part first, in order, then the rest sorted (steady output)
         local n = ns.len(v)
         for i = 1, n do ser(i, out); ser(v[i], out) end
-        local keys = {}
+        local keys, nk = {}, 0
         for k in pairs(v) do
             if not (type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)) then
-                keys[ns.len(keys) + 1] = k
+                nk = nk + 1
+                keys[nk] = k
             end
         end
         table.sort(keys, function(a, b)
@@ -36,23 +44,24 @@ local function ser(v, out)
             if ta ~= tb then return ta < tb end
             return a < b
         end)
-        for _, k in ipairs(keys) do
+        for i = 1, nk do
+            local k = keys[i]
             local kv = v[k]
             local kt = type(kv)
             if kt == "string" or kt == "number" or kt == "boolean" or kt == "table" then
                 ser(k, out); ser(kv, out)
             end
         end
-        out[ns.len(out) + 1] = "}"
+        put(out, "}")
     else
-        out[ns.len(out) + 1] = "Z"
+        put(out, "Z")
     end
 end
 
 function ns.Serialize(v)
-    local out = {}
+    local out = { n = 0 }
     ser(v, out)
-    return table.concat(out)
+    return table.concat(out, "", 1, out.n)
 end
 
 local function de(s, pos, depth)
