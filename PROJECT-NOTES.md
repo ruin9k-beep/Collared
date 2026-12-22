@@ -62,10 +62,24 @@ What it does:
 - Tests report via `MOCK.Report(name, ok, msg)`; the driver prints PASS/FAIL
   and any addon chat emitted during the run.
 
-## Release packaging
-Zips are named `Collared-YYYY-MM-DD-N.zip` (N bumps within a day) with a single
-top-level `Collared/` folder — never zip the repo root. Built from
-`Collared/` + `Bindings.xml` + `media/` (whatever the TOC references).
+## Releases (WowUp)
+WowUp installs straight from this repo's GitHub releases. To cut one:
+
+1. Bump the version in `Collared.toc`, `Collared_Mainline.toc` and the fallback
+   in `Core.lua` (`ns.VERSION`), and merge to `main`.
+2. Actions > release > Run workflow. It runs the tests, builds the zip, tags
+   `vX.Y.Z` and publishes. Pushing a `vX.Y.Z` tag does the same.
+
+A version with a dash (`0.7.0-beta1`) is published as a pre-release.
+`python tools/makezip.py` builds the same files locally, in `dist/`.
+
+What WowUp needs, so don't change these casually:
+- The zip holds a single top-level `Collared/` folder. Never zip the repo root.
+- WowUp uses the zip's file name as the version, so it must change every release.
+- `release.json` marks the zip for WoW Forever (needs WowUp 2.26 or later).
+- WowUp has no 1.12 client type. A 1.12 `WoW.exe` added by hand counts as Retail,
+  which has no entry in `release.json`, so WowUp falls back to a zip whose name
+  has no client suffix (`-forever`, `-classic`...). Keep the name plain.
 
 ## Environment
 - Lua tooling in this repo targets Lua 5.1 (lupa) for the rig; the addon itself

@@ -1,5 +1,6 @@
 # build/release artifacts
 *.zip
+dist/
 
 # test rig dependency (lupa wheels, install via: pip install lupa)
 libs/
