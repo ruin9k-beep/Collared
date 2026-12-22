@@ -71,8 +71,8 @@ function Obey:UpdateButton()
     if InCombat() then pendingAttr = true return end
     pendingAttr = false
     local top = self:Top()
-    self.idle = not top and ns.db and self:IdleMaster() or nil
-    local follow = (top and top.kind == "follow" and top.bond) or self.idle
+    self.idle = not top and ns.db and not ns.suspended and self:IdleMaster() or nil
+    local follow = not ns.suspended and ((top and top.kind == "follow" and top.bond) or self.idle)
     if follow then
         button:SetAttribute("type", "macro")
         button:SetAttribute("macrotext", FollowMacro(follow))
@@ -83,6 +83,8 @@ function Obey:UpdateButton()
     ns:Fire("OBEY_CHANGED")
 end
 ns:On("PLAYER_REGEN_ENABLED", function() if pendingAttr then Obey:UpdateButton() end end)
+-- off in a battleground / raid: the button stops following; back on: it picks up again
+ns:Listen("SUSPEND_CHANGED", function() Obey:UpdateButton() end)
 ns:Every(2, function()
     if not InCombat() then Obey:UpdateButton() end
     -- follows for paused leashes are dropped; old entries expire
@@ -139,7 +141,7 @@ end
 
 -- Runs the front item (called by the button before its secure action).
 button:SetScript("PreClick", function(self, mouse, down)
-    if not Wanted(down) then return end
+    if ns.suspended or not Wanted(down) then return end
     local top = Obey:Top()
     if not top then return end
     if top.kind ~= "follow" then
@@ -155,7 +157,7 @@ button:SetScript("PreClick", function(self, mouse, down)
 end)
 
 button:SetScript("PostClick", function(self, mouse, down)
-    if not Wanted(down) then return end
+    if ns.suspended or not Wanted(down) then return end
     if Obey.consumed then
         Obey.consumed = nil
         if not InCombat() then Obey:UpdateButton() else pendingAttr = true; ns:Fire("OBEY_CHANGED") end

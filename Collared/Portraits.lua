@@ -27,8 +27,8 @@ end
 
 local function Update(p, force)
     local unit = UnitOf(p.key)
-    -- UnitIsVisible/UnitIsConnected are 2.0+: if the client can't tell,
-    -- just show it -- SetUnit on an unloaded model is harmless.
+    -- if the client can't tell, just show it -- SetUnit on an unloaded
+    -- model is harmless.
     local seen = not UnitIsVisible or (UnitIsVisible(unit) and (not UnitIsConnected or UnitIsConnected(unit)))
     local visible = unit and seen
     if visible then
@@ -58,7 +58,7 @@ function Portraits:Create(parent, w, h, body)
     p.sil:SetPoint("CENTER", 0, 4)
     p.sil:SetSize(math.min(w, h) * 0.7, math.min(w, h) * 0.7)
     p.sil:SetVertexColor(0.45, 0.38, 0.28)
-    if p.sil.SetDesaturated then p.sil:SetDesaturated(true) end   -- 2.0+: gray silhouette on 1.12
+    if p.sil.SetDesaturated then p.sil:SetDesaturated(true) end   -- (some 1.12 builds lack it: the tint alone then)
     p.far = ns.UI:Text(p, 9, ns.UI.C.muted, "CENTER")
     p.far:SetPoint("BOTTOM", 0, 3)
     p.far:SetText(w >= 60 and "not nearby" or "far")   -- (the list's small portraits)
@@ -71,9 +71,11 @@ function Portraits:Create(parent, w, h, body)
     end)
     p:SetScript("OnShow", function() Update(p, true) end)
     p.SetKey = function(self, key)
-        local changed = self.key ~= key
+        -- windows call this on every refresh: only a new key does anything
+        -- (the two-second check follows the player coming and going)
+        if self.key == key then return end
         self.key = key
-        Update(self, changed)
+        Update(self, true)
     end
     table.insert(self.all, p)
     return p

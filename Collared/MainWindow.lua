@@ -143,7 +143,7 @@ local function Build()
     local m = ns.CreateFrame("Frame", nil, d)
     m:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
     m:SetPoint("RIGHT", d, "RIGHT")
-    m:SetHeight(176)
+    m:SetHeight(160)
     d.master = m
     -- each acts on the selected bond
     local function On(fn) return function(self) local b = W.Bond(); if b then fn(b, self) end end end
@@ -155,7 +155,8 @@ local function Build()
         { "gag", "Gag", On(A.ToggleGag) },
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
         { "spank", "Spank", On(A.Spank) },
-        { "weights", "Weights", On(A.Holding), "Make them hold a weight: small, medium, large or oversized" },
+        { "weights", "Weights", On(A.Weights) },
+        { "rules", "Rules", On(A.Rules), "Their rules and favor: praise, scold, forbidden words, honorifics." },
         { "inspect", "Inspect", On(A.Inspect) },
         { "take", "Take", On(A.Take) },
         { "settings", "Bond settings", On(A.Settings) },
@@ -170,7 +171,7 @@ local function Build()
         m.buttons[a[1]] = b
     end
     m.quickLabel = UI:Label(m, "Quick commands:", 11)
-    m.quickLabel:SetPoint("TOPLEFT", 0, -124)
+    m.quickLabel:SetPoint("TOPLEFT", 0, -132)
     m.quick = {}
     local prev = m.quickLabel
     for i = 1, 6 do
@@ -189,13 +190,13 @@ local function Build()
     s.info = UI:Text(s, 12, C.text)
     s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
     s.note = UI:Label(s, "Commands are obeyed at once; following waits for your Obey press.", 11)
-    s.note:SetPoint("TOPLEFT", 0, -64)
+    s.note:SetPoint("TOPLEFT", s.info, "BOTTOMLEFT", 0, -8)
     s.remove = UI:Button(s, "Remove collar...", 150, 28, function()
         local b = W.Bond()
         if not b then return end
         ns:Confirm("Remove " .. ns.Tokens:Name(b.partner) .. "'s collar? This ends the bond.", function() ns.Bonds:End(b) end)
     end, "bad")
-    s.remove:SetPoint("TOPLEFT", 0, -104)
+    s.remove:SetPoint("TOPLEFT", s.note, "BOTTOMLEFT", 0, -12)
 
     -- recent log
     local log = UI:Section(d, "Recent")
@@ -275,13 +276,14 @@ local function RefreshDetail(bond)
         local bt = m.buttons
         bt.clip:SetLabel(A.LeashLabel(bond, "Unclip leash", "Clip leash"))
         bt.gag:SetLabel(A.GagLabel(bond))
-        bt.weights.tip = ns.Holding:OrderTip(bond)
         local cmds = ns.Control:CommandList(bond)
         for i, q in ipairs(m.quick) do
             local c = cmds[i]
-            if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(q.label:GetStringWidth() + 20); q:Show() else q:Hide() end
+            if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(UI:TextWidth(q.label) + 20); q:Show() else q:Hide() end
         end
         A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
+        bt.weights:SetLabel(ns.Weights.Cap(ns.Weights:Names(bond).weights))
+        bt.rules:SetLabel(ns.Rules.Cap(ns.Rules:Names(bond).rules))
     else
         d.master:Hide(); d.slave:Show()
         local s = d.slave
@@ -290,6 +292,21 @@ local function RefreshDetail(bond)
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
         if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on: " ..
             (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
+        -- the master's rules, and where the slave stands
+        local r = bond.rules
+        if type(r) == "table" and r.on then
+            local R = ns.Rules
+            local rn = R:Names(bond)
+            local parts = {}
+            local terms = {}
+            for _, t in ipairs(R.Terms(r.forbidden)) do table.insert(terms, t.text) end
+            if terms[1] then table.insert(parts, "never say " .. table.concat(terms, ", ")) end
+            local hs = {}
+            for _, h in ipairs(R:Honorifics(bond, r)) do table.insert(hs, h.text) end
+            if hs[1] and (r.honorWhisper or r.honorName) then table.insert(parts, "address " .. ns.Bonds:Title(bond, "master") .. " as " .. table.concat(hs, " / ")) end
+            table.insert(lines, R.Cap(rn.rules) .. ": " .. (parts[1] and table.concat(parts, "; ") or rn.rulesnone) .. (r.block and " |cffa89f8d(broken ones aren't sent)|r" or ""))
+            table.insert(lines, R.Cap(rn.favor) .. ": |cffece5d6" .. R:Word(R:Favor(bond), bond) .. "|r")
+        end
         s.info:SetText(table.concat(lines, "\n"))
     end
     -- the newest lines, until they scroll back; a new bond starts at the end
@@ -329,6 +346,10 @@ function W:Refresh()
 end
 
 function W:Open(which)
+    if ns.suspended then
+        ns:Print("off in this " .. ns.suspended .. ". Options still open with /collared options.")
+        return
+    end
     if not f then Build() end
     if which then tab = which end
     f:Show()
@@ -347,4 +368,8 @@ end
 
 ns:Listen("BOND_CHANGED", function() W:Refresh() end)
 ns:Listen("LOG_CHANGED", function() W:Refresh() end)
+ns:Listen("FAVOR_CHANGED", function() W:Refresh() end)
 ns:Every(2, function() if f and f:IsShown() then W:Refresh() end end)
+
+-- off in a battleground / raid: the window closes (Core.lua)
+ns:Listen("SUSPEND_CHANGED", function(why) if why and f and f:IsShown() then f:Hide() end end)

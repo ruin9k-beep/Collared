@@ -75,7 +75,13 @@ local function RawSend(text, chatType, target)
     end
     if not best then return false end
     local ok, went = pcall(ns.AddonSend, best.prefix, text, chatType, target)
-    if ok and not went then
+    if not ok then
+        -- the game refused it outright: drop it rather than count it as sent
+        ns:Debug("send failed: " .. tostring(went))
+        Net.stats.dropped = Net.stats.dropped + 1
+        return true
+    end
+    if not went then
         best.left = 0
         return false
     end
@@ -93,7 +99,7 @@ local function Drain()
 end
 
 local function Enqueue(text, chatType, target, front)
-    if ns.len(queue) > 400 then
+    if ns.len(queue) > 2000 then
         Net.stats.dropped = Net.stats.dropped + 1
         return
     end
@@ -129,6 +135,7 @@ local function Pieces(body)
 end
 
 local function Send(msg, chatType, target, front)
+    if ns.suspended then return end   -- off here (battleground / raid)
     msg.v = ns.PROTOCOL
     msg.cv = ns.VERSION
     local body = ns.Serialize(msg)
@@ -198,20 +205,21 @@ function Net:Dispatch(body, sender, how)
 end
 
 function Net:Receive(prefix, text, chatType, sender)
-    if not inPool[prefix] or not text or not sender then return end
+    if ns.suspended or not inPool[prefix] or not text or not sender then return end
     local c = string.sub(text, 1, 1)
     if c == "!" then
         self:Dispatch(Unescape(string.sub(text, 2)), sender, chatType)
     elseif c == "#" then
         local id, i, n, rest = ns.match(text, "^#(%x+),(%d+),(%d+);(.*)$")
         i, n = tonumber(i), tonumber(n)
-        if not id or not i or not n or n > 200 then return end
+        if not id or not i or not n or n > 600 then return end
         local k = sender .. "#" .. id
         local p = partial[k]
         if not p or p.n ~= n then
             p = { n = n, got = 0, parts = {}, at = GetTime() }
             partial[k] = p
         end
+        p.at = GetTime()
         if not p.parts[i] then
             p.parts[i] = rest
             p.got = p.got + 1
@@ -232,7 +240,7 @@ ns:Every(0.2, function()
 end)
 ns:Every(30, function()
     local now = GetTime()
-    for k, p in pairs(partial) do if now - p.at > 60 then partial[k] = nil end end
+    for k, p in pairs(partial) do if now - p.at > 180 then partial[k] = nil end end
 end)
 
 ---------------------------------------------------------------------------
@@ -304,7 +312,7 @@ Net:On("B", function(msg, key, addr, how)
     local cb
     if type(msg.cb) == "table" then
         cb = {}
-        for _, m in ipairs(msg.cb) do if type(m) == "string" then cb[#cb + 1] = m end end
+        for _, m in ipairs(msg.cb) do if type(m) == "string" then cb[ns.getn(cb) + 1] = m end end
     end
     e.ver, e.pr, e.cb, e.zone, e.seen = msg.ver, ns.Tokens and ns.Tokens.Clean(msg.pr), cb, msg.z, GetTime()
     e.taxi, e.dead, e.inst = msg.taxi, msg.dead, msg.inst
@@ -362,8 +370,15 @@ end
 -- Who is this unit, as Collared knows them? (by GUID)
 function Net:KeyForUnit(unit)
     local guid = ns.UnitGUID(unit)
-    if not guid then return nil end
-    for key, e in pairs(self.dir) do if e.guid == guid then return key, e end end
+    if guid then
+        for key, e in pairs(self.dir) do if e.guid == guid then return key, e end end
+    end
+    -- no GUIDs (1.12 without SuperWoW): by name
+    local name = ns.UnitFullName(unit)
+    if not name then return nil end
+    for key, e in pairs(self.dir) do
+        if ns.SameName(key, name) then return key, e end
+    end
     return nil
 end
 
@@ -373,6 +388,15 @@ ns:Listen("LOGIN", function()
     ns:After(12, function() Net:JoinChannel(); Net:Beacon() end)
 end)
 ns:Every(BEACON_EVERY, function() Net:Beacon() end)
+-- off in a battleground / raid: nothing queued goes out later; back on: say so
+ns:Listen("SUSPEND_CHANGED", function(why)
+    if why then
+        queue = {}
+        partial = {}
+    else
+        ns:After(2, function() Net:JoinChannel(); Net:Beacon() end)
+    end
+end)
 ns:On("CHANNEL_UI_UPDATE", function() if Net:ChannelIndex() then HideChannel() end end)
 
 -- Hide "No player named X is currently playing" for whispers we just sent.

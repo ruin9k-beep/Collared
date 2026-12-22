@@ -33,7 +33,6 @@ ns.PIECE = 200       -- addon messages are 254 characters with the prefix; room 
 -- Lua 5.1 pieces the shared code uses
 ---------------------------------------------------------------------------
 function ns.getn(t) return table.getn(t) end
-function ns.mod(a, b) return math.mod(a, b) end
 -- string.match: what string.find captures (or the whole match)
 function ns.match(s, p, init)
     if not s then return nil end
@@ -44,6 +43,7 @@ function ns.match(s, p, init)
     return unpack(r)
 end
 function ns.gmatch(s, p) return string.gfind(s, p) end
+-- select("#", ...) and select(n, ...): the shared code passes a table
 -- tonumber(value, base): Lua 5.0 takes only one argument and silently
 -- ignores the second, so tonumber("7C") returns nil. The shared code
 -- (Net.lua's Unescape, BondSettings' color parse) relies on the base
@@ -87,8 +87,14 @@ local function Wrap(f, script, fn)
         return function() return fn(this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9) end
     end
     if script == "OnTextChanged" then
-        -- modern: (self, userInput); 1.12 doesn't say, so SetText is watched
-        return function() return fn(this, not this.__collaredSetting) end
+        -- modern: (self, userInput); 1.12 doesn't say, so SetText is watched.
+        -- The event may come during SetText or a frame later, so a box that
+        -- still holds just what SetText put there wasn't typed in either.
+        return function()
+            local user = not this.__collaredSetting and this:GetText() ~= this.__collaredSet
+            if user then this.__collaredSet = nil end
+            return fn(this, user)
+        end
     end
     if script == "OnUpdate" then
         -- 1.12 doesn't pass the OnUpdate delta in an argument: it arrives
@@ -255,6 +261,7 @@ Adapt = function(f, template)
             self.__collaredSetting = true
             setText(self, t)
             self.__collaredSetting = nil
+            self.__collaredSet = self:GetText()
         end
     end
     if f.SetUnit then
@@ -306,7 +313,7 @@ function ns.HookGlobal(name, fn)
     if type(orig) ~= "function" then return end
     setglobal(name, function(a1, a2, a3, a4, a5, a6, a7, a8, a9)
         local r1, r2, r3, r4 = orig(a1, a2, a3, a4, a5, a6, a7, a8, a9)
-        fn(a1, a2, a3, a4, a5, a6, a7, a8, a9)
+        if not ns.suspended then fn(a1, a2, a3, a4, a5, a6, a7, a8, a9) end   -- (off here: nothing runs)
         return r1, r2, r3, r4
     end)
 end
@@ -321,7 +328,7 @@ function ns.AddChatFilter(ev, fn)
 end
 local function Hidden(ev)
     local list = filters[ev]
-    if not list then return false end
+    if not list or ns.suspended then return false end
     for i = 1, table.getn(list) do
         local ok, hide = pcall(list[i], this, ev, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
         if ok and hide then return true end
@@ -471,7 +478,7 @@ end
 -- it to your zone (SetMapToCurrentZone) makes them all redraw. So Collared
 -- does that once after you change zones, never while the map is open, and
 -- otherwise leaves the map alone.
-local continent, zoneKey, mapSet
+local continent, zoneKey, mapSet, lastRetry
 local function MapToMyZone()
     if mapSet or not SetMapToCurrentZone then return end
     if WorldMapFrame and WorldMapFrame:IsVisible() then return end
@@ -492,7 +499,18 @@ function ns.MyPosition()
     -- without SuperWoW: the spot on the zone map (while the map still shows
     -- your zone), about 1000 yards across
     local u, v = GetPlayerMapPosition("player")
-    if not u or (u == 0 and v == 0) then return nil end
+    if not u or (u == 0 and v == 0) then
+        -- the map was left on another zone: set it back to mine, at most
+        -- every 5 seconds, while it's closed
+        local now = GetTime()
+        if mapSet and now - (lastRetry or 0) >= 5 and not (WorldMapFrame and WorldMapFrame:IsVisible()) then
+            lastRetry = now
+            mapSet = nil
+            MapToMyZone()
+            u, v = GetPlayerMapPosition("player")
+        end
+        if not u or (u == 0 and v == 0) then return nil end
+    end
     return "z" .. (zoneKey or "?"), u * 1000, v * 1000
 end
 
@@ -533,6 +551,9 @@ end
 -- Messages to other players
 ---------------------------------------------------------------------------
 ns.CHANNEL_NAME = "CollaredNet"
+-- the game's own SendChatMessage, taken before anything wraps it (Gag.lua
+-- garbles a gagged slave's chat; Collared's hidden lines must go out as they are)
+local SendChat = SendChatMessage
 local MARK = "~C"          -- starts every hidden channel line
 local LINE = 230           -- encoded characters of message per line
 
@@ -609,7 +630,7 @@ local function ChannelLines(text, to)
     local lines, n = {}, table.getn(parts)
     for i = 1, n do table.insert(lines, head .. (i < n and "+" or ".") .. addr .. "^" .. parts[i]) end
     if not Spend(table.getn(lines)) then return false end
-    for i = 1, table.getn(lines) do SendChatMessage(lines[i], "CHANNEL", nil, idx) end
+    for i = 1, table.getn(lines) do SendChat(lines[i], "CHANNEL", nil, idx) end
     return true
 end
 
@@ -635,8 +656,9 @@ function ns.AddonSend(prefix, text, chatType, target)
 end
 function ns.RegisterPrefix() end
 
--- Hidden channel lines in (by sender), put back together.
-local partial = {}
+-- Hidden channel lines in (by sender), put back together. A line that
+-- never got its end is let go after 30 seconds.
+local partial = {}   -- [sender .. kind] = { data, at }
 local function FromChannel(text, sender)
     if not text or string.sub(text, 1, 2) ~= MARK then return end
     -- a drunk character's line ends in " ...hic!"
@@ -651,9 +673,13 @@ local function FromChannel(text, sender)
     if not kind then return end
     if kind == "1" and not ns.SameName(Decode(addr), ns:Me()) then return end
     local k = sender .. kind
-    partial[k] = (partial[k] or "") .. data
+    local now = GetTime()
+    local p = partial[k]
+    if not p or now - p.at > 30 then p = { data = "" }; partial[k] = p end
+    p.at = now
+    p.data = p.data .. data
     if more == "+" then return end
-    local whole = partial[k]
+    local whole = p.data
     partial[k] = nil
     if ns.Net then ns.Net:Receive("Collared", Decode(whole), kind == "1" and "WHISPER" or "CHANNEL", sender) end
 end
