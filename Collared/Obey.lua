@@ -24,9 +24,11 @@ local button = ns.CreateFrame("Button", "CollaredObeyButton", UIParent, "SecureA
 button:SetSize(150, 52)
 -- Keybinds click on the key going down when "ActionButtonUseKeyDown" is on
 -- (the default), mouse clicks on the way up; both are registered and only
--- the one that matches the setting does anything.
+-- the one that matches the setting does anything. 1.12 has no such setting
+-- and clicks once, on the way up: every click counts there.
 button:RegisterForClicks("AnyUp", "AnyDown")
 local function Wanted(down)
+    if ns.IS112 then return true end
     local keyDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown") or false
     return (down and true or false) == (keyDown and true or false)
 end
