@@ -6,6 +6,10 @@ A roleplay addon for WoW Forever and 1.12 (Octo / Turtle WoW): collars and leash
 - **Both players need Collared**, the same version if possible (Collared warns when a partner's is older). Collared's emotes are only seen by other Collared users: WoW Forever doesn't let addons post `/e` by themselves.
 - **Total RP 3: Extended** is optional. With it, the collar can be a real TRP3 item and Take can move TRP3 items.
 
+## Installing with WowUp
+
+In WowUp, open *Get Addons*, choose *Install from URL* and paste `https://github.com/ruin9k-beep/Collared`. WoW Forever needs WowUp 2.26 or later. For 1.12, first add the client in WowUp's options by picking its `WoW.exe`; WowUp lists it as Retail, and Collared installs and updates there the same way.
+
 ## Two clients, one folder
 
 The same Collared folder works in both games: WoW Forever reads `Collared_Mainline.toc` and the 1.12 client (Octo / Turtle WoW) reads `Collared.toc`. Everything plays the same on both, including the Obey presses: following and handing things over wait for Obey on 1.12 too, even though 1.12 could do them without a keypress. Players on different clients can't meet, so each only ever talks to its own kind.
