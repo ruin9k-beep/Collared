@@ -1,4 +1,4 @@
-# test/run_all.py - run the suite for both dialects; exit nonzero if either fails.
+# dev/test/run_all.py - run the suite for both dialects; exit nonzero if either fails.
 import subprocess, sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 rc = 0
