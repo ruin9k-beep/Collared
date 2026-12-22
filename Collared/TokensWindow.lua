@@ -134,6 +134,41 @@ local function Value(item, ctx, bond)
     return shown
 end
 
+-- Where a token is written right now: the emotes, my words and default
+-- scripts, and the shown bond's scripts. Looked up when a row is hovered.
+local USED_MAX = 8
+local function UsedIn(tok, bond)
+    local out, want = {}, "{" .. tok .. "}"
+    local function Look(label, text)
+        if type(text) == "string" and string.find(string.lower(text), want, 1, true) then table.insert(out, label) end
+    end
+    local function LookScripts(label, list)
+        for _, sc in ipairs(list or {}) do
+            local t = ns.Scripts.BY_ID[sc.trigger]
+            Look(label .. ": " .. (t and t.label or tostring(sc.trigger)), sc.text)
+        end
+    end
+    for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id))) end
+    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules }) do
+        local mine = g:MyNames() or {}
+        for _, row in ipairs(g.NAME_ROWS) do
+            for j = 2, 6 do
+                local key = row[j]
+                if key then
+                    local v = mine[key]
+                    Look("Word: {" .. string.lower(key) .. "}", v and v ~= "" and v or g.NAMES[key])
+                end
+            end
+        end
+    end
+    local o = ns.db.options
+    for _, k in ipairs({ "weights", "spank", "rules", "ambient" }) do
+        LookScripts("Default " .. k .. " script", o[k] and o[k].scripts)
+    end
+    if bond then LookScripts("Script on " .. ns.Tokens:Name(bond.partner), bond.scripts) end
+    return out
+end
+
 -- The bonds to pick from, oldest first.
 local function Bonds()
     local out = {}
@@ -167,7 +202,7 @@ local function Build()
 
     local intro = UI:Label(f, "Write a token in braces in any emote text, script (collar, weights, spanking, ambient, rules), word or rule: " ..
         "\"tugs on {slave}'s leash.\" Case doesn't matter ({Slave} is {slave}); a sentence that starts with one is capitalized; " ..
-        "an unknown token stays as written. Hover a row to read it whole.", 10)
+        "an unknown token stays as written. Hover a row to read it whole and see where it's used.", 10)
     intro:SetPoint("TOPLEFT", 14, -80)
     intro:SetWidth(730)
 
@@ -201,6 +236,9 @@ local function Build()
             GameTooltip:SetText("{" .. it.tok .. "}", 1, 0.6, 0.38)
             GameTooltip:AddLine(it.value or "", 1, 1, 1, true)
             GameTooltip:AddLine(it.help or "", 0.66, 0.62, 0.55, true)
+            local used = UsedIn(it.tok, bondID and ns.Bonds:Get(bondID))
+            for i = 1, math.min(USED_MAX, ns.len(used)) do GameTooltip:AddLine(used[i], 0.66, 0.85, 0.60) end
+            if ns.len(used) > USED_MAX then GameTooltip:AddLine("and " .. (ns.len(used) - USED_MAX) .. " more", 0.66, 0.85, 0.60) end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)

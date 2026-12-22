@@ -2,7 +2,7 @@
 ## Title: |cffe8c66aCollared|r
 ## Notes: Roleplay collars and leashes between players. Type /collared to open.
 ## Author: ruin9k
-## Version: 0.6.6
+## Version: 0.6.7
 ## IconTexture: Interface\Icons\INV_Belt_12
 ## AddonCompartmentFunc: Collared_OnAddonCompartmentClick
 ## OptionalDeps: totalRP3, totalRP3_Extended

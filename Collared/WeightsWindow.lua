@@ -13,7 +13,7 @@ local f
 local STALE = 10   -- seconds without a report before the hold is assumed over
 
 local function Build()
-    f = UI:GamePanel("CollaredWeights", "Weights", 410, { 0.09, 0.07, 0.04, 1 }, function() S:Refresh() end)
+    f = UI:GamePanel("CollaredWeights", "Weights", 478, { 0.09, 0.07, 0.04, 1 }, function() S:Refresh() end)
 
     -- where it's held (the master's place words, Options > Words)
     f.placeLabel = UI:Label(f, "Held", 11); f.placeLabel:SetPoint("TOPLEFT", 14, -166)
@@ -44,6 +44,19 @@ local function Build()
         if f.bond then ns.MasterActions.Try(ns.Weights:SetDown(f.bond)) end
     end)
     f.down:SetPoint("TOPLEFT", 14, -298)
+
+    f.freeze = UI:Button(f, "", 292, 24, function()
+        if f.bond then ns.MasterActions.Try(ns.Weights:Freeze(f.bond, not ns.Weights:Frozen(f.bond))) end
+    end, "chip")
+    f.freeze:SetPoint("TOPLEFT", 14, -336)
+    f.setLabel = UI:Label(f, "", 11); f.setLabel:SetPoint("TOPLEFT", 14, -374)
+    f.setTo = UI:Button(f, "Set", 60, 22, function()
+        if f.bond then ns.MasterActions.Try(ns.Weights:SetTired(f.bond, f.setEdit:GetText())) end
+        f.setEdit:ClearFocus()
+    end)
+    f.setTo:SetPoint("TOPRIGHT", -14, -369)
+    f.setEdit = UI:Edit(f, 60, 22, nil, true)
+    f.setEdit:SetPoint("RIGHT", f.setTo, "LEFT", -6, 0)
 end
 
 function S:Open(b)
@@ -72,13 +85,18 @@ function S:Refresh()
     end
     f.down:SetLabel("Let them " .. n.setdown .. " the " .. n.weight)
     f.down.tip = Cap(n.tiredness) .. " fades soon after the " .. n.weight .. " is " .. n.setdownpast .. "."
-    f.note:SetText(Cap(n.tiredness) .. " builds while they " .. n.hold .. "; it fades soon after.")
+    local frozen = ns.Weights:Frozen(bond)
+    f.freeze:SetLabel(Cap(frozen and n.unfreeze or n.freeze) .. " " .. n.tiredness)
+    f.setLabel:SetText("Set " .. n.tiredness .. " to")
+    f.setEdit.tip = "0 to " .. cfg.cap .. ". " .. n.straining .. " from " .. cfg.straining .. ", " .. n.failing .. " from " .. cfg.failing .. ", " .. Cap(n.gaveup) .. " at " .. cfg.giveUp .. "."
+    f.note:SetText(frozen and (Cap(n.tiredness) .. " is " .. n.frozen .. ".") or Cap(n.tiredness) .. " builds while they " .. n.hold .. "; it fades soon after.")
     local t = ns.Weights:Now(seen, bond)
     local r, g, b = ns.Weights:Color(t)
     f:SetMeter(t, ns.Weights.MAX, ns.Weights:Word(t, bond), r, g, b)
     f:SetReaction(seen and seen.line or nil, ns.Weights:Say(bond, holding and "panelholding" or (seen and "panelfaded" or "panelwaiting")))
     local active = ns.Bonds:Active(bond)
     for _, b in ipairs(f.weights) do if active and not cfg.sizes[b.id].off then b:Enable() else b:Disable() end end
+    for _, b in ipairs({ f.freeze, f.setTo }) do if active then b:Enable() else b:Disable() end end
     if holding then f.down:Enable() else f.down:Disable() end
 end
 
