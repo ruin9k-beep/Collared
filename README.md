@@ -8,9 +8,11 @@ A roleplay addon for WoW Forever and 1.12 (Octo / Turtle WoW): collars and leash
 - **Off in battlegrounds and arenas**, always: the game blocks what Collared needs there. In raids too if you tick *Turn Collared off in raids* (Options, General). While off, Collared sends and hears nothing, leaves your chat alone (no gag, rules or chat filters: the client refuses addon chat in battlegrounds), stops its timers, hooks and TRP3 item checks, closes its windows, hides its bars, and the Obey key does nothing; it comes back on when you leave. Options still open with `/collared options`.
 - **"Collared by ..."** shows on a collared player's tooltip: on TRP3's character tooltip when TRP3's tooltips are on, otherwise on the game's tooltip.
 
-## Installing with WowUp
+## Installing
 
-In WowUp, open *Get Addons*, choose *Install from URL* and paste `https://github.com/ruin9k-beep/Collared`. WoW Forever needs WowUp 2.26 or later. For 1.12, first add the client in WowUp's options by picking its `WoW.exe`; WowUp lists it as Retail, and Collared installs and updates there the same way.
+- **OctoWoW Launcher** (1.12): choose *Add custom git addon* and paste `https://github.com/ruin9k-beep/Collared`, with the capital C. If you already have a Collared folder in AddOns, the launcher replaces it; your settings are kept, since they're saved elsewhere.
+- **WowUp**: open *Get Addons*, choose *Install from URL* and paste the same link. WoW Forever needs WowUp 2.26 or later. For 1.12, first add the client in WowUp's options by picking its `WoW.exe`; WowUp lists it as Retail, and Collared installs and updates there the same way.
+- **By hand**: unzip the latest release into `Interface\AddOns`.
 
 ## Two clients, one folder
 

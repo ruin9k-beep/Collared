@@ -1,0 +1,45 @@
+# Publishes a GitHub release that WowUp can install and update from.
+# Run it from the Actions tab (it tags main with the version in the .toc files),
+# or push a tag such as v0.6.6 yourself.
+name: release
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only release from main or a tag
+        if: github.ref_type != 'tag' && github.ref_name != github.event.repository.default_branch
+        run: |
+          echo "::error::Run this workflow from the default branch."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r dev/requirements.txt
+      - run: python dev/test/run_all.py
+      - name: Build the zip
+        id: build
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: python dev/tools/makezip.py ${TAG:+"$TAG"}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already released. Bump the version in both .toc files and Core.lua."
+            exit 1
+          fi
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "v$VERSION" "$ZIP" dev/dist/release.json \
+            --target "$GITHUB_SHA" --title "Collared $VERSION" --generate-notes "${flags[@]}"
