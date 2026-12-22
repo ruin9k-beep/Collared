@@ -352,11 +352,6 @@ end
 function ns.InRaid() return (GetNumRaidMembers() or 0) > 0 end
 function ns.InGroup() return ns.InRaid() or (GetNumPartyMembers() or 0) > 0 end
 function ns.InCombatLockdown() return UnitAffectingCombat("player") and true or false end
--- GetCVarBool is 2.0+; without it Obey's keybind can't see the setting and
--- always acts on key-up. "1"/"0" is how 1.12 stores boolean CVars.
-if not GetCVarBool then
-    GetCVarBool = function(cvar) return GetCVar(cvar) == "1" end
-end
 -- SuperWoW: UnitExists also gives the GUID
 function ns.UnitGUID(unit)
     if not unit then return nil end
