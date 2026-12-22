@@ -12,8 +12,8 @@ jobs:
           python-version: "3.12"
       - run: pip install "lupa==2.3"
       - name: 1.12 dialect (Turtle/Octowow)
-        run: python test/run.py 112
+        run: python dev/test/run.py 112
       - name: mainline dialect (WoW Forever)
-        run: python test/run.py mainline
+        run: python dev/test/run.py mainline
       - name: release zip builds
-        run: python tools/makezip.py
+        run: python dev/tools/makezip.py
