@@ -46,8 +46,8 @@ end)
 b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("Collared", 0.91, 0.78, 0.42)
-    GameTooltip:AddLine("Left-click: open Collared", 1, 1, 1)
-    GameTooltip:AddLine("Right-click: open options", 1, 1, 1)
+    GameTooltip:AddLine("Left-click: open", 1, 1, 1)
+    GameTooltip:AddLine("Right-click: options", 1, 1, 1)
     GameTooltip:Show()
 end)
 b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -59,13 +59,6 @@ ns:Listen("DB_READY", function()
 end)
 ns:Listen("LOGIN", function() Place() end)
 
--- Public toggle used by /collared minimap (and any future UI).
 function ns.MinimapRefresh()
-    if not b then return end
-    if ns.db and ns.db.options.minimap.hide then
-        b:Hide()
-    else
-        Place()
-        b:Show()
-    end
+    if ns.db.options.minimap.hide then b:Hide() else Place(); b:Show() end
 end

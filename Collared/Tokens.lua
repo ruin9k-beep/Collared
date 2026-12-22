@@ -9,9 +9,12 @@
 --   ...and the same eleven for {master...}
 --   {tag} {command} {emote} (the emote someone aimed at the slave)
 --   {gear} (what Strip takes off or Dress puts on: "gloves", or "gear" for several)
---   {object} {tired} {hold} {setdown} {drop}  the weight words (Options -> Weights;
---   on a bond, the master's words win over the slave's own)
---   {rest} {steady} {strain} {fail} {spent}   the meter's five words
+--   {weight} {weights} {tiredness} {weightsize} {weightname} {tier} (the
+--   master's names for the weights feature, and what's held now)
+--   {spank} {sting} {rear} {power} {stingword}... (the master's spanking
+--   words, Spank.NAMES; Options > Tokens lists them all)
+--   {favor} {rule} {favorword} {ruleword}... (the master's rules words,
+--   Rules.NAMES, the slave's favor now, and the word that broke a rule)
 -- A token that starts a sentence is capitalized.
 --
 -- Names travel as "@[First Last]" markers and are turned into names by
@@ -34,7 +37,7 @@ Tokens.FORMS = { "he", "him", "his", "hers", "himself", "is", "has", "s" }
 function Tokens.Clean(pr)
     if type(pr) ~= "table" then return nil end
     local out = {}
-    for _, f in ipairs(self.FORMS) do
+    for _, f in ipairs(Tokens.FORMS) do
         if type(pr[f]) == "string" then out[f] = pr[f] end
     end
     if not next(out) then return nil end
@@ -113,7 +116,9 @@ end
 -- Rendering
 ---------------------------------------------------------------------------
 -- ctx: master, slave, other (keys), mastertitle, slavetitle, tag, command,
---      masterPr, slavePr (pronoun tables; looked up when missing)
+--      masterPr, slavePr (pronoun tables; looked up when missing), and the
+--      weight names (Weights:Tokens)
+local WEIGHT_TOKENS = { weight = true, weights = true, tiredness = true, weightsize = true, weightname = true, tier = true }
 function Tokens:Render(template, ctx)
     ctx = ctx or {}
     local mp = ctx.masterPr or self:PronounsOf(ctx.master)
@@ -129,12 +134,9 @@ function Tokens:Render(template, ctx)
         if t == "command" then return ctx.command or "" end
         if t == "emote" then return ctx.emote or "" end
         if t == "gear" then return ctx.gear or "gear" end
-        if t == "object" or t == "tired" or t == "hold" or t == "setdown"
-                or t == "drop" or t == "rest" or t == "steady" or t == "strain"
-                or t == "fail" or t == "spent" then
-            local w = ctx.wt or (ns.Holding and ns.Holding.DEF_TERMS)
-            return (w and w[t]) or nil
-        end
+        if (WEIGHT_TOKENS[t] or (ns.Weights and ns.Weights.TOKEN[t]) or (ns.Spank and ns.Spank.TOKEN and ns.Spank.TOKEN[t])
+            or (ns.Rules and ns.Rules.TOKEN[t]))
+            and ctx[t] ~= nil then return ctx[t] end
         local who, form = ns.match(t, "^(master)(%a+)$")
         if not who then who, form = ns.match(t, "^(slave)(%a+)$") end
         if who then
@@ -169,8 +171,10 @@ function Tokens:Context(bond, extra)
         mastertitle = bond.titles and bond.titles.master,
         slavetitle = bond.titles and bond.titles.slave,
         tag = bond.tag,
-        wt = ns.Holding and ns.Holding.Terms and ns.Holding:Terms(bond),
     }
     for k, v in pairs(extra or {}) do ctx[k] = v end
+    if ns.Weights then ns.Weights:Tokens(bond, ctx) end
+    if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(bond, ctx) end
+    if ns.Rules then ns.Rules:Tokens(bond, ctx) end
     return ctx
 end
