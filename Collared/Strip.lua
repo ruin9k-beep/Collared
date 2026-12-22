@@ -389,6 +389,7 @@ end)
 local LEGS = 7
 
 -- Slave: pants down or back up.
+Strip.bared = {}   -- [bond id] = true while my pants are down (slave side: ambient flavor)
 ns.Bonds:OnPartner("PN", "slave", function(bond, msg, key)
     local down = msg.down and true or false
     local why = ns.Bonds:Why(bond, "in")
@@ -400,12 +401,12 @@ ns.Bonds:OnPartner("PN", "slave", function(bond, msg, key)
     if down then
         if not Worn(LEGS) then Tell(false, "not wearing any") return end
         Strip:Do(bond, { LEGS }, { what = "pants down", label = "Pants down", report = function(b, done, left)
-            if done[1] then ns.Emotes:Send(b, "bared") end
+            if done[1] then Strip.bared[b.id] = true; ns.Spank:React(b, "SP_BARED", "bared") end
             Tell(done[1] ~= nil, left[1] and left[1].why or nil)
         end })
     else
         Strip:PutOn(bond, LEGS, function(ok, why)
-            if ok then ns.Emotes:Send(bond, "covered") end
+            if ok then Strip.bared[bond.id] = nil; ns.Spank:React(bond, "SP_COVERED", "covered") end
             Tell(ok, why)
         end)
     end
@@ -458,7 +459,7 @@ local function CleanWardrobe(w)
     local items = {}
     if type(w.items) == "table" then
         for _, it in ipairs(w.items) do
-            if #items >= 500 then break end
+            if ns.getn(items) >= 500 then break end
             if type(it) == "table" then
                 local id = tonumber(it.id)
                 if id then
@@ -467,7 +468,7 @@ local function CleanWardrobe(w)
                         for _, s in ipairs(it.f) do
                             local n = tonumber(s)
                             if n and n >= 0 and n <= 24 then table.insert(fits, n) end
-                            if #fits >= 4 then break end
+                            if ns.getn(fits) >= 4 then break end
                         end
                     end
                     table.insert(items, { b = tonumber(it.b), s = tonumber(it.s), id = id,
@@ -482,7 +483,7 @@ local function CleanWardrobe(w)
     local stripped = {}
     if type(w.stripped) == "table" then
         for _, v in ipairs(w.stripped) do
-            if #stripped >= 100 then break end
+            if ns.getn(stripped) >= 100 then break end
             table.insert(stripped, v)
         end
     end

@@ -10,16 +10,24 @@
 --   log  { {t = time, s = text}, ... } (each side keeps its own)
 -- and the master's settings (Bonds.SHARED):
 --   titles {master, slave}, mode "item"/"plain", item {class, name, icon,
---   wtTerms (the holding-weights game's words, the master's copy),
 --   custom}, wornRule "equipped"/"carried", tag, color, style, leash {on, length},
---   gag {on, channels, style}, scripts {...}, commands {...}, rev, group
+--   gag {on, channels, style}, scripts {...}, commands {...}, rev, group,
+--   wtnames (what the weights feature calls things: Weights.NAMES),
+--   wtcfg (how holding works: Weights.CFG)
+--   spnames (what the spanking game calls things: Spank.NAMES)
+--   spcfg (how spanking works: Spank.CFG)
+--   ambient {on, min, max} (idle flavor: Ambient.lua)
+--   rules {on, forbidden, honorifics, block, ...} (the slave's rules: Rules.lua)
+--   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
 
 local ns = Collared
 local Bonds = {}
 ns.Bonds = Bonds
 
-Bonds.SHARED = { "titles", "mode", "item", "weightItem", "wtTerms", "wtRates", "wtFrozen", "wornRule", "tag", "color", "style", "leash",
-    "gag", "scripts", "commands", "rev", "group" }
+Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
+    "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "spnames", "spcfg",
+    "ambient", "rules", "runames", "rucfg" }
+Bonds.SCRIPT_MAX = 120
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
 Bonds.WORN_RULES = { { "equipped", "Equipped only" }, { "carried", "Equipped or carried" } }
@@ -31,6 +39,7 @@ Bonds.COMMANDS = {
     { name = "Bow", emote = "BOW" },
     { name = "Sleep", emote = "SLEEP" },
     { name = "Lay down", emote = "LAYDOWN" },
+    { name = "Dance", emote = "DANCE" },   -- (past the six quick commands: in the Command menu)
 }
 
 Bonds.DEFAULT_SCRIPTS = {
@@ -45,6 +54,7 @@ Bonds.DEFAULT_SCRIPTS = {
 local OLD_PAT = "'s bell jingles softly as {other} pats {slavehim}."
 ns:Listen("DB_READY", function()
     for _, b in pairs(ns.db.bonds) do
+        b.synced = nil   -- (a GetTime() from an earlier session means nothing now)
         b.powers = nil   -- no powers any more: the collar allows everything
         for _, sc in ipairs(type(b.scripts) == "table" and b.scripts or {}) do
             sc.match = nil
@@ -55,7 +65,7 @@ end)
 
 function Bonds:NewSettings()
     local t = ns.db.titles
-    return {
+    local s = {
         titles = { master = t.master or "Master", slave = t.slave or "Slave" },
         -- (1.12 has no TRP3: collars start plain there)
         mode = (ns.IS112 and not (ns.Collar and ns.Collar:Available())) and "plain" or "item",
@@ -67,12 +77,13 @@ function Bonds:NewSettings()
         gag = { on = false, channels = { SAY = true, YELL = true }, style = "mmph" },
         scripts = ns.Copy(self.DEFAULT_SCRIPTS),
         commands = {},
-        -- the holding-weights game's words, from this character's options;
-        -- a master's copy is what the slave sees (Holding:Terms falls back
-        -- to the defaults when a bond has none)
-        wtTerms = (ns.Holding and ns.Copy((ns.db.options.weights and ns.db.options.weights.terms) or ns.Holding.DEF_TERMS)) or nil,
         rev = 1,
     }
+    if ns.Weights then ns.Weights:NewBondSettings(s) end
+    if ns.Spank and ns.Spank.NewBondSettings then ns.Spank:NewBondSettings(s) end
+    if ns.Ambient then ns.Ambient:NewBondSettings(s) end
+    if ns.Rules then ns.Rules:NewBondSettings(s) end
+    return s
 end
 
 local function Shared(bond)
@@ -98,8 +109,8 @@ local function CleanOthers(v)
     local out = {}
     if type(v) ~= "table" then return out end
     for _, k in ipairs(v) do
-        if #out >= 40 then break end
-        if type(k) == "string" and k ~= "" then out[#out + 1] = k end
+        if ns.getn(out) >= 40 then break end
+        if type(k) == "string" and k ~= "" then out[ns.getn(out) + 1] = k end
     end
     return out
 end
@@ -117,43 +128,13 @@ local function CleanSettings(s)
         out.item = { class = str(it.class), name = str(it.name) or "Leather Collar",
             icon = str(it.icon), custom = (it.custom and true or false) }
     end
-    -- what the slave holds when given a weight: a TRP3 Extended item (like
-    -- the collar can be one), false for the generic weight, or unset.
-    -- Naming note: this is the holding-weights minigame's held OBJECT (see
-    -- Holding.lua), not a weight stat of the TRP3 item itself. Key name kept
-    -- as "weightItem" so existing synced bonds survive.
-    local wi = s.weightItem
-    if type(wi) == "table" and str(wi.name) then out.weightItem = { name = str(wi.name), icon = str(wi.icon) }
-    elseif wi == false then out.weightItem = false end
-    -- the holding-weights words: well-formed strings only, up to 24 letters;
-    -- missing keys simply fall back to the defaults at use time
-    local wt = s.wtTerms
-    if type(wt) == "table" and ns.Holding then
-        local terms, any = {}, false
-        for _, k in ipairs(ns.Holding.TERM_KEYS) do
-            local v = str(wt[k])
-            if v then terms[k] = string.sub(v, 1, 24); any = true end
-        end
-        if any then out.wtTerms = terms end
-    end
-    -- the master's build-up rates: numbers only, 0-100 per second; missing
-    -- keys simply fall back to the defaults at use time
-    local wr = s.wtRates
-    if type(wr) == "table" and ns.Holding then
-        local rates = {}
-        for _, k in ipairs(ns.Holding.RATE_KEYS) do
-            local n = tonumber(wr[k])
-            if n then rates[k] = math.max(0, math.min(100, n)) end
-        end
-        if next(rates) then out.wtRates = rates end
-    end
-    if type(s.wtFrozen) == "boolean" then out.wtFrozen = s.wtFrozen end
     if s.wornRule == "equipped" or s.wornRule == "carried" then out.wornRule = s.wornRule end
     out.tag, out.style = str(s.tag), str(s.style)
-    if str(s.color) and s.color:find("^%x+$") then out.color = s.color end
+    if str(s.color) and string.find(s.color, "^%x+$") then out.color = s.color end
     local le = s.leash
     if type(le) == "table" then
-        out.leash = { on = (le.on and true or false), length = tonumber(le.length) or 15 }
+        out.leash = { on = (le.on and true or false), length = tonumber(le.length) or 15,
+            pauseInstances = (le.pauseInstances ~= false) }
     end
     local g = s.gag
     if type(g) == "table" then
@@ -169,11 +150,11 @@ local function CleanSettings(s)
     if type(sc) == "table" then
         local list = {}
         for _, e in ipairs(sc) do
-            if #list >= 50 then break end
+            if ns.getn(list) >= Bonds.SCRIPT_MAX then break end
             if type(e) == "table" and str(e.trigger) then
-                list[#list + 1] = { trigger = e.trigger, chance = tonumber(e.chance),
+                list[ns.getn(list) + 1] = { trigger = e.trigger, chance = tonumber(e.chance),
                     cooldown = tonumber(e.cooldown), min = tonumber(e.min), max = tonumber(e.max),
-                    text = str(e.text), off = (e.off and true) }
+                    text = str(e.text), off = (e.off and true), tier = str(e.tier) }
             end
         end
         out.scripts = list
@@ -182,15 +163,27 @@ local function CleanSettings(s)
     if type(cm) == "table" then
         local list = {}
         for _, e in ipairs(cm) do
-            if #list >= 50 then break end
+            if ns.getn(list) >= 50 then break end
             if type(e) == "table" and str(e.name) then
-                list[#list + 1] = { name = e.name, emote = str(e.emote), follow = (e.follow and true) }
+                list[ns.getn(list) + 1] = { name = e.name, emote = str(e.emote), follow = (e.follow and true) }
             end
         end
         out.commands = list
     end
     out.rev = tonumber(s.rev)
     out.group = str(s.group)
+    if ns.Weights then
+        out.wtnames = ns.Weights.CleanNames(s.wtnames)
+        if type(s.wtcfg) == "table" then out.wtcfg = ns.Weights.CleanCfg(s.wtcfg) end
+    end
+    if ns.Spank and ns.Spank.CleanNames then out.spnames = ns.Spank.CleanNames(s.spnames) end
+    if ns.Spank and type(s.spcfg) == "table" then out.spcfg = ns.Spank.CleanCfg(s.spcfg) end
+    if ns.Ambient then out.ambient = ns.Ambient.Clean(s.ambient) end
+    if ns.Rules then
+        out.rules = ns.Rules.Clean(s.rules)
+        out.runames = ns.Rules.CleanNames(s.runames)
+        if type(s.rucfg) == "table" then out.rucfg = ns.Rules.CleanCfg(s.rucfg) end
+    end
     return out
 end
 Bonds.CleanSettings = CleanSettings
@@ -462,7 +455,6 @@ Bonds:OnPartner("SET", "slave", function(bond, msg, key, addr)
     if type(msg.s) ~= "table" then return end
     local oldItem = ns.Serialize({ bond.mode, bond.item and bond.item.class or "" })
     Apply(bond, msg.s)
-    ns:Fire("TIRED_CHANGED")   -- the words on the tiredness meter may have arrived
     if ns.Collar and oldItem ~= ns.Serialize({ bond.mode, bond.item and bond.item.class or "" }) then
         ns.Collar:Provide(bond)   -- a new collar item: get it and put it on
     end
@@ -569,9 +561,20 @@ function Bonds:Tell(msg)
     for addr in pairs(to) do ns.Net:Whisper(addr, ns.Copy(msg)) end
 end
 
+-- A logout that doesn't happen (moving cancels it on 1.12 without
+-- CancelLogout; Forever won't log out in combat) would leave Collared
+-- silent: still here well after a logout takes, it says hello again.
+local LOGOUT_TAKES = 30
 function Bonds:Announce(op)
     self.leaving = op == "BYE"
     self:Tell({ op = op })
+    if self.leaving then
+        local at = GetTime()
+        self.leavingAt = at
+        ns:After(LOGOUT_TAKES, function()
+            if Bonds.leaving and Bonds.leavingAt == at then Bonds:Announce("HI"); ns.Net:Beacon() end
+        end)
+    end
 end
 
 -- My pronouns changed (Options): partners hear the new ones (once the
@@ -601,6 +604,7 @@ end
 ns:On("LOGOUT_CANCEL", function() Bonds:Announce("HI") end)
 ns.HookGlobal("CancelLogout", function() Bonds:Announce("HI") end)   -- 1.12 has no LOGOUT_CANCEL
 ns:Listen("LOGIN", function() ns:After(6, function() Bonds:Announce("HI") end) end)
+ns:Listen("SUSPEND_CHANGED", function(why) if not why then ns:After(3, function() Bonds:Announce("HI") end) end end)
 
 ns.Net:On("BYE", function(msg, key)
     local e = ns.Net:Seen(key)

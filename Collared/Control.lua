@@ -82,9 +82,14 @@ local function FindCommand(bond, name)
 end
 
 function Control:CommandList(bond)
-    local out = {}
-    for _, c in ipairs(ns.Bonds.COMMANDS) do table.insert(out, c) end
-    for _, c in ipairs(bond.commands or {}) do table.insert(out, c) end
+    local out, seen = {}, {}
+    for _, c in ipairs(ns.Bonds.COMMANDS) do table.insert(out, c); seen[string.lower(c.name)] = true end
+    -- a master's own command with a built-in's name (an older "Dance") shows once
+    for _, c in ipairs(bond.commands or {}) do
+        if type(c.name) == "string" and not seen[string.lower(c.name)] then
+            table.insert(out, c); seen[string.lower(c.name)] = true
+        end
+    end
     return out
 end
 
@@ -207,7 +212,7 @@ function Control.CleanBags(bags)
     if type(bags) ~= "table" then return {} end
     local out = {}
     for _, g in ipairs(bags) do
-        if #out >= 500 then break end
+        if ns.getn(out) >= 500 then break end
         if type(g) == "table" and tonumber(g.b) and tonumber(g.s) then
             local e = { b = tonumber(g.b), s = tonumber(g.s) }
             local id = tonumber(g.id)
@@ -228,7 +233,7 @@ function Control.CleanTRP3(list)
     if type(list) ~= "table" then return nil end
     local out = {}
     for _, g in ipairs(list) do
-        if #out >= 500 then break end
+        if ns.getn(out) >= 500 then break end
         if type(g) == "table" and type(g.k) == "string" then
             table.insert(out, { k = g.k,
                 n = type(g.n) == "string" and g.n or nil,
@@ -336,9 +341,13 @@ function Control:Take(bond, req)
     return true
 end
 
--- Is the open trade with this master? By the GUID the master's Take sent.
-local function TradePartnerIs(guid)
-    return guid and UnitExists and UnitExists("NPC") and ns.UnitGUID("NPC") == guid or false
+-- Is the open trade with this master? By the GUID the master's Take sent,
+-- or by name where there are no GUIDs (1.12 without SuperWoW).
+local function TradePartnerIs(guid, key)
+    if not (UnitExists and UnitExists("NPC")) then return false end
+    local theirs = ns.UnitGUID("NPC")
+    if guid and theirs then return theirs == guid end
+    return key and ns.SameName(ns.UnitFullName("NPC"), key) or false
 end
 
 local function FreeTradeSlot()
@@ -356,42 +365,70 @@ end
 local Pickup = ns.PickupBag
 Control.Pickup = Pickup
 
--- Put what was asked for into the open trade window.
+-- Put what was asked for into the open trade window, one item at a time:
+-- the trade window takes an item only after the server confirms the last
+-- one, so the next goes in on TRADE_PLAYER_ITEM_CHANGED (or a fallback timer).
+local function Finish(self, id, req, bond)
+    if req.finished then return end
+    req.finished = true
+    ns.Obey:Push({ kind = "trade", bond = bond, label = "Hand over to " .. ns.Tokens:Name(bond.partner),
+        run = function() if AcceptTrade then AcceptTrade() end end, expires = GetTime() + 60 }, true)
+    if ns.HUD then ns.HUD:Banner(ns.Tokens:Name(bond.partner) .. " takes from you", "Press Obey to hand it over"); ns.HUD:Flash() end
+    ns.Bonds:Send(bond, { op = "TKR", placed = req.placed or 0, left = ns.len(req.items) })
+    if not req.items[1] and (req.gold or 0) == 0 then self.take[id] = nil end
+end
+
 function Control:FillTrade()
     for id, req in pairs(self.take) do
         local bond = ns.Bonds:Get(id)
-        if bond and TradePartnerIs(req.guid) and (req.items[1] or (req.gold or 0) > 0) then
-            local placed = 0
+        if bond and not req.finished and TradePartnerIs(req.guid, bond.partner)
+            and (req.items[1] or (req.gold or 0) > 0 or req.placing) then
+            req.placing = nil
+            if (req.gold or 0) > 0 then
+                ns.SetTradeMoney(math.min(req.gold, GetMoney()))
+                req.gold = 0
+            end
             while req.items[1] do
                 local it = table.remove(req.items, 1)
-                local nowID = ItemInfo(it.b, it.s)
-                if nowID == it.id then
+                if ItemInfo(it.b, it.s) == it.id then
                     local t = FreeTradeSlot()
                     if not t then table.insert(req.items, 1, it) break end
                     ClearCursor()
                     Pickup(it.b, it.s)
                     if ClickTradeButton then ClickTradeButton(t) end
                     ClearCursor()
-                    placed = placed + 1
+                    req.placed = (req.placed or 0) + 1
+                    if req.items[1] and FreeTradeSlot() then
+                        -- wait for the server before the next one
+                        req.placing = GetTime()
+                        local at = req.placing
+                        ns:After(1.5, function()
+                            if req.placing == at then Control:FillTrade() end
+                        end)
+                        return
+                    end
+                    break
                 end
             end
-            if (req.gold or 0) > 0 then
-                local amount = math.min(req.gold, GetMoney())
-                ns.SetTradeMoney(amount)
-                req.gold = 0
-            end
-            ns.Obey:Push({ kind = "trade", bond = bond, label = "Hand over to " .. ns.Tokens:Name(bond.partner),
-                run = function() if AcceptTrade then AcceptTrade() end end, expires = GetTime() + 60 }, true)
-            if ns.HUD then ns.HUD:Banner(ns.Tokens:Name(bond.partner) .. " takes from you", "Press Obey to hand it over"); ns.HUD:Flash() end
-            ns.Bonds:Send(bond, { op = "TKR", placed = placed, left = ns.len(req.items) })
-            if not req.items[1] and (req.gold or 0) == 0 then self.take[id] = nil end
+            Finish(self, id, req, bond)
             return
         end
     end
 end
 
-ns:On("TRADE_SHOW", function() ns:After(0.3, function() Control:FillTrade() end) end)
-ns:On("TRADE_CLOSED", function() ns.Obey:Cancel(nil, "trade") end)
+ns:On("TRADE_SHOW", function()
+    for _, req in pairs(Control.take) do req.finished = nil; req.placed = 0; req.placing = nil end
+    ns:After(0.3, function() Control:FillTrade() end)
+end)
+ns:On("TRADE_PLAYER_ITEM_CHANGED", function()
+    for _, req in pairs(Control.take) do
+        if req.placing then ns:After(0.2, function() Control:FillTrade() end) return end
+    end
+end)
+ns:On("TRADE_CLOSED", function()
+    ns.Obey:Cancel(nil, "trade")
+    for _, req in pairs(Control.take) do req.placing = nil; req.finished = nil end
+end)
 
 ns.Bonds:OnPartner("TK", "slave", function(bond, msg, key, addr)
     local why = ns.Bonds:Why(bond, "in")
@@ -418,6 +455,7 @@ end)
 --   master -> slave   TIA { got = { [k] = how many arrived }, why }
 ---------------------------------------------------------------------------
 local MAX_CLASS = 30000          -- characters of item data one message may carry
+local MAX_CLASSES = 60000       -- characters of item data all of one message may carry
 local giving = {}                -- [bond id] = { [k] = { container, slotID, slot } }
 
 local function RootID(id)
@@ -431,7 +469,7 @@ function Control:GiveTRP3(bond, keys)
         return
     end
     local ext = TRP3_API.extended
-    local items, classes, mine = {}, {}, {}
+    local items, classes, mine, total = {}, {}, {}, 0
     for _, k in ipairs(keys) do
         k = tostring(k)
         local container, slotID, slot = ns.Collar:SlotAt(k)
@@ -444,7 +482,11 @@ function Control:GiveTRP3(bond, keys)
             local root = RootID(slot.id)
             if not classes[root] and not (TRP3_DB and TRP3_DB.inner and TRP3_DB.inner[root]) then
                 local data = ext.getClass(root)
-                if data and not data.missing and ns.len(ns.Serialize(data)) <= MAX_CLASS then classes[root] = data end
+                local size = data and not data.missing and ns.len(ns.Serialize(data))
+                if size and size <= MAX_CLASS and total + size <= MAX_CLASSES then
+                    classes[root] = data
+                    total = total + size
+                end
             end
         end
     end

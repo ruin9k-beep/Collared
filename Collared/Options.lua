@@ -8,145 +8,459 @@ ns.Options = O
 
 local f
 
--- The Weights tab: everything about the holding-weights minigame.
-local function BuildHolding(f, o)
+-- The Weights tabs. "Weights": the master's settings for how holding works
+-- for their slaves (sizes, rates, TRP3 items, tiers, fading, TRP3 rules)
+-- and the slave's own meter. "Words": every noun, verb and text the game
+-- uses. "Scripts": the default weight scripts new bonds get. The master's
+-- settings and words go to every slave of theirs.
+local NUMBERS = {
+    { "straining", "Straining at", "Tiredness where straining starts (1-98)" },
+    { "failing", "Failing at", "Tiredness where failing starts (2-99)" },
+    { "giveUp", "Give up at", "Tiredness where they drop it on their own (5 up to the cap; past 100 they hold on while already spent)" },
+    { "cap", "Tiredness cap", "How high tiredness can go (100-1000). Meters stop at 100 (spent), like sting; the rest is hidden and makes the fade longer" },
+    { "fadeAfter", "Fades after (s)", "Seconds after it's set down before tiredness starts to fade" },
+    { "fadeRate", "Fades per second", "Tiredness lost each second while it fades" },
+    { "eventGap", "Scripts every (s)", "At most one weight script this often, for one slave" },
+    { "runEvery", "Running every (s)", 'Seconds between "now and then running" scripts, on average (5-600)' },
+}
+
+local function ItemWeight(class)
+    local api = TRP3_API
+    local c = api and api.extended and api.extended.classExists and api.extended.classExists(class) and api.extended.getClass(class)
+    local g = c and c.BA and tonumber(c.BA.WE)
+    if not g then return "" end
+    if g >= 1000 then return string.format("%.1f kg", g / 1000) end
+    return g .. " g"
+end
+
+local function BuildWeights(f, o)
     local wg = f.pages.weights
     local w = o.weights
+    local function cfg() return w.cfg end
+    local function Changed() ns.Weights:SettingsChanged() end
 
-    local tw = UI:Section(wg, "Holding weights")
-    tw:SetPoint("TOPLEFT", 12, -48); tw:SetSize(380, 176)
-    UI:Label(tw, "Tiredness builds while they hold a weight, and fades soon", 10):SetPoint("TOPLEFT", 10, -26)
-    UI:Label(tw, "after it is set down. At the give-up point they drop it on", 10):SetPoint("TOPLEFT", 10, -38)
-    UI:Label(tw, "their own. The tiredness meter works like the sting meter.", 10):SetPoint("TOPLEFT", 10, -50)
+    -- Sizes: offered, rate, TRP3 item
+    local sz = UI:Section(wg, "Sizes (your slaves)")
+    sz:SetPoint("TOPLEFT", 12, -48); sz:SetSize(776, 172)
+    UI:Label(sz, "Offered", 10):SetPoint("TOPLEFT", 120, -24)
+    UI:Label(sz, "Tiredness a second", 10):SetPoint("TOPLEFT", 178, -24)
+    UI:Label(sz, "TRP3 item", 10):SetPoint("TOPLEFT", 300, -24)
+    UI:Label(sz, "Its TRP3 weight", 10):SetPoint("TOPLEFT", 650, -24)
+    f.wtSizes = {}
+    for i, wt in ipairs(ns.Weights.WEIGHTS) do local wt, id = wt, wt.id
+        local y = -40 - (i - 1) * 26
+        local row = {}
+        row.name = UI:Text(sz, 12, C.text); row.name:SetPoint("TOPLEFT", 10, y - 4); row.name:SetWidth(104)
+        row.name:SetWordWrap(false)
+        row.on = UI:Check(sz, "", function() return not cfg().sizes[id].off end,
+            function(v) cfg().sizes[id].off = (not v) or nil; Changed() end)
+        row.on:SetPoint("TOPLEFT", 126, y)
+        row.rate = UI:Edit(sz, 60, 22, function(v)
+            local n = tonumber(v)
+            if n then cfg().sizes[id].rate = math.max(0, math.min(200, n)); Changed() end
+        end)
+        row.rate:SetPoint("TOPLEFT", 190, y)
+        row.rate.tip = "Tiredness a second while it's held (0-200). The item's TRP3 weight doesn't change this."
+        row.item = UI:Button(sz, "", 340, 22, function(self)
+            local items = { { label = "Collared's own (" .. ns.Weights:Names(nil)[id .. "Flavor"] .. ", " .. (wt.grams / 1000) .. " kg)",
+                fn = function() cfg().sizes[id].item = nil; Changed(); O:Refresh() end } }
+            for _, it in ipairs(ns.Collar and ns.Collar:MyItems() or {}) do local it = it
+                table.insert(items, { label = it.name, fn = function()
+                    cfg().sizes[id].item = { class = it.class, name = it.name, icon = it.icon }
+                    Changed(); O:Refresh()
+                end })
+            end
+            UI:Menu(self, items)
+        end, "chip")
+        row.item:SetPoint("TOPLEFT", 300, y)
+        row.item.tip = "The TRP3 item your slave holds for this size (needs TRP3 Extended on both sides). Yours are sent across the way a collar of yours is."
+        row.grams = UI:Text(sz, 11, C.muted); row.grams:SetPoint("TOPLEFT", 652, y - 5)
+        f.wtSizes[id] = row
+    end
+    UI:Label(sz, "The rate is yours to set: a TRP3 item's own weight only shows in their TRP3 inventory.", 10):SetPoint("TOPLEFT", 10, -152)
 
-    UI:Label(tw, "Straining starts at", 11):SetPoint("TOPLEFT", 10, -82)
-    f.wtStrain = UI:Edit(tw, 50, 22, function(v) w.straining = math.max(1, math.min(99, math.floor(tonumber(v) or 40))) end, true)
-    f.wtStrain:SetPoint("TOPLEFT", 150, -78)
-    f.wtStrain.tip = "Tiredness from here counts as straining (one of the four emote tiers)"
-
-    UI:Label(tw, "Failing starts at", 11):SetPoint("TOPLEFT", 210, -82)
-    f.wtFailing = UI:Edit(tw, 50, 22, function(v) w.failing = math.max(1, math.min(99, math.floor(tonumber(v) or 75))) end, true)
-    f.wtFailing:SetPoint("TOPLEFT", 330, -78)
-    f.wtFailing.tip = "Tiredness from here counts as failing"
-
-    UI:Label(tw, "Give up at", 11):SetPoint("TOPLEFT", 10, -114)
-    f.wtGiveUp = UI:Edit(tw, 50, 22, function(v) w.giveUp = math.max(5, math.min(200, math.floor(tonumber(v) or 100))) end, true)
-    f.wtGiveUp:SetPoint("TOPLEFT", 150, -110)
-    f.wtGiveUp.tip = "Tiredness at which they drop the weight on their own (5-200)"
-
-    UI:Label(tw, "Running emote every", 11):SetPoint("TOPLEFT", 210, -114)
-    f.wtRunEvery = UI:Edit(tw, 50, 22, function(v) w.runEvery = math.max(5, math.min(600, math.floor(tonumber(v) or 30))) end, true)
-    f.wtRunEvery:SetPoint("TOPLEFT", 330, -110)
-    f.wtRunEvery.tip = 'Seconds between "while running" emotes, on average'
-
-    local wtReset = UI:Button(tw, "Reset to defaults", 130, 20, function()
-        for k, v in pairs(ns.Holding.DEF) do w[k] = v end
-        w.rates = ns.Copy(ns.Holding.DEF_RATES)
-        ns.Holding:PushRates()
-        O:Refresh()
+    -- Holding: tiers, give-up, fading, scripts
+    local hd = UI:Section(wg, "Holding (your slaves)")
+    hd:SetPoint("TOPLEFT", 12, -232); hd:SetSize(380, 176)
+    f.wtNums = {}
+    for i, e in ipairs(NUMBERS) do local key = e[1]
+        local col, row = ns.mod(i - 1, 2), math.floor((i - 1) / 2)
+        local x, y = 10 + col * 186, -30 - row * 28
+        UI:Label(hd, e[2], 11):SetPoint("TOPLEFT", x, y - 4)
+        local ed = UI:Edit(hd, 54, 22, function(v)
+            local n = tonumber(v)
+            if n then cfg()[key] = n; Changed() end
+        end)
+        ed:SetPoint("TOPLEFT", x + 116, y)
+        ed.tip = e[3]
+        f.wtNums[key] = ed
+    end
+    local hdReset = UI:Button(hd, "Reset to defaults", 130, 20, function()
+        local keepItems = {}
+        for id, z in pairs(cfg().sizes) do keepItems[id] = z.item end
+        w.cfg = ns.Weights.CleanCfg(nil)
+        for id, it in pairs(keepItems) do w.cfg.sizes[id].item = it end
+        Changed(); O:Refresh()
     end)
-    wtReset:SetPoint("BOTTOMLEFT", 10, 8)
+    hdReset:SetPoint("BOTTOMLEFT", 10, 8)
+    hdReset.tip = "Every number and rate back to Collared's own (your TRP3 items stay)."
 
-    local we = UI:Section(wg, "Emotes while holding")
-    we:SetPoint("TOPLEFT", 404, -48); we:SetSize(384, 176)
-    UI:Label(we, "When one of these happens, the slave's Collared posts the", 10):SetPoint("TOPLEFT", 10, -26)
-    UI:Label(we, "reaction that fits how tired they are (the tiers at left).", 10):SetPoint("TOPLEFT", 10, -38)
-    f.wtJump = UI:Check(we, "Jumping or falling", function() return w.jump ~= false end, function(v) w.jump = v end)
-    f.wtJump:SetPoint("TOPLEFT", 8, -56)
-    f.wtHurt = UI:Check(we, "Taking damage in combat", function() return w.hurt ~= false end, function(v) w.hurt = v end)
-    f.wtHurt:SetPoint("TOPLEFT", 8, -80)
-    f.wtSit = UI:Check(we, "Sitting down or resting", function() return w.sit ~= false end, function(v) w.sit = v end)
-    f.wtSit:SetPoint("TOPLEFT", 8, -104)
-    f.wtRun = UI:Check(we, "Now and then while running", function() return w.run ~= false end, function(v) w.run = v end)
-    f.wtRun:SetPoint("TOPLEFT", 8, -128)
-    UI:Label(we, "At most one every few seconds, whatever happens.", 10):SetPoint("TOPLEFT", 10, -152)
+    -- TRP3 rules
+    local tr = UI:Section(wg, "TRP3 Extended (your slaves)")
+    tr:SetPoint("TOPLEFT", 404, -232); tr:SetSize(384, 184)
+    f.wtTRP3 = UI:Check(tr, "The weight is a TRP3 item", function() return cfg().trp3 end, function(v) cfg().trp3 = v; Changed() end)
+    f.wtTRP3:SetPoint("TOPLEFT", 8, -24)
+    f.wtAura = UI:Check(tr, "Show a TRP3 aura while they hold", function() return cfg().aura end, function(v) cfg().aura = v; Changed() end)
+    f.wtAura:SetPoint("TOPLEFT", 8, -46)
+    f.wtAura.tip = "Anyone with TRP3 Extended who inspects them sees what they hold and how tired they are."
+    UI:Label(tr, "Held when it's", 11):SetPoint("TOPLEFT", 10, -78)
+    f.wtSlots = UI:Button(tr, "", 230, 22, function(self)
+        local items = {}
+        for _, e in ipairs(ns.Weights.SLOTS) do local e = e
+            table.insert(items, { label = e[2], fn = function() cfg().slots = e[1]; Changed(); O:Refresh() end })
+        end
+        UI:Menu(self, items)
+    end, "chip")
+    f.wtSlots:SetPoint("TOPLEFT", 140, -74)
+    UI:Label(tr, "If they move it out", 11):SetPoint("TOPLEFT", 10, -104)
+    f.wtLetGo = UI:Button(tr, "", 230, 22, function(self)
+        local items = {}
+        for _, e in ipairs(ns.Weights.LET_GO) do local e = e
+            table.insert(items, { label = e[2], fn = function() cfg().letGo = e[1]; Changed(); O:Refresh() end })
+        end
+        UI:Menu(self, items)
+    end, "chip")
+    f.wtLetGo:SetPoint("TOPLEFT", 140, -100)
+    f.wtKeep = UI:Check(tr, "They keep the item after it's set down", function() return cfg().keepItem end,
+        function(v) cfg().keepItem = v; Changed() end)
+    f.wtKeep:SetPoint("TOPLEFT", 8, -128)
+    -- encumbrance: what's in their TRP3 bags makes holding harder
+    UI:Label(tr, "Encumbrance", 11):SetPoint("TOPLEFT", 10, -158)
+    local function Num(key, x, tip)
+        local e = UI:Edit(tr, 40, 22, function(v)
+            local n = tonumber(v)
+            if n then cfg()[key] = n; Changed() end
+        end)
+        e:SetPoint("TOPLEFT", x, -154)
+        e.tip = tip
+        f.wtNums[key] = e
+    end
+    Num("encumber", 96, "Extra tiredness a second while they hold, for each 10 kg in their TRP3 bags (0 = off, up to 50)")
+    UI:Label(tr, "a second per 10 kg over", 10):SetPoint("TOPLEFT", 142, -159)
+    Num("encumberFree", 276, "Kilograms they carry before it counts (0-1000)")
+    UI:Label(tr, "kg", 10):SetPoint("TOPLEFT", 320, -159)
 
-    local tm = UI:Section(wg, "Tiredness meter")
-    tm:SetPoint("TOPLEFT", 12, -236); tm:SetSize(776, 60)
-    f.wtMeter = UI:Check(tm, "Show the tiredness meter (drag it to move)", function() return o.tiredMeter ~= false end,
+    -- my own meter (as a slave)
+    local tm = UI:Section(wg, "Your tiredness meter")
+    tm:SetPoint("TOPLEFT", 12, -420); tm:SetSize(776, 56)
+    f.wtMeter = UI:Check(tm, "Show the meter while you hold (drag it to move)", function() return o.tiredMeter ~= false end,
         function(v) o.tiredMeter = v; ns.HUD:UpdateTired() end)
-    f.wtMeter:SetPoint("TOPLEFT", 8, -26)
-    f.wtMeter.tip = "Shows how tired a held weight is making them, and fades with it."
+    f.wtMeter:SetPoint("TOPLEFT", 8, -24)
     local resetTired = UI:Button(tm, "Reset", 50, 20, function() ns.HUD.tiredMeter:ResetPlace() end)
     resetTired:SetPoint("LEFT", f.wtMeter.text, "RIGHT", 6, 0)
+    UI:Label(wg, "Everything marked \"your slaves\" is yours as a master: it goes to every slave of yours, and their Collared plays by it.", 10):SetPoint("TOPLEFT", 14, -488)
 
-    if f.wtStrain.SetText then
-        f.wtStrain:SetText(tostring(w.straining)); f.wtFailing:SetText(tostring(w.failing))
-        f.wtGiveUp:SetText(tostring(w.giveUp)); f.wtRunEvery:SetText(tostring(w.runEvery))
-    end
-
-    -- The words: the nouns and verbs every part of this game is written
-    -- with. A master's words are sent to their slaves and used there; a
-    -- slave's side always shows what the master chose (Bonds.SHARED).
-    local br = UI:Section(wg, "Build-up rates")
-    br:SetPoint("TOPLEFT", 12, -308); br:SetSize(776, 96)
-    UI:Label(br, "How fast tiredness builds with each weight while it is held, and how fast it recovers once it is set down.", 10):SetPoint("TOPLEFT", 10, -26)
-    UI:Label(br, "The master's rates are sent to their slaves and used there; a blank field falls back to the default.", 10):SetPoint("TOPLEFT", 10, -38)
-    f.wtRates = {}
-    local rateDefs = { { "light", "Small" }, { "medium", "Medium" }, { "heavy", "Large" }, { "massive", "Oversized" }, { "recover", "Recovery" } }
-    for i, r in ipairs(rateDefs) do
-        local x = 10 + (i - 1) * 152
-        UI:Label(br, r[2] .. " rate", 11):SetPoint("TOPLEFT", x, -52)
-        f.wtRates[r[1]] = UI:Edit(br, 100, 20, function(v)
-            w.rates[r[1]] = math.max(0, math.min(100, tonumber(v) or ns.Holding.DEF_RATES[r[1]]))
-            ns.Holding:PushRates()
+    -- Default weight scripts: what a new bond starts with, and what "Send
+    -- to my slaves" puts on every bond (their collar scripts stay)
+    local ws = UI:Section(f.pages.scripts, "Default weight scripts")
+    f.wtScriptsHead = ws.head
+    f.scriptSections.weights = ws
+    ws:SetPoint("TOPLEFT", 12, -80); ws:SetSize(776, 656)
+    UI:Label(ws, "Run on the slave while holding, like collar scripts. Each bond keeps its own copy (Bond settings).", 10):SetPoint("TOPLEFT", 10, -26)
+    f.wtScripts = ns.BondSettings.ScriptList(ws, function() return w.scripts end, function() O:Refresh() end, function() return "weights" end)
+    f.wtScripts:SetPoint("TOPLEFT", 10, -44); f.wtScripts:SetSize(756, 574)
+    local add = UI:Button(ws, "+ Add script", 100, 22, function()
+        table.insert(w.scripts, { trigger = "WT_RUN", chance = 100, cooldown = 0, text = "shifts the {weight} to a better grip." })
+        O:Refresh()
+        f.wtScripts:ScrollToEnd()
+    end, "good")
+    add:SetPoint("BOTTOMLEFT", 10, 8)
+    local restore = UI:Button(ws, "Restore defaults", 120, 22, function()
+        ns:Confirm("Replace your default weight scripts with Collared's own?", function()
+            w.scripts = ns.Copy(ns.Weights.DEFAULT_SCRIPTS)
+            O:Refresh()
         end)
-        f.wtRates[r[1]]:SetPoint("TOPLEFT", x, -68)
-        f.wtRates[r[1]].tip = r[1] == "recover"
-            and "Tiredness per second that comes back after the weight is set down (0-100)"
-            or ("Tiredness per second while the " .. string.lower(r[2]) .. " weight is held (0-100)")
-    end
+    end)
+    restore:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    local send = UI:Button(ws, "Send to my slaves", 140, 22, function()
+        ns:Confirm("Replace the weight scripts on every bond where you're the master with these? Their collar scripts stay.", function()
+            local n = ns.Weights:SendScripts()
+            ns:Print(n == 1 and "Sent to 1 slave." or ("Sent to " .. n .. " slaves."))
+        end)
+    end)
+    send:SetPoint("BOTTOMRIGHT", -10, 8)
+end
 
-    local wsec = UI:Section(wg, "Weight words")
-    wsec:SetPoint("TOPLEFT", 12, -416); wsec:SetSize(776, 252)
-    UI:Label(wsec, "The words both sides see for this game. A master's words are sent to their slaves and used there;", 10):SetPoint("TOPLEFT", 10, -26)
-    UI:Label(wsec, "on a slave's side the master's words win. A blank field falls back to the default.", 10):SetPoint("TOPLEFT", 10, -38)
-    w.terms = ns.Defaults(type(w.terms) == "table" and w.terms or {}, ns.Copy(ns.Holding.DEF_TERMS))
-    w.rates = ns.Defaults(type(w.rates) == "table" and w.rates or {}, ns.Copy(ns.Holding.DEF_RATES))
-    f.wtTerms = {}
-    local function NoteText()
-        local k = w.terms
-        return "The meter shows words, not numbers - " .. k.rest .. ", " .. k.steady .. ", " .. k.strain .. ", " .. k.fail .. ", " .. k.spent .. "."
+-- Fills the Weights tabs from the saved settings.
+local function RefreshWeights(f, o)
+    local w = o.weights
+    if not (w and f.wtSizes) then return end
+    local c, n = w.cfg, ns.Weights:Names(nil)
+    local trp3 = ns.Collar and ns.Collar:Available()
+    for _, wt in ipairs(ns.Weights.WEIGHTS) do
+        local row, z = f.wtSizes[wt.id], c.sizes[wt.id]
+        row.name:SetText(n[wt.id])
+        row.on:Refresh()
+        row.rate:SetText(tostring(z.rate))
+        row.item:SetLabel((z.item and z.item.name or ("Collared's own " .. UI.ICON.down)) .. (z.item and (" " .. UI.ICON.down) or ""))
+        row.grams:SetText(z.item and ItemWeight(z.item.class) or ((wt.grams / 1000) .. " kg"))
+        if trp3 then row.item:Enable() else row.item:Disable() end
     end
-    f.wtNote = UI:Label(wsec, NoteText(), 10)
-    f.wtNote:SetPoint("TOPLEFT", 10, -52)
-    local function SetTerm(k, v)
-        w.terms[k] = (v ~= "" and v) or ns.Holding.DEF_TERMS[k]
-        ns.Holding:PushTerms()
-        if f.wtNote then f.wtNote:SetText(NoteText()) end
-        if ns.HUD and ns.HUD.UpdateTired then ns.HUD:UpdateTired() end
-    end
-    local function TermEdit(x, y, key, wdt)
-        UI:Label(wsec, ns.Holding.TERMLABELS[key], 10):SetPoint("TOPLEFT", x, y)
-        local e = UI:Edit(wsec, wdt or 150, 22, function(v) SetTerm(key, v) end)
-        if e.SetMaxLetters then e:SetMaxLetters(24) end
-        e:SetPoint("TOPLEFT", x, y - 12)
-        e.tip = ns.Holding.TERTIPS[key]
-        f.wtTerms[key] = e
+    for key, ed in pairs(f.wtNums) do ed:SetText(tostring(c[key])) end
+    for _, ch in ipairs({ f.wtTRP3, f.wtAura, f.wtKeep, f.wtMeter }) do ch:Refresh() end
+    for _, e in ipairs(ns.Weights.SLOTS) do if e[1] == c.slots then f.wtSlots:SetLabel(e[2] .. " " .. UI.ICON.down) end end
+    for _, e in ipairs(ns.Weights.LET_GO) do if e[1] == c.letGo then f.wtLetGo:SetLabel(e[2] .. " " .. UI.ICON.down) end end
+    f.wtScripts:SetItems(w.scripts or {})
+    f.wtScriptsHead:SetText(string.upper("Default " .. n.weight .. " scripts"))
+    f.scriptTabs.weights:SetLabel(ns.Weights.Cap(n.weight) .. " scripts")
+    f.tabs.weights:SetLabel(ns.Weights.Cap(n.weights))
+end
+
+-- The Spanking tab: the master's words for spanking (sent to their slaves,
+-- tokens for every text) and the default spank scripts.
+local function BuildSpank(f, o)
+    local pg = f.pages.scripts
+    local sp = o.spank
+
+    local ss = UI:Section(pg, "Default spank scripts")
+    f.spScriptsHead = ss.head
+    f.scriptSections.spank = ss
+    ss:SetPoint("TOPLEFT", 12, -80); ss:SetSize(776, 656)
+    UI:Label(ss, "Run on the slave at a sting level. A \"reacts\" script replaces Collared's own reaction. Each bond keeps its own copy.", 10):SetPoint("TOPLEFT", 10, -26)
+    f.spScripts = ns.BondSettings.ScriptList(ss, function() return sp.scripts end, function() O:Refresh() end, function() return "spank" end)
+    f.spScripts:SetPoint("TOPLEFT", 10, -44); f.spScripts:SetSize(756, 574)
+    local add = UI:Button(ss, "+ Add script", 100, 22, function()
+        table.insert(sp.scripts, { trigger = "SP_HIT", tier = "warm", chance = 100, cooldown = 0, text = "yelps at the {power} {spank}." })
+        O:Refresh()
+        f.spScripts:ScrollToEnd()
+    end, "good")
+    add:SetPoint("BOTTOMLEFT", 10, 8)
+    local restore = UI:Button(ss, "Restore defaults", 120, 22, function()
+        ns:Confirm("Replace your default spank scripts with Collared's own?", function()
+            sp.scripts = ns.Copy(ns.Spank.DEFAULT_SCRIPTS)
+            O:Refresh()
+        end)
+    end)
+    restore:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    local send = UI:Button(ss, "Send to my slaves", 140, 22, function()
+        ns:Confirm("Replace the spank scripts on every bond where you're the master with these? Their other scripts stay.", function()
+            local n = ns.Spank:SendScripts()
+            ns:Print(n == 1 and "Sent to 1 slave." or ("Sent to " .. n .. " slaves."))
+        end)
+    end)
+    send:SetPoint("BOTTOMRIGHT", -10, 8)
+end
+
+-- The Spanking tab: the master's settings for how spanking works for
+-- their slaves (sent with every bond; the slave's Collared plays by them).
+local SPANK_NUMBERS = {
+    { "stinging", "Stinging from", "Sting where Stinging starts (Warm is anything above 0)" },
+    { "burning", "Burning from", "Sting where Burning starts" },
+    { "sore", "Sore from", "Sting where Sore starts; from here reactions come out a step harsher" },
+    { "cap", "Sting cap", "How high sting can go (100-1000). Meters stop at 100 (Overwhelmed); the rest is hidden and makes the fade longer" },
+    { "fadeAfter", "Fades after (s)", "Seconds after the last spank before sting starts to fade" },
+    { "fadeRate", "Fades per second", "Sting lost each second while it fades" },
+}
+local function BuildSpankCfg(f, o)
+    local pg = f.pages.spanking
+    local sp = o.spank
+    local function cfg() return sp.cfg end
+    local function Changed() ns.Spank:SettingsChanged() end
+    local function Num(parent, x, y, get, set, tip)
+        local e = UI:Edit(parent, 60, 22, function(v) local n = tonumber(v); if n then set(n); Changed() end end)
+        e:SetPoint("TOPLEFT", x, y)
+        e.tip = tip
+        e.get = get
+        table.insert(f.spNums, e)
         return e
     end
-    TermEdit(10, -84, "object")
-    TermEdit(200, -84, "tired")
-    TermEdit(10, -136, "hold")
-    TermEdit(200, -136, "setdown")
-    TermEdit(390, -136, "drop")
-    for i, k in ipairs({ "rest", "steady", "strain", "fail", "spent" }) do
-        TermEdit(10 + (i - 1) * 152, -188, k, 140)
+    f.spNums, f.spPowerLabels = {}, {}
+
+    local pw = UI:Section(pg, "Powers (your slaves)")
+    pw:SetPoint("TOPLEFT", 12, -48); pw:SetSize(776, 110)
+    UI:Label(pw, "Sting each spank adds (0-200). 100 is Overwhelmed.", 10):SetPoint("TOPLEFT", 10, -26)
+    for i, p in ipairs(ns.Spank.POWERS) do local id = p.id
+        local x = 10 + (i - 1) * 190
+        f.spPowerLabels[id] = UI:Text(pw, 12, C.text); f.spPowerLabels[id]:SetPoint("TOPLEFT", x, -52)
+        Num(pw, x, -70, function() return cfg().powers[id] end, function(n) cfg().powers[id] = n end,
+            "Sting a " .. string.lower(p.label) .. " spank adds")
     end
-    if f.wtTerms.object and f.wtTerms.object.SetText then
-        for _, k in ipairs(ns.Holding.TERM_KEYS) do f.wtTerms[k]:SetText(w.terms[k] or "") end
-    for _, k in ipairs(ns.Holding.RATE_KEYS) do f.wtRates[k]:SetText(tostring(w.rates[k])) end
+
+    local lv = UI:Section(pg, "Sting (your slaves)")
+    lv:SetPoint("TOPLEFT", 12, -170); lv:SetSize(776, 140)
+    for i, e in ipairs(SPANK_NUMBERS) do local key = e[1]
+        local col, row = ns.mod(i - 1, 3), math.floor((i - 1) / 3)
+        local x, y = 10 + col * 256, -30 - row * 34
+        UI:Label(lv, e[2], 11):SetPoint("TOPLEFT", x, y - 4)
+        Num(lv, x + 120, y, function() return cfg()[key] end, function(n) cfg()[key] = n end, e[3])
     end
-    local wtReset = UI:Button(wsec, "Reset to defaults", 130, 20, function()
-        w.terms = ns.Copy(ns.Holding.DEF_TERMS)
-        ns.Holding:PushTerms()
-        if f.wtTerms.object and f.wtTerms.object.SetText then
-            for _, k in ipairs(ns.Holding.TERM_KEYS) do f.wtTerms[k]:SetText(w.terms[k]) end
-        end
-        if f.wtNote then f.wtNote:SetText(NoteText()) end
+    local reset = UI:Button(lv, "Reset to defaults", 130, 20, function()
+        sp.cfg = ns.Spank.CleanCfg(nil); Changed(); O:Refresh()
     end)
-    wtReset:SetPoint("BOTTOMLEFT", 10, 8)
-    wtReset.tip = "Every word goes back to its Collared default"
+    reset:SetPoint("BOTTOMLEFT", 10, 8)
+    reset.tip = "Every spanking number back to Collared's own."
+    UI:Label(pg, "Spanking words are on the Words tab; default spank scripts on the Scripts tab.", 10):SetPoint("TOPLEFT", 14, -322)
+end
+
+local function RefreshSpankCfg(f, o)
+    if not f.spNums then return end
+    local n = ns.Spank:Names(nil)
+    for _, e in ipairs(f.spNums) do e:SetText(tostring(e.get())) end
+    for id, l in pairs(f.spPowerLabels) do l:SetText(n["power" .. id] .. "  |cff8a8070" .. n["power" .. id .. "flavor"] .. "|r") end
+    f.tabs.spanking:SetLabel(ns.Spank.Cap(n.spanking))
+end
+
+local function RefreshSpank(f, o)
+    local sp = o.spank
+    if not (sp and f.spScripts) then return end
+    local n = ns.Spank:Names(nil)
+    f.spScripts:SetItems(sp.scripts or {})
+    f.spScriptsHead:SetText(string.upper("Default " .. n.spank .. " scripts"))
+    f.scriptTabs.spank:SetLabel(ns.Spank.Cap(n.spank) .. " scripts")
+end
+
+-- A default-scripts page of Options > Scripts, for one kind of script:
+-- the list, "+ Add script", "Restore defaults" and "Send to my slaves".
+--   o = { key, title, hint, list(), setList(t), new, defaults, send(), top (y of the list) }
+local function ScriptPage(f, o)
+    local sec = UI:Section(f.pages.scripts, o.title)
+    f.scriptSections[o.key] = sec
+    sec:SetPoint("TOPLEFT", 12, -80); sec:SetSize(776, 656)
+    UI:Label(sec, o.hint, 10):SetPoint("TOPLEFT", 10, -26)
+    local top = o.top or -44
+    local l = ns.BondSettings.ScriptList(sec, o.list, function() O:Refresh() end, function() return o.key end)
+    l:SetPoint("TOPLEFT", 10, top); l:SetSize(756, 618 + top)
+    local add = UI:Button(sec, "+ Add script", 100, 22, function()
+        table.insert(o.list(), ns.Copy(o.new))
+        O:Refresh()
+        l:ScrollToEnd()
+    end, "good")
+    add:SetPoint("BOTTOMLEFT", 10, 8)
+    local restore = UI:Button(sec, "Restore defaults", 120, 22, function()
+        ns:Confirm("Replace these default scripts with Collared's own?", function()
+            o.setList(ns.Copy(o.defaults))
+            O:Refresh()
+        end)
+    end)
+    restore:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    local send = UI:Button(sec, "Send to my slaves", 140, 22, function()
+        ns:Confirm("Replace these scripts on every bond where you're the master with these? Their other scripts stay.", function()
+            local n = o.send()
+            ns:Print(n == 1 and "Sent to 1 slave." or ("Sent to " .. n .. " slaves."))
+        end)
+    end)
+    send:SetPoint("BOTTOMRIGHT", -10, 8)
+    sec.list, sec.o = l, o
+    return sec
+end
+
+-- Options > Scripts > Ambient: how often new bonds get flavor, and the
+-- default ambient scripts.
+local function BuildAmbient(f, o)
+    local am = o.ambient
+    local sec = ScriptPage(f, { key = "ambient", title = "Default ambient scripts",
+        hint = "Now and then, the slave's Collared posts one that fits how they are (leashed, gagged, holding, stinging, near you...). Each bond keeps its own copy and its own timing.",
+        list = function() return am.scripts end, setList = function(t) am.scripts = t end,
+        new = { trigger = "AM_ANY", chance = 100, cooldown = 600, text = "hums softly to {slavehimself}." },
+        defaults = ns.Ambient.DEFAULT_SCRIPTS, send = function() return ns.Ambient:SendScripts() end, top = -70 })
+    f.amOn = UI:Check(sec, "New bonds: on, every", function() return am.cfg.on end, function(v) am.cfg.on = v end)
+    f.amOn:SetPoint("TOPLEFT", 8, -40)
+    f.amOn.tip = "What a new bond starts with. Each bond's own timing is in its Bond settings (Ambient tab)."
+    f.amMin = UI:Edit(sec, 40, 20, function(v) am.cfg.min = tonumber(v) or am.cfg.min; am.cfg = ns.Ambient.Clean(am.cfg) end, true)
+    f.amMin:SetPoint("TOPLEFT", 186, -40)
+    local to = UI:Label(sec, "to", 11); to:SetPoint("LEFT", f.amMin, "RIGHT", 6, 0)
+    f.amMax = UI:Edit(sec, 40, 20, function(v) am.cfg.max = tonumber(v) or am.cfg.max; am.cfg = ns.Ambient.Clean(am.cfg) end, true)
+    f.amMax:SetPoint("LEFT", to, "RIGHT", 6, 0)
+    UI:Label(sec, "minutes", 11):SetPoint("LEFT", f.amMax, "RIGHT", 6, 0)
+    f.amScripts = sec.list
+end
+
+local function BuildRuleScripts(f, o)
+    local ru = o.rules
+    local sec = ScriptPage(f, { key = "rules", title = "Default rule scripts",
+        hint = "Run on the slave when they break a rule, are praised or scolded, or their favor reaches a level. A \"breaks a rule\" script replaces Collared's own emote.",
+        list = function() return ru.scripts end, setList = function(t) ru.scripts = t end,
+        new = { trigger = "RU_PRAISED", chance = 100, cooldown = 0, text = "blushes at the praise." },
+        defaults = ns.Rules.DEFAULT_SCRIPTS, send = function() return ns.Rules:SendScripts() end })
+    f.ruScripts, f.ruScriptsHead = sec.list, sec.head
+end
+
+-- The Rules tab: what favor each thing is worth, where the levels start,
+-- and the drift (the master's; sent to their slaves).
+local RULE_AMOUNTS = {
+    slip = { "Forbidden word", "Favor lost when they say a forbidden word" },
+    honor = { "No honorific", "Favor lost when they forget an honorific" },
+    letgo = { "Lets a weight go", "Favor lost when they set a weight down without leave" },
+    obey = { "Obeys a command", "Favor earned for each command obeyed" },
+    emote = { "Plays a forced emote", "Favor earned for each forced emote played" },
+    praise = { "Praise", "Favor the Praise button gives" },
+    scold = { "Scold", "Favor the Scold button takes" },
+    drift = { "Drifts back (an hour)", "Favor an hour it drifts back toward neutral (0 = never)" },
+}
+local function BuildRules(f, o)
+    local pg = f.pages.rules
+    local ru = o.rules
+    local function cfg() return ru.cfg end
+    local function Changed() ns.Rules:SettingsChanged() end
+    f.ruNums, f.ruLevelLabels = {}, {}
+    local function Num(parent, x, y, key, tip)
+        local e = UI:Edit(parent, 54, 22, function(v) local n = tonumber(v); if n then cfg()[key] = n; Changed() end end)
+        e:SetPoint("TOPLEFT", x, y)
+        e.tip = tip
+        e.key = key
+        table.insert(f.ruNums, e)
+        return e
+    end
+    local am = UI:Section(pg, "Favor (your slaves)")
+    am:SetPoint("TOPLEFT", 12, -48); am:SetSize(776, 160)
+    UI:Label(am, "How much favor each thing is worth (0-100). Favor runs from -100 to 100 and starts at 0. Only bonds with rules on move on their own.", 10):SetPoint("TOPLEFT", 10, -26)
+    for i, key in ipairs(ns.Rules.AMOUNTS) do
+        local col, row = ns.mod(i - 1, 2), math.floor((i - 1) / 2)
+        local x, y = 10 + col * 386, -46 - row * 26
+        UI:Label(am, RULE_AMOUNTS[key][1], 11):SetPoint("TOPLEFT", x, y - 4)
+        Num(am, x + 170, y, key, RULE_AMOUNTS[key][2])
+    end
+    local lv = UI:Section(pg, "Favor levels (your slaves)")
+    lv:SetPoint("TOPLEFT", 12, -220); lv:SetSize(776, 120)
+    UI:Label(lv, "Where each level starts. The two low ones: at or below; the three high ones: at or above. In between is the middle level.", 10):SetPoint("TOPLEFT", 10, -26)
+    for i, key in ipairs(ns.Rules.LEVELS) do
+        local x = 10 + (i - 1) * 152
+        f.ruLevelLabels[key] = UI:Text(lv, 12, C.text); f.ruLevelLabels[key]:SetPoint("TOPLEFT", x, -48)
+        f.ruLevelLabels[key]:SetWidth(146); f.ruLevelLabels[key]:SetWordWrap(false)
+        Num(lv, x, -66, key, "Favor where this level starts (-99 to 99)")
+    end
+    local reset = UI:Button(pg, "Reset to defaults", 130, 22, function()
+        ru.cfg = ns.Rules.CleanCfg(nil); Changed(); O:Refresh()
+    end)
+    reset:SetPoint("TOPLEFT", 12, -352)
+    reset.tip = "Every favor number back to Collared's own."
+    UI:Label(pg, "Each slave's rules (forbidden words, honorifics) are set in their Rules panel: the control bar's Rules button, or Collared > a slave > Rules. Words are on the Words tab, rule scripts on the Scripts tab.", 10):SetPoint("TOPLEFT", 14, -386)
+
+    -- my own meter (as a slave)
+    local fm = UI:Section(pg, "Your favor meter")
+    fm:SetPoint("TOPLEFT", 12, -410); fm:SetSize(776, 56)
+    f.ruMeter = UI:Check(fm, "Show where you stand while a master has rules on (drag it to move)", function() return o.favorMeter ~= false end,
+        function(v) o.favorMeter = v; ns.HUD:UpdateFavor() end)
+    f.ruMeter:SetPoint("TOPLEFT", 8, -24)
+    local resetFavor = UI:Button(fm, "Reset", 50, 20, function() ns.HUD.favorMeter:ResetPlace() end)
+    resetFavor:SetPoint("LEFT", f.ruMeter.text, "RIGHT", 6, 0)
+    resetFavor.tip = "Put the favor meter back at the top of the screen."
+end
+
+local function RefreshRules(f, o)
+    if not f.ruNums then return end
+    local n = ns.Rules:Names(nil)
+    local c = o.rules.cfg
+    for _, e in ipairs(f.ruNums) do e:SetText(tostring(c[e.key])) end
+    for key, l in pairs(f.ruLevelLabels) do l:SetText(n["favor" .. key]) end
+    f.ruMeter:Refresh()
+    f.ruScripts:SetItems(o.rules.scripts or {})
+    f.ruScriptsHead:SetText(string.upper("Default " .. n.rule .. " scripts"))
+    f.scriptTabs.rules:SetLabel(ns.Rules.Cap(n.rule) .. " scripts")
+    f.tabs.rules:SetLabel(ns.Rules.Cap(n.rules))
+    f.amOn:Refresh()
+    f.amMin:SetText(tostring(o.ambient.cfg.min)); f.amMax:SetText(tostring(o.ambient.cfg.max))
+    f.amScripts:SetItems(o.ambient.scripts or {})
 end
 
 local function Build()
@@ -160,19 +474,53 @@ local function Build()
         for k, page in pairs(f.pages) do page:SetShown(k == which) end
         for k, b in pairs(f.tabs) do UI:StyleButton(b, k == which and "tabOn" or "tab") end
     end
-    for i, tab in ipairs({ { "general", "General" }, { "weights", "Weights" } }) do
-        local b = UI:Button(f, tab[2], 96, 22, function() ShowTab(tab[1]) end, i == 1 and "tabOn" or "tab")
-        b:SetPoint("TOPLEFT", 12 + (i - 1) * 100, -44)
-        f.tabs[i] = b
+    -- General: you and your bonds. Weights, Spanking: each game's settings.
+    -- Words: every text and word you can change. Scripts: default scripts.
+    local TABS = { { "general", "General" }, { "weights", "Weights" }, { "spanking", "Spanking" }, { "rules", "Rules" }, { "words", "Words" }, { "scripts", "Scripts" } }
+    -- (the pages first, so the tabs are over them)
+    for _, tab in ipairs(TABS) do
         local page = UI:Frame(f, 1, 1)
         page:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -34)
         page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
         f.pages[tab[1]] = page
     end
-    f.pages.weights:Hide()
+    -- (local tab = tab: Lua 5.0 has one loop variable for the whole loop, so
+    -- without it every tab's click would see it as it is at the end: nil)
+    for i, tab in ipairs(TABS) do local tab = tab
+        local b = UI:Button(f, tab[2], 110, 22, function() ShowTab(tab[1]) end, i == 1 and "tabOn" or "tab")
+        b:SetPoint("TOPLEFT", 12 + (i - 1) * 114, -44)
+        f.tabs[tab[1]] = b
+    end
+    f.pages.weights:Hide(); f.pages.spanking:Hide(); f.pages.rules:Hide(); f.pages.words:Hide(); f.pages.scripts:Hide()
+    f.ShowTab = ShowTab
     local o = ns.db.options
-    o.weights = ns.Defaults(o.weights or {}, ns.Copy(ns.Holding.DEF))
-    BuildHolding(f, o)
+
+    -- Scripts: one game's default scripts at a time
+    f.scriptSections, f.scriptTabs = {}, {}
+    local function ShowScripts(which)
+        for k, sec in pairs(f.scriptSections) do sec:SetShown(k == which) end
+        for k, b in pairs(f.scriptTabs) do UI:StyleButton(b, k == which and "tabOn" or "tab") end
+    end
+    for i, v in ipairs({ { "weights", "Weight scripts" }, { "spank", "Spank scripts" }, { "ambient", "Ambient scripts" }, { "rules", "Rule scripts" } }) do local v = v
+        local b = UI:Button(f.pages.scripts, v[2], 130, 24, function() ShowScripts(v[1]) end, i == 1 and "tabOn" or "tab")
+        b:SetPoint("TOPLEFT", 12 + (i - 1) * 136, -48)
+        f.scriptTabs[v[1]] = b
+    end
+    UI:Label(f.pages.scripts, "Collar scripts live in each bond's Bond settings.", 10):SetPoint("TOPLEFT", 560, -54)
+
+    BuildWeights(f, o)
+    BuildSpankCfg(f, o)
+    BuildSpank(f, o)
+    BuildAmbient(f, o)
+    BuildRuleScripts(f, o)
+    BuildRules(f, o)
+    ShowScripts("weights")
+
+    -- Words: every text and word in one editor
+    f.words = ns.WordsEditor:Create(f.pages.words)
+    f.words:SetPoint("TOPLEFT", 12, -48)
+    f.words:SetSize(776, 690)
+    f.pages.words:HookScript("OnShow", function() f.words:Refresh() end)
 
     -- Pronouns
     local p = UI:Section(f.pages.general, "My pronouns")
@@ -191,11 +539,12 @@ local function Build()
         end)
     f.pro:SetPoint("TOPLEFT", 10, -28)
     f.proEdits = {}
-    for i, form in ipairs({ "he", "him", "his", "hers", "himself" }) do local form = form
-        local l = UI:Label(p, form, 10)
-        l:SetPoint("TOPLEFT", 10 + (i - 1) * 72, -52)
-        local e = UI:Edit(p, 66, 22, function(v) ns.db.pronouns[form] = v; ns.Bonds:PronounsChanged() end)
-        e:SetPoint("TOPLEFT", 10 + (i - 1) * 72, -64)
+    -- the five words, then the verb forms: "is", "has" and the "s" of a verb
+    for i, form in ipairs(ns.Tokens.FORMS) do local form = form
+        local l = UI:Label(p, form == "s" and "-s" or form, 10)
+        l:SetPoint("TOPLEFT", 10 + (i - 1) * 46, -52)
+        local e = UI:Edit(p, 42, 22, function(v) ns.db.pronouns[form] = v; ns.Bonds:PronounsChanged() end)
+        e:SetPoint("TOPLEFT", 10 + (i - 1) * 46, -64)
         f.proEdits[form] = e
     end
     f.proNote = UI:Label(p, "", 10)
@@ -225,7 +574,7 @@ local function Build()
     of:SetPoint("TOPLEFT", 12, -184); of:SetSize(380, 132)
     f.strangers = UI:Check(of, "Auto-decline offers from strangers", function() return o.autoDeclineStrangers end, function(v) o.autoDeclineStrangers = v end)
     f.strangers:SetPoint("TOPLEFT", 8, -24)
-    f.friends = UI:Check(of, "Allow offers from guildmates and friends (party members are always allowed)", function() return o.allowFriends end, function(v) o.allowFriends = v end)
+    f.friends = UI:Check(of, "Allow guild and friends (party always allowed)", function() return o.allowFriends end, function(v) o.allowFriends = v end)
     f.friends:SetPoint("TOPLEFT", 8, -48)
     UI:Label(of, "Block list", 11):SetPoint("TOPLEFT", 10, -80)
     f.block = UI:Text(of, 11, C.text); f.block:SetPoint("TOPLEFT", 70, -80); f.block:SetWidth(300)
@@ -241,7 +590,7 @@ local function Build()
     clear:SetPoint("LEFT", addBlock, "RIGHT", 6, 0)
 
     -- Obey and log
-    local ob = UI:Section(f.pages.general, "Obey and log")
+    local ob = UI:Section(f.pages.general, "Obey, log and raids")
     ob:SetPoint("TOPLEFT", 404, -184); ob:SetSize(384, 132)
     UI:Label(ob, "Obey keybind", 11):SetPoint("TOPLEFT", 10, -30)
     f.key = UI:Button(ob, "", 110, 22, function(self)
@@ -259,15 +608,19 @@ local function Build()
     f.key:SetPoint("LEFT", ob, "TOPLEFT", 100, -34)
     local unbind = UI:Button(ob, "Clear", 60, 22, function() ns.Obey:SetKey(nil); O:Refresh() end)
     unbind:SetPoint("LEFT", f.key, "RIGHT", 6, 0)
-    f.showObey = UI:Check(ob, "Show the Obey button (shift-drag to move)", function() return o.obeyButton ~= false end,
+    f.showObey = UI:Check(ob, "Show the on-screen Obey button (shift-drag to move)", function() return o.obeyButton ~= false end,
         function(v) o.obeyButton = v; ns.HUD:UpdateObey() end)
     f.showObey:SetPoint("TOPLEFT", 8, -50)
-    f.flash = UI:Check(ob, "Flash the screen edge on tugs and commands", function() return o.flash ~= false end, function(v) o.flash = v end)
+    f.flash = UI:Check(ob, "Flash the screen edge on a tug or command", function() return o.flash ~= false end, function(v) o.flash = v end)
     f.flash:SetPoint("TOPLEFT", 8, -74)
     UI:Label(ob, "Log size", 11):SetPoint("TOPLEFT", 10, -106)
     f.logCap = UI:Edit(ob, 60, 22, function(v) o.logCap = math.max(50, tonumber(v) or 5000) end, true)
     f.logCap:SetPoint("TOPLEFT", 64, -102)
     f.logCap.tip = "Log entries kept per bond"
+    f.offInRaids = UI:Check(ob, "Turn Collared off in raids", function() return o.offInRaids end,
+        function(v) o.offInRaids = v; ns:CheckSuspended() end)
+    f.offInRaids:SetPoint("TOPLEFT", 140, -102)
+    f.offInRaids.tip = "Inside a raid instance Collared sends and hears nothing and hides its bars, like in battlegrounds (where it is always off). It comes back on when you leave."
 
     -- Collared emotes
     local ce = UI:Section(f.pages.general, "Collared emotes")
@@ -275,11 +628,11 @@ local function Build()
     UI:Label(ce, "Range (yards)", 11):SetPoint("TOPLEFT", 10, -30)
     f.range = UI:Edit(ce, 50, 22, function(v) o.range = math.max(5, math.min(200, tonumber(v) or 60)) end, true)
     f.range:SetPoint("TOPLEFT", 100, -26)
-    f.mute = UI:Check(ce, "Mute emotes from other players' collars", function() return o.muteOthers end, function(v) o.muteOthers = v end)
+    f.mute = UI:Check(ce, "Mute emotes from other people's collars", function() return o.muteOthers end, function(v) o.muteOthers = v end)
     f.mute:SetPoint("TOPLEFT", 170, -26)
     f.marker = UI:Check(ce, "Show the collar marker", function() return o.marker ~= false end, function(v) o.marker = v end)
     f.marker:SetPoint("TOPLEFT", 470, -26)
-    f.rp = UI:Check(ce, ns.IS112 and "Use TurtleRP names" or "Use TRP3 names", function() return o.rpNames ~= false end, function(v) o.rpNames = v end)
+    f.rp = UI:Check(ce, ns.IS112 and "Use TurtleRP roleplay names" or "Use TRP3 roleplay names", function() return o.rpNames ~= false end, function(v) o.rpNames = v end)
     f.rp:SetPoint("TOPLEFT", 230, -52)
     f.controlBar = UI:Check(ce, "Master control bar", function() return o.controlBar ~= false end,
         function(v) o.controlBar = v; ns.ControlBar:Refresh() end)
@@ -307,39 +660,12 @@ local function Build()
     resetLeash:SetPoint("LEFT", f.leashLines.text, "RIGHT", 6, 0)
     resetLeash.tip = "Put the leash lines back at the top of the screen."
 
-    -- Emote text
-    local et = UI:Section(f.pages.general, "Emote text")
-    et:SetPoint("TOPLEFT", 12, -446); et:SetSize(776, 284)
-    UI:Label(et, "Follows your name. {master} {slave} {mastertitle} {slavetitle} {slavehe} {slavehis} {slaves} {command} ...", 10):SetPoint("TOPLEFT", 186, -10)
-    f.emotes = UI:List(et, 30, function(list)
-        local r = ns.CreateFrame("Frame", nil, list); r:SetHeight(30)
-        r.on = UI:Check(r, ""); r.on:SetPoint("LEFT", 2, 0)
-        r.label = UI:Text(r, 11, { 0.72, 0.68, 0.60 }); r.label:SetPoint("LEFT", 28, 0); r.label:SetWidth(186); r.label:SetWordWrap(false)
-        r.edit = UI:Edit(r, 520, 24); r.edit:SetPoint("LEFT", 218, 0); r.edit:SetPoint("RIGHT", -30, 0)
-        r.edit:SetTextColor(1, 0.6, 0.38)
-        r.reset = UI:Button(r, UI.ICON.undo, 24, 24); r.reset:SetPoint("RIGHT", 0, 0); r.reset.tip = "Back to the default text"
-        return r
-    end, function(r, ev)
-        local text, on = ns.Emotes:Setting(ev.id)
-        r.on:SetChecked(on)
-        r.on:SetScript("OnClick", function(self)
-            o.emotes[ev.id] = o.emotes[ev.id] or {}
-            o.emotes[ev.id].off = not self:GetChecked() or nil
-        end)
-        r.label:SetText(ev.label .. " |cff8a8070(" .. ev.actor .. ")|r")
-        r.edit:SetText(text)
-        r.edit:SetCursorPosition(0)
-        r.edit:SetScript("OnTextChanged", function(self, user)
-            if not user then return end
-            o.emotes[ev.id] = o.emotes[ev.id] or {}
-            o.emotes[ev.id].text = self:GetText()
-        end)
-        r.reset:SetScript("OnClick", function()
-            if o.emotes[ev.id] then o.emotes[ev.id].text = nil end
-            O:Refresh()
-        end)
-    end)
-    f.emotes:SetPoint("TOPLEFT", 8, -28); f.emotes:SetSize(760, 274)
+    -- where the texts went
+    local wd = UI:Section(f.pages.general, "Emote text and words")
+    wd:SetPoint("TOPLEFT", 12, -446); wd:SetSize(776, 70)
+    UI:Label(wd, "Every emote text, and every word the games use, is on the Words tab: one per row, with search and a preview.", 11):SetPoint("TOPLEFT", 10, -28)
+    local go = UI:Button(wd, "Open Words", 110, 24, function() f.ShowTab("words") end)
+    go:SetPoint("TOPRIGHT", -10, -22)
 
     local test = UI:Button(f, "Test mode", 100, 26, function() ns.TestMode:Toggle() end)
     test:SetPoint("BOTTOMLEFT", 12, 12)
@@ -347,10 +673,12 @@ local function Build()
     f.testPanel = UI:Button(f, "Test panel", 90, 26, function() ns.TestMode:Panel() end)
     f.testPanel:SetPoint("LEFT", test, "RIGHT", 6, 0)
     f.testLabel = UI:Label(f, "", 11); f.testLabel:SetPoint("LEFT", f.testPanel, "RIGHT", 10, 0)
-    local helpBtn = UI:Button(f, "Token help", 96, 26, function() ns.Help:Open() end)
-    -- in the tab row, at the far right: clear of the title bar's close X
-    helpBtn:SetPoint("TOPRIGHT", -12, -43)
-    helpBtn.tip = "Every emote token: what it means, what it stands for right now, and where it's used."
+    local tokens = UI:Button(f, "Tokens", 90, 26, function() ns.TokensWindow:Toggle() end)
+    tokens:SetPoint("BOTTOMRIGHT", -110, 12)
+    local packs = UI:Button(f, "Packs", 80, 26, function() ns.Packs:Toggle() end)
+    packs:SetPoint("RIGHT", tokens, "LEFT", -6, 0)
+    packs.tip = "Share your scripts, words, emote texts and scenes as text other players can import, or import theirs."
+    tokens.tip = "Every {token} you can use in emote text, scripts and weight words, and what each one gives right now."
     f.version = UI:Label(f, "Collared " .. ns.VERSION, 10); f.version:SetPoint("BOTTOMRIGHT", -14, 18)
     f.Refresh = function() O:Refresh() end
 end
@@ -367,14 +695,19 @@ function O:Refresh()
     end
     f.proNote:SetText("Verbs: " .. pr.is .. " - " .. pr.has .. " - land" .. pr.s .. ". Synced to your bond partners.")
     for k, e in pairs(f.titles) do e:SetText(ns.db.titles[k] or "") end
-    for _, c in ipairs({ f.strangers, f.friends, f.showObey, f.flash, f.mute, f.marker, f.rp, f.gagBadge, f.leashLines, f.wtJump, f.wtHurt, f.wtSit, f.wtRun, f.wtMeter, f.controlBar, f.stingMeter }) do c:Refresh() end
+    for _, c in ipairs({ f.strangers, f.friends, f.showObey, f.flash, f.mute, f.marker, f.rp, f.gagBadge, f.leashLines, f.controlBar, f.stingMeter, f.offInRaids }) do c:Refresh() end
     f.block:SetText(o.block[1] and table.concat(o.block, ", ") or "|cffa89f8dnobody|r")
     f.key:SetLabel(ns.Obey:Key() or "not set")
     f.logCap:SetText(tostring(o.logCap or 5000))
     f.range:SetText(tostring(o.range or 60))
-    f.emotes:SetItems(ns.Emotes.EVENTS)
+    if f.pages.words:IsShown() then f.words:Refresh() end
+    RefreshWeights(f, o)
+    RefreshSpank(f, o)
+    RefreshSpankCfg(f, o)
+    RefreshRules(f, o)
     f.testLabel:SetText(ns.TestMode:On() and "|cffa8d89aTest mode is on.|r" or "")
     f.testPanel:SetShown(ns.TestMode:On())
+    if ns.TokensWindow then ns.TokensWindow:Refresh() end   -- (pronouns and titles show there)
 end
 
 function O:Toggle()

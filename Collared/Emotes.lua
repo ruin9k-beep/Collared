@@ -38,53 +38,42 @@ Emotes.EVENTS = {
     { id = "dressorder", actor = "master", label = "Dress order",      text = "orders {slave} to put {slavehis} {gear} on." },
     { id = "dress",      actor = "slave",  label = "Dresses",          text = "puts {slavehis} {gear} on." },
     -- spanking: the master's four spanks, and the slave's reactions (three a power, picked at random)
-    { id = "spanklight",  actor = "master", label = "Light spank",   text = "gives {slave} a playful swat on the rear." },
-    { id = "spankmedium", actor = "master", label = "Medium spank",  text = "lands a firm smack on {slave}'s backside." },
-    { id = "spankhard",   actor = "master", label = "Hard spank",    text = "brings a hard, stinging spank down on {slave}'s rear." },
-    { id = "spankbrutal", actor = "master", label = "Brutal spank",  text = "winds up and lands a brutal spank across {slave}'s backside." },
-    { id = "ouchlight1",  actor = "slave",  label = "Light spank reaction 1",  text = "giggles and gives {slavehis} hips a little wiggle." },
-    { id = "ouchlight2",  actor = "slave",  label = "Light spank reaction 2",  text = "lets out a startled squeak." },
-    { id = "ouchlight3",  actor = "slave",  label = "Light spank reaction 3",  text = "blushes and glances back at {slavehis} {mastertitle}." },
-    { id = "ouchmedium1", actor = "slave",  label = "Medium spank reaction 1", text = "yelps, a hand flying back to rub the sting." },
-    { id = "ouchmedium2", actor = "slave",  label = "Medium spank reaction 2", text = "jumps with a sharp gasp." },
-    { id = "ouchmedium3", actor = "slave",  label = "Medium spank reaction 3", text = "bites {slavehis} lip and whimpers softly." },
-    { id = "ouchhard1",   actor = "slave",  label = "Hard spank reaction 1",   text = "cries out as the sting blooms across {slavehis} rear." },
-    { id = "ouchhard2",   actor = "slave",  label = "Hard spank reaction 2",   text = "stumbles forward with a pained yelp." },
-    { id = "ouchhard3",   actor = "slave",  label = "Hard spank reaction 3",   text = "squeezes {slavehis} eyes shut, trembling." },
-    { id = "ouchbrutal1", actor = "slave",  label = "Brutal spank reaction 1", text = "lets out a ragged cry, {slavehis} knees buckling." },
-    { id = "ouchbrutal2", actor = "slave",  label = "Brutal spank reaction 2", text = "sobs, clutching at {slavehis} burning skin." },
-    { id = "ouchbrutal3", actor = "slave",  label = "Brutal spank reaction 3", text = "howls and nearly drops to the floor." },
-    { id = "pantsdown",   actor = "master", label = "Pants down",   text = "tugs {slave}'s pants down, baring {slavehis} backside." },
-    { id = "pantsup",     actor = "master", label = "Pants back up",     text = "lets {slave} pull {slavehis} pants back up." },
-    { id = "bared",       actor = "slave",  label = "Pants down (bared)", text = "blushes furiously, {slavehis} backside bared." },
-    { id = "covered",     actor = "slave",  label = "Pants covered again",     text = "hurriedly pulls {slavehis} pants back up." },
-    { id = "ouchmax",     actor = "slave",  label = "Overwhelmed", text = "can't take any more and sinks to {slavehis} knees, red-faced and trembling." },
-    -- weights: the master's four orders, the slave's take / set-down / drop, and
-    -- what the slave does while holding - four events (jump, hurt, sit, run) in
-    -- each of four tiredness tiers (the tiers' ranges are set in Options)
-    { id = "wtlight",   actor = "master", label = "Small weights",     text = "has {slave} hold a small {object} out at {slavehis} side." },
-    { id = "wtmedium",  actor = "master", label = "Medium weights",    text = "presses a medium {object} into {slave}'s hand and closes {slavehis} fingers around it." },
-    { id = "wtheavy",   actor = "master", label = "Large weights",     text = "orders {slave} to {hold} a large, heavy {object} out, arm straight." },
-    { id = "wtmassive", actor = "master", label = "Oversized weights", text = "places an oversized {object} in {slave}'s hand; far too much for one arm." },
-    { id = "wttake",    actor = "slave",  label = "Taking up the weights",  text = "takes the {object}, {slavehis} arm going out straight." },
-    { id = "wtsetdown", actor = "slave",  label = "Setting the weights down",  text = "sets the {object} down and lets {slavehis} arm fall to {slavehis} side." },
-    { id = "wtdrop",    actor = "slave",  label = "Dropping the weights",   text = "can't hold on any longer; the {object} thuds to the ground." },
-    { id = "wtfreshjump",     actor = "slave", label = "Jump (fresh)",     text = "jumps with the {object}, {slavehis} arm never wavering." },
-    { id = "wtstrainingjump", actor = "slave", label = "Jump (straining)", text = "jumps, {slavehis} held arm jinking with the effort." },
-    { id = "wtfailingjump",   actor = "slave", label = "Jump (failing)",   text = "lands heavy from a jump, {slavehis} tired arm buckling for a moment." },
-    { id = "wtspenthurt",     actor = "slave", label = "Hurt (spent)",     text = "can barely stand under the next blow, the {object} dragging {slavehis} arm down." },
-    { id = "wtspentjump",     actor = "slave", label = "Jump (spent)",     text = "lands and has to brace {slavehis} whole body to keep the {object} up." },
-    { id = "wtfreshhurt",     actor = "slave", label = "Hurt (fresh)",     text = "takes the blow without flinching, {slavehis} held arm jerking all the same." },
-    { id = "wtstraininghurt", actor = "slave", label = "Hurt (straining)", text = "grits {slavehis} teeth through the blow; the {object} dips." },
-    { id = "wtfailinghurt",   actor = "slave", label = "Hurt (failing)",   text = "cries out as the blow rattles straight down {slavehis} tired arm." },
-    { id = "wtfreshsit",      actor = "slave", label = "Sit (fresh)",      text = "sits down, the {object} still held steady." },
-    { id = "wtstrainingsit",  actor = "slave", label = "Sit (straining)",  text = "sits down slowly, {slavehis} arm trembling with the change." },
-    { id = "wtfailingsit",    actor = "slave", label = "Sit (failing)",    text = "sits and instantly regrets it, {slavehis} arm shaking under the {object}." },
-    { id = "wtspentsit",      actor = "slave", label = "Sit (spent)",      text = "sits, fighting to keep the {object} from dragging {slavehis} arm down." },
-    { id = "wtfreshrun",      actor = "slave", label = "Run (fresh)",      text = "moves off at a jog, the {object} swinging a little with each step." },
-    { id = "wtstrainingrun",  actor = "slave", label = "Run (straining)",  text = "runs with {slavehis} arm burning, the {object} bouncing with every stride." },
-    { id = "wtfailingrun",    actor = "slave", label = "Run (failing)",    text = "stumbles along, half-carried arm threatening to give out." },
-    { id = "wtspentrun",     actor = "slave", label = "Run (spent)",      text = "scarcely able to keep up, the {object} pulling {slavehis} arm out of true." },
+    { id = "spanklight",  actor = "master", label = "Spank: light",   text = "gives {slave} a playful swat on the {rear}." },
+    { id = "spankmedium", actor = "master", label = "Spank: medium",  text = "lands a firm smack on {slave}'s {backside}." },
+    { id = "spankhard",   actor = "master", label = "Spank: hard",    text = "brings a hard, stinging {spank} down on {slave}'s {rear}." },
+    { id = "spankbrutal", actor = "master", label = "Spank: brutal",  text = "winds up and lands a brutal {spank} across {slave}'s {backside}." },
+    { id = "ouchlight1",  actor = "slave",  label = "Spanked: light 1",  text = "giggles and gives {slavehis} hips a little wiggle." },
+    { id = "ouchlight2",  actor = "slave",  label = "Spanked: light 2",  text = "lets out a startled squeak." },
+    { id = "ouchlight3",  actor = "slave",  label = "Spanked: light 3",  text = "blushes and glances back at {slavehis} {mastertitle}." },
+    { id = "ouchmedium1", actor = "slave",  label = "Spanked: medium 1", text = "yelps, a hand flying back to rub the {sting}." },
+    { id = "ouchmedium2", actor = "slave",  label = "Spanked: medium 2", text = "jumps with a sharp gasp." },
+    { id = "ouchmedium3", actor = "slave",  label = "Spanked: medium 3", text = "bites {slavehis} lip and whimpers softly." },
+    { id = "ouchhard1",   actor = "slave",  label = "Spanked: hard 1",   text = "cries out as the {sting} blooms across {slavehis} {rear}." },
+    { id = "ouchhard2",   actor = "slave",  label = "Spanked: hard 2",   text = "stumbles forward with a pained yelp." },
+    { id = "ouchhard3",   actor = "slave",  label = "Spanked: hard 3",   text = "squeezes {slavehis} eyes shut, trembling." },
+    { id = "ouchbrutal1", actor = "slave",  label = "Spanked: brutal 1", text = "lets out a ragged cry, {slavehis} knees buckling." },
+    { id = "ouchbrutal2", actor = "slave",  label = "Spanked: brutal 2", text = "sobs, clutching at {slavehis} burning {backside}." },
+    { id = "ouchbrutal3", actor = "slave",  label = "Spanked: brutal 3", text = "howls and nearly drops to the floor." },
+    { id = "pantsdown",   actor = "master", label = "Pants down",   text = "tugs {slave}'s {pants} down, baring {slavehis} {backside}." },
+    { id = "pantsup",     actor = "master", label = "Pants up",     text = "lets {slave} pull {slavehis} {pants} back up." },
+    { id = "bared",       actor = "slave",  label = "Pants pulled down", text = "blushes furiously, {slavehis} {backside} bared." },
+    { id = "covered",     actor = "slave",  label = "Pants back up",     text = "hurriedly pulls {slavehis} {pants} back up." },
+    { id = "ouchmax",     actor = "slave",  label = "Spanked: overwhelmed", text = "can't take any more and sinks to {slavehis} knees, red-faced and trembling." },
+    -- weights: the master's four orders and the slave's take / set-down / drop
+    -- (what happens while holding is the master's weight scripts, Weights.lua)
+    { id = "wtlight",   actor = "master", label = "Weights: small",     text = "makes {slave} {hold} {weightsize} {place}." },
+    { id = "wtmedium",  actor = "master", label = "Weights: medium",    text = "gives {slave} {weightsize} to {hold} {place}, and watches {slavehis} {arm} take the strain." },
+    { id = "wtheavy",   actor = "master", label = "Weights: large",     text = "orders {slave} to {hold} {weightsize} {place}, and not to let it drop." },
+    { id = "wtmassive", actor = "master", label = "Weights: oversized", text = "loads {slave} with {weightsize} {place} - far too much for one {arm}." },
+    { id = "wttake",    actor = "slave",  label = "Weights: taken up",  text = "{takesup} the {weight} {place}, {slavehis} {arm} already tense." },
+    { id = "wtsetdown", actor = "slave",  label = "Weights: set down",  text = "{setsdown} the {weight}, {slavehis} {arm} finally free of it." },
+    { id = "wtdrop",    actor = "slave",  label = "Weights: dropped",   text = "can't {hold} on any longer - the {weight} thuds to the {ground}." },
+    { id = "wtletgo",   actor = "slave",  label = "Weights: let go without leave", text = "{setsdown} the {weight} {withoutleave}." },
+    -- rules: the slave breaks one (unless a "breaks a rule" script says it instead), the master's praise and scolding
+    { id = "ruleslip",  actor = "slave",  label = "Rules: said a forbidden word", text = "freezes, realizing too late that {slavehe} just said \"{ruleword}\"." },
+    { id = "rulehonor", actor = "slave",  label = "Rules: forgot an honorific",  text = "winces - {slavehe} forgot to address {slavehis} {mastertitle} properly." },
+    { id = "praise",    actor = "master", label = "Rules: praise",  text = "praises {slave}, clearly pleased with {slavehim}." },
+    { id = "scold",     actor = "master", label = "Rules: scold",   text = "scolds {slave} sharply for {slavehis} behavior." },
 }
 Emotes.BY_ID = {}
 for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
@@ -94,22 +83,10 @@ for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
 local MARKER = ns.IS112 and "|cffe8c66a~|r " or "|TInterface\\Icons\\INV_Jewelry_Necklace_07:12:12:0:0:64:64:5:59:5:59|t "
 Emotes.MARKER = MARKER
 
--- Text saved by older versions still spelled the weight words out literally.
--- A saved text identical to what the current default renders to under the
--- default words counts as "not customized", so the couple's own words apply.
-local LEGACY_TERMS = { object = "weight", tired = "tiredness", hold = "hold",
-    setdown = "set down", drop = "drop" }
-function Emotes:Legacy(text)
-    return (string.gsub(text or "", "{(%w+)}", function(t) return LEGACY_TERMS[t] end))
-end
-
 function Emotes:Setting(id)
     local s = ns.db.options.emotes[id]
     local def = self.BY_ID[id]
     local text = (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
-    if def and s and s.text and text == s.text and text == self:Legacy(def.text) then
-        text = def.text
-    end
     local on = not (s and s.off)
     return text, on
 end

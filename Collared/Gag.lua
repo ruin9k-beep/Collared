@@ -99,9 +99,15 @@ function Gag:Garble(msg, style)
     return out
 end
 
--- Returns the text to send instead, or nil to send nothing.
-function Gag:Filter(msg, chatType)
+-- Returns the text to send instead, or nil to send nothing. The master's
+-- rules (Rules.lua) look at it first, as written; then the gag.
+function Gag:Filter(msg, chatType, target)
     if type(msg) ~= "string" or msg == "" then return msg end
+    if ns.Rules then
+        local ok, out = pcall(ns.Rules.Check, ns.Rules, msg, chatType, target)
+        if ok and out == nil then return nil end
+        if not ok then ns:Debug("rules: " .. tostring(out)) end
+    end
     local style, bond = self:Active(chatType)
     if not style or self:IsOOC(msg) then return msg end
     if string.sub(msg, 1, 1) == "/" then return msg end
@@ -124,17 +130,21 @@ local busy = false
 local passThrough
 
 function Gag:FromEditBox(editBox)
+    if ns.suspended then return end
     local text = editBox and editBox:GetText()
     if not text or text == "" or string.sub(text, 1, 1) == "/" then return end
-    local chatType = editBox:GetAttribute("chatType")
-    local out = self:Filter(text, chatType)
-    if out == text then return end
+    -- 1.12's edit boxes have no attributes: the type is a field there
+    local chatType = editBox.GetAttribute and editBox:GetAttribute("chatType") or editBox.chatType
+    local target = editBox.GetAttribute and editBox:GetAttribute("tellTarget") or editBox.tellTarget
+    local out = self:Filter(text, chatType, target)
+    if out == text then return out, chatType end
     if out == nil then
         editBox:SetText("")
     else
         editBox:SetText(out)
         passThrough = out
     end
+    return out, chatType
 end
 
 -- Something is said out loud (for the "Says something" collar script).
@@ -144,13 +154,13 @@ end
 
 local function Wrap(orig)
     return function(msg, chatType, a3, a4, a5, a6)
-        if busy then return orig(msg, chatType, a3, a4, a5, a6) end   -- (one send can pass through both wrappers)
+        if busy or ns.suspended then return orig(msg, chatType, a3, a4, a5, a6) end   -- (one send can pass through both wrappers; off here: untouched)
         if passThrough and msg == passThrough then
             passThrough = nil
             Said(chatType)
             return orig(msg, chatType, a3, a4, a5, a6)
         end
-        local ok, out = pcall(Gag.Filter, Gag, msg, chatType)
+        local ok, out = pcall(Gag.Filter, Gag, msg, chatType, chatType == "WHISPER" and a4 or nil)
         if not ok then Said(chatType) return orig(msg, chatType, a3, a4, a5, a6) end
         if out == nil then return end
         if type(out) == "string" and string.sub(out, 1, 1) ~= "/" then Said(chatType) end
@@ -162,20 +172,27 @@ local function Wrap(orig)
     end
 end
 
+-- On Forever only the chat box is hooked (a hooksecurefunc, which leaves
+-- the game's own sending untouched): replacing the send functions would put
+-- Collared's code in the path of every chat message, and in a battleground
+-- the client refuses chat that comes through an addon. Macros go through
+-- the chat box too; only other addons' own sends aren't checked there.
+-- 1.12 has no such restriction, so it wraps the send function as well.
 function Gag:Install()
     if self.installed then return end
     self.installed = true
-    if C_ChatInfo and C_ChatInfo.SendChatMessage then
-        C_ChatInfo.SendChatMessage = Wrap(C_ChatInfo.SendChatMessage)
-    end
-    if SendChatMessage then
+    local wrapped = false
+    if ns.IS112 and SendChatMessage then
         SendChatMessage = Wrap(SendChatMessage)
+        wrapped = true
     end
     if ChatEdit_ParseText then
         ns.HookGlobal("ChatEdit_ParseText", function(editBox, send)
             if send == 1 or send == true then
-                local ok, err = pcall(Gag.FromEditBox, Gag, editBox)
-                if not ok then ns:Debug("gag: " .. tostring(err)) end
+                local ok, out, chatType = pcall(Gag.FromEditBox, Gag, editBox)
+                if not ok then ns:Debug("gag: " .. tostring(out)) return end
+                -- (with the send function wrapped, the wrapper notices it went out)
+                if not wrapped and type(out) == "string" and out ~= "" and string.sub(out, 1, 1) ~= "/" then Said(chatType) end
             end
         end)
     end
