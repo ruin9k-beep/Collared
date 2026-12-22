@@ -7,11 +7,115 @@ local C = UI.C
 local S = {}
 ns.BondSettings = S
 
-local f, bond, work
+local f, bond, work, opened
 
 local COLORS = { "8a5a2b", "1c1c1c", "7a1f2a", "c0c4c8", "2b4a7a", "5a2b6a" }
 
 local function Changed(a, b) return ns.Serialize(a) ~= ns.Serialize(b) end
+
+-- Which game a script (or trigger) belongs to: "collar", "spank",
+-- "weights", "ambient" or "rules".
+function S.GameOf(trigger)
+    local trig = ns.Scripts.BY_ID[trigger or ""] or {}
+    if trig.spank then return "spank" end
+    if trig.weight then return "weights" end
+    if trig.ambient then return "ambient" end
+    if trig.rules then return "rules" end
+    return "collar"
+end
+S.GAMES = { "collar", "spank", "weights", "ambient", "rules" }
+-- The scripts of one game, in their order in the list.
+function S.ForGame(list, game)
+    if not game then return list end
+    local out = {}
+    for _, sc in ipairs(list or {}) do if S.GameOf(sc.trigger) == game then table.insert(out, sc) end end
+    return out
+end
+
+-- A list of scripts to edit in place: Bond settings edits a bond's (one
+-- game at a time), Options > Scripts edits the defaults. list() gives the
+-- table being edited; refresh() redraws after a change; game(), if given,
+-- says which game's triggers the trigger menu offers. Show it with
+-- l:SetItems(S.ForGame(list, game)).
+function S.ScriptList(parent, list, refresh, game)
+    local l = UI:List(parent, 56, function(lf)
+        local r = ns.CreateFrame("Frame", nil, lf); r:SetHeight(56)
+        r.trigger = UI:Button(r, "", 180, 22, nil, "chip"); r.trigger:SetPoint("TOPLEFT", 0, 0)
+        r.chanceL = UI:Label(r, "%", 11)
+        r.chance = UI:Edit(r, 40, 22, nil, true); r.chance:SetPoint("LEFT", r.trigger, "RIGHT", 6, 0)
+        r.chanceL:SetPoint("LEFT", r.chance, "RIGHT", 2, 0)
+        r.cool = UI:Edit(r, 48, 22); r.cool:SetPoint("LEFT", r.chanceL, "RIGHT", 6, 0)
+        r.coolL = UI:Label(r, "s", 11); r.coolL:SetPoint("LEFT", r.cool, "RIGHT", 2, 0)
+        r.del = UI:Button(r, "X", 22, 22); r.del:SetPoint("TOPRIGHT", 0, 0)
+        r.tier = UI:Button(r, "", 76, 22, nil, "chip"); r.tier:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+        r.tier.tip = "Only at this tier of tiredness"
+        r.text = UI:Edit(r, 400, 22); r.text:SetPoint("TOPLEFT", 0, -26); r.text:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+        r.text:SetTextColor(1, 0.6, 0.38)
+        return r
+    end, function(r, s, i)
+        local trig = ns.Scripts.BY_ID[s.trigger] or {}
+        r.trigger:SetLabel((trig.label or s.trigger) .. " " .. UI.ICON.down)
+        r.trigger:SetScript("OnClick", function(self)
+            local items = {}
+            local only = game and game()
+            for _, tr in ipairs(ns.Scripts.TRIGGERS) do local tr = tr
+                if not only or S.GameOf(tr.id) == only then table.insert(items, { label = tr.label, fn = function()
+                    s.trigger = tr.id
+                    -- a level from another filter (or none) means nothing here
+                    local _, _, ids = ns.Scripts:FilterFor(tr)
+                    local ok = false
+                    for _, t in ipairs(ids or {}) do if t == s.tier then ok = true end end
+                    if not ok then s.tier = nil end
+                    refresh()
+                end }) end
+            end
+            UI:Menu(self, items)
+        end)
+        local filter, tip = ns.Scripts:FilterFor(trig)
+        if filter then
+            -- a tier of tiredness, a sting level or a favor level
+            local word = filter[1][2]
+            for _, t in ipairs(filter) do if t[1] == (s.tier or "any") then word = t[2] end end
+            r.tier:SetLabel(word .. " " .. UI.ICON.down)
+            r.tier.tip = tip
+            r.tier:SetScript("OnClick", function(self)
+                local items = {}
+                for _, t in ipairs(filter) do local t = t
+                    table.insert(items, { label = t[2], fn = function() s.tier = (t[1] ~= "any") and t[1] or nil; refresh() end })
+                end
+                UI:Menu(self, items)
+            end)
+            r.tier:Show()
+        else
+            r.tier:Hide()
+        end
+        r.chance:SetText(tostring(s.chance or 100))
+        r.chance:SetScript("OnTextChanged", function(self, user) if user then s.chance = tonumber(self:GetText()) or 0 end end)
+        if trig.timer then
+            local lo, hi = 10, 20
+            if trig.timer == "s" then lo, hi = 20, 40 end
+            r.cool:SetText((s.min or lo) .. "-" .. (s.max or hi)); r.coolL:SetText(trig.timer)
+            r.cool:SetScript("OnTextChanged", function(self, user)
+                if not user then return end
+                local a, b = ns.match(self:GetText(), "(%d+)%s*%-%s*(%d+)")
+                a = tonumber(a) or tonumber(self:GetText())
+                s.min, s.max = a, tonumber(b) or a
+            end)
+        else
+            r.cool:SetText(tostring(s.cooldown or 0)); r.coolL:SetText("s")
+            r.cool:SetScript("OnTextChanged", function(self, user) if user then s.cooldown = tonumber(self:GetText()) or 0 end end)
+        end
+        r.text:SetText(s.text or "")
+        r.text:SetScript("OnTextChanged", function(self, user) if user then s.text = self:GetText() end end)
+        -- (the list shown may be one game's: find it in the whole list)
+        r.del:SetScript("OnClick", function()
+            local all = list()
+            for k, v in ipairs(all) do if v == s then table.remove(all, k) break end end
+            refresh()
+        end)
+    end)
+    return l
+end
 
 local function Build()
     f = UI:Window("CollaredBondSettings", 900, 780, "Bond Settings")
@@ -124,62 +228,61 @@ local function Build()
     end
     UI:Label(g, "((, )), (( )) and OOC: always pass through.", 11):SetPoint("TOPLEFT", 10, -178)
 
-    -- Scripts
-    local sc = UI:Section(right, "Collar scripts")
+    -- Scripts, one game at a time: the collar's, spanking's, the weights',
+    -- ambient flavor's, the rules'
+    local sc = UI:Section(right, "Scripts")
+    f.scriptHead = sc.head
     sc:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -10); sc:SetPoint("RIGHT", right, "RIGHT"); sc:SetHeight(470)
-    UI:Label(sc, "Follows the slave's name. Tokens like {slave} {master} {other} {slavehis}", 10):SetPoint("TOPLEFT", 10, -26)
-    f.scriptList = UI:List(sc, 56, function(list)
-        local r = ns.CreateFrame("Frame", nil, list); r:SetHeight(56)
-        r.trigger = UI:Button(r, "", 180, 22, nil, "chip"); r.trigger:SetPoint("TOPLEFT", 0, 0)
-        r.chanceL = UI:Label(r, "%", 11)
-        r.chance = UI:Edit(r, 40, 22, nil, true); r.chance:SetPoint("LEFT", r.trigger, "RIGHT", 6, 0)
-        r.chanceL:SetPoint("LEFT", r.chance, "RIGHT", 2, 0)
-        r.cool = UI:Edit(r, 56, 22); r.cool:SetPoint("LEFT", r.chanceL, "RIGHT", 8, 0)
-        r.coolL = UI:Label(r, "s", 11); r.coolL:SetPoint("LEFT", r.cool, "RIGHT", 2, 0)
-        r.del = UI:Button(r, "X", 22, 22); r.del:SetPoint("TOPRIGHT", 0, 0)
-        r.text = UI:Edit(r, 400, 22); r.text:SetPoint("TOPLEFT", 0, -26); r.text:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-        r.text:SetTextColor(1, 0.6, 0.38)
-        return r
-    end, function(r, s, i)
-        local trig = ns.Scripts.BY_ID[s.trigger] or {}
-        r.trigger:SetLabel((trig.label or s.trigger) .. " " .. UI.ICON.down)
-        r.trigger:SetScript("OnClick", function(self)
-            local items = {}
-            for _, tr in ipairs(ns.Scripts.TRIGGERS) do local tr = tr
-                table.insert(items, { label = tr.label, fn = function() s.trigger = tr.id; S:Refresh() end })
-            end
-            UI:Menu(self, items)
-        end)
-        r.chance:SetText(tostring(s.chance or 100))
-        r.chance:SetScript("OnTextChanged", function(self, user) if user then s.chance = tonumber(self:GetText()) or 0 end end)
-        if s.trigger == "TIMER" then
-            r.cool:SetText((s.min or 10) .. "-" .. (s.max or 20)); r.coolL:SetText("min")
-            r.cool:SetScript("OnTextChanged", function(self, user)
-                if not user then return end
-                local a, b = ns.match(self:GetText(), "(%d+)%s*%-%s*(%d+)")
-                a = tonumber(a) or tonumber(self:GetText())
-                s.min, s.max = a, tonumber(b) or a
-            end)
-        else
-            r.cool:SetText(tostring(s.cooldown or 0)); r.coolL:SetText("s")
-            r.cool:SetScript("OnTextChanged", function(self, user) if user then s.cooldown = tonumber(self:GetText()) or 0 end end)
-        end
-        r.text:SetText(s.text or "")
-        r.text:SetScript("OnTextChanged", function(self, user) if user then s.text = self:GetText() end end)
-        r.del:SetScript("OnClick", function() table.remove(work.scripts, i); S:Refresh() end)
-    end)
-    f.scriptList:SetPoint("TOPLEFT", 10, -46); f.scriptList:SetSize(410, 380)
-    local addScript = UI:Button(sc, "+ Add script", 110, 22, function()
-        table.insert(work.scripts, { trigger = "LAND", chance = 25, cooldown = 60, text = "'s collar bell jingles." })
+    f.scriptGame = "collar"
+    f.scriptTabs = {}
+    for i, id in ipairs(S.GAMES) do local id = id
+        local b = UI:Button(sc, "", 79, 22, function() f.scriptGame = id; S:Refresh() end, "tab")
+        b:SetPoint("TOPLEFT", 10 + (i - 1) * 82, -24)
+        f.scriptTabs[id] = b
+    end
+    f.scriptHint = UI:Label(sc, "Follows the slave's name. Tokens: {slave} {master} {slavehis}... (Options > Tokens)", 10)
+    f.scriptHint:SetPoint("TOPLEFT", 10, -52)
+    -- ambient: on, and how often (a random wait between the two)
+    f.amOn = UI:Check(sc, "Now and then, every", function() return work.ambient.on end, function(v) work.ambient.on = v end)
+    f.amOn:SetPoint("TOPLEFT", 8, -46)
+    f.amOn.tip = "The slave's Collared posts one of these that fits how they are, at a random moment between these many minutes."
+    f.amMin = UI:Edit(sc, 40, 20, function(v) work.ambient.min = tonumber(v) or work.ambient.min end, true)
+    f.amMin:SetPoint("TOPLEFT", 180, -46)
+    f.amTo = UI:Label(sc, "to", 11); f.amTo:SetPoint("LEFT", f.amMin, "RIGHT", 6, 0)
+    f.amMax = UI:Edit(sc, 40, 20, function(v) work.ambient.max = tonumber(v) or work.ambient.max end, true)
+    f.amMax:SetPoint("LEFT", f.amTo, "RIGHT", 6, 0)
+    f.amMins = UI:Label(sc, "minutes", 11); f.amMins:SetPoint("LEFT", f.amMax, "RIGHT", 6, 0)
+    f.amWidgets = { f.amOn, f.amMin, f.amTo, f.amMax, f.amMins }
+    f.scriptList = S.ScriptList(sc, function() return work.scripts end, function() S:Refresh() end, function() return f.scriptGame end)
+    f.scriptList:SetPoint("TOPLEFT", 10, -70); f.scriptList:SetSize(410, 356)
+    -- a new script of the game shown
+    local NEW = {
+        collar = { trigger = "LAND", chance = 25, cooldown = 60, text = "'s collar bell jingles." },
+        spank = { trigger = "SP_HIT", tier = "warm", chance = 100, cooldown = 0, text = "yelps at the {power} {spank}." },
+        weights = { trigger = "WT_RUN", chance = 100, cooldown = 0, text = "shifts the {weight} to a better grip." },
+        ambient = { trigger = "AM_ANY", chance = 100, cooldown = 600, text = "hums softly to {slavehimself}." },
+        rules = { trigger = "RU_PRAISED", chance = 100, cooldown = 0, text = "blushes at the praise." },
+    }
+    local addScript = UI:Button(sc, "+ Add script", 100, 22, function()
+        table.insert(work.scripts, ns.Copy(NEW[f.scriptGame]))
         S:Refresh()
         f.scriptList:ScrollToEnd()
     end, "good")
     addScript:SetPoint("BOTTOMLEFT", 10, 10)
-    local defaults = UI:Button(sc, "Default bell set", 120, 22, function()
-        for _, d in ipairs(ns.Bonds.DEFAULT_SCRIPTS) do table.insert(work.scripts, ns.Copy(d)) end
+    -- the game's set: Collared's bell scripts, or my default scripts of that kind
+    f.addSet = UI:Button(sc, "", 160, 22, function()
+        local o = ns.db.options
+        local set
+        if f.scriptGame == "spank" then set = o.spank.scripts or ns.Spank.DEFAULT_SCRIPTS
+        elseif f.scriptGame == "weights" then set = o.weights.scripts or ns.Weights.DEFAULT_SCRIPTS
+        elseif f.scriptGame == "ambient" then set = o.ambient.scripts or ns.Ambient.DEFAULT_SCRIPTS
+        elseif f.scriptGame == "rules" then set = o.rules.scripts or ns.Rules.DEFAULT_SCRIPTS
+        else set = ns.Bonds.DEFAULT_SCRIPTS end
+        for _, d in ipairs(set) do table.insert(work.scripts, ns.Copy(d)) end
         S:Refresh()
+        f.scriptList:ScrollToEnd()
     end)
-    defaults:SetPoint("LEFT", addScript, "RIGHT", 8, 0)
+    f.addSet:SetPoint("LEFT", addScript, "RIGHT", 8, 0)
 
     -- footer
     f.endBond = UI:Button(f, "End bond", 110, 28, function()
@@ -189,6 +292,45 @@ local function Build()
         end)
     end, "bad")
     f.endBond:SetPoint("BOTTOMLEFT", 12, 12)
+    -- scenes: these settings saved under a name, and loaded onto any bond
+    f.sceneName = UI:Edit(f, 150, 24)
+    f.sceneName:SetPoint("LEFT", f.endBond, "RIGHT", 16, 0)
+    f.sceneName:SetMaxLetters(ns.Scenes.NAME_MAX)
+    f.sceneName.tip = "A name for these settings as a scene: the gag, leash, every script, your commands, ambient flavor and the rules."
+    f.sceneHint = UI:Label(f.sceneName, "Scene name...", 11)
+    f.sceneHint:SetPoint("LEFT", 8, 0)
+    f.sceneName:HookScript("OnTextChanged", function(self) f.sceneHint:SetShown(self:GetText() == "") end)
+    local saveScene = UI:Button(f, "Save as scene", 100, 24, function()
+        local name = f.sceneName:GetText()
+        local function Do()
+            local ok, res = ns.Scenes:Save(name, work)
+            if ok then ns:Print("Saved the scene \"" .. res .. "\".") else ns:Print("Can't: " .. res .. ".") end
+        end
+        if ns.Scenes:Get(ns.Scenes.CleanName(name)) then
+            ns:Confirm("Replace the scene \"" .. ns.Scenes.CleanName(name) .. "\"?", Do)
+        else Do() end
+    end)
+    saveScene:SetPoint("LEFT", f.sceneName, "RIGHT", 6, 0)
+    f.scenes = UI:Button(f, "Scenes " .. UI.ICON.down, 90, 24, function(self)
+        local items = {}
+        for _, name in ipairs(ns.Scenes:List()) do local name = name
+            table.insert(items, { label = "Load: " .. name, fn = function()
+                ns.Scenes:Apply(name, work)
+                f.sceneName:SetText(name); f.sceneHint:Hide()
+                S:Refresh()
+                ns:Print("Loaded \"" .. name .. "\". Save to send it to " .. ns.Tokens:Name(bond.partner) .. ".")
+            end })
+        end
+        for _, name in ipairs(ns.Scenes:List()) do local name = name
+            table.insert(items, { label = "|cfff2a898Delete: " .. name .. "|r", fn = function()
+                ns:Confirm("Delete the scene \"" .. name .. "\"?", function() ns.Scenes:Delete(name) end)
+            end })
+        end
+        table.insert(items, { label = "|cff9fd98aShare or import (packs)...|r", fn = function() ns.Packs:Toggle() end })
+        UI:Menu(self, items)
+    end, "chip")
+    f.scenes:SetPoint("LEFT", saveScene, "RIGHT", 6, 0)
+    f.scenes.tip = "Load a saved scene into these settings (Save sends it), or delete one."
     f.save = UI:Button(f, "Save", 110, 28, function() S:Save() end, "good")
     f.save:SetPoint("BOTTOMRIGHT", -12, 12)
     local cancel = UI:Button(f, "Cancel", 100, 28, function() f:Hide() end)
@@ -210,16 +352,46 @@ function S:Refresh()
     for _, cb in ipairs(f.gagChannels) do cb:Refresh() end
     for _, gr in ipairs(f.gagStyle) do gr:Refresh() end
     f.cmdList:SetItems(work.commands)
-    f.scriptList:SetItems(work.scripts)
+    local n = ns.Weights:Names(bond)
+    local sn = ns.Spank:Names(bond)
+    local rn = ns.Rules:Names(bond)
+    local label = { collar = "Collar", spank = ns.Spank.Cap(sn.spanking), weights = ns.Weights.Cap(n.weights),
+        ambient = "Ambient", rules = ns.Rules.Cap(rn.rules) }
+    for id, tb in pairs(f.scriptTabs) do
+        local count = ns.len(S.ForGame(work.scripts, id))
+        tb:SetLabel(label[id] .. " (" .. count .. ")")
+        tb.tip = label[id] .. " scripts: " .. count
+        UI:StyleButton(tb, id == f.scriptGame and "tabOn" or "tab")
+    end
+    f.scriptList:SetItems(S.ForGame(work.scripts, f.scriptGame))
+    local am = f.scriptGame == "ambient"
+    f.scriptHint:SetShown(not am)
+    for _, w in ipairs(f.amWidgets) do w:SetShown(am) end
+    if am then
+        f.amOn:Refresh()
+        f.amMin:SetText(tostring(work.ambient.min or 6)); f.amMax:SetText(tostring(work.ambient.max or 14))
+    end
+    local word = { spank = sn.spank, weights = n.weight, ambient = "ambient", rules = rn.rule }
+    if word[f.scriptGame] then
+        f.addSet:SetLabel("Add my " .. word[f.scriptGame] .. " set")
+        f.addSet.tip = "Adds your default " .. word[f.scriptGame] .. " scripts from Options > Scripts."
+    else
+        f.addSet:SetLabel("Add the bell set"); f.addSet.tip = "Adds Collared's default collar bell scripts."
+    end
 end
 
 function S:Save()
     -- the leash and gag may have been switched on or off while this was open
     work.leash.on = bond.leash and bond.leash.on or false
     work.gag.on = bond.gag and bond.gag.on or false
+    if opened.leash then opened.leash.on = work.leash.on end
+    if opened.gag then opened.gag.on = work.gag.on end
+    if Changed(work.ambient, opened.ambient) then work.ambient = ns.Ambient.Clean(work.ambient) end
+    -- only what was changed here goes out: anything changed elsewhere while
+    -- this was open (the Rules panel, a pack, Options' words) is kept
     local changes, notes = {}, {}
     for _, k in ipairs(ns.Bonds.SHARED) do
-        if k ~= "rev" and k ~= "group" and Changed(work[k], bond[k]) then changes[k] = work[k] end
+        if k ~= "rev" and k ~= "group" and Changed(work[k], opened[k]) and Changed(work[k], bond[k]) then changes[k] = work[k] end
     end
     if not next(changes) then f:Hide() return end
     if changes.titles then
@@ -244,6 +416,10 @@ function S:Open(b)
     work.gag.channels = work.gag.channels or {}
     work.scripts = work.scripts or {}
     work.commands = work.commands or {}
+    work.ambient = work.ambient or ns.Copy(ns.db.options.ambient.cfg)
+    work.rules = work.rules or ns.Rules:New()
+    opened = ns.Copy(work)
+    f.sceneName:SetText(""); f.sceneHint:Show()
     f:Show()
     self:Refresh()
 end

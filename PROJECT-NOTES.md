@@ -24,10 +24,11 @@ dispatch, or handlers silently receive nils.
 - A bond has ONE `partner` field plus `role` ("master"/"slave") saying which side
   the local character is on. `Bonds:Master(bond)` / `Bonds:Slave(bond)` are
   role-relative: `role == "master" and ns:Me() or bond.partner`.
-- Master-set customization precedence: bond `wtTerms` (custom nouns/verbs) override
-  the slave's own word choices for bond-related emotes; `wtRates`/frozen/manual
-  tiredness controls live on the same bond record (see Holding.lua +
-  HoldingWindow.lua).
+- Master-set customization: the master's words (`wtnames`, `spnames`, `runames`),
+  numbers (`wtcfg`, `spcfg`, `rucfg`) and `wtFrozen` live on the bond, travel in
+  the SET (`Bonds.SHARED`) and win on the slave's side. GameKit.lua holds what the
+  games share; every word in a game's `NAMES` / `NAME_ROWS` shows up as a token, in
+  Options > Words and in the Tokens window by itself.
 - `ns:On/Listen/Fire/Every/After` is the internal event bus; `ns.Net` is the
   wire layer (op codes dispatched through `Net:On`).
 
@@ -48,8 +49,8 @@ What it does:
 2. Loads every TOC file in order per dialect; any load error fails the run.
 3. Runs `test/collared_tests.lua` — regressions for the bugs that actually
    happened in game: boot/db build, slash command, token substitution, bond
-   word overrides, master rate clamping + freeze + manual tiredness, emote
-   anti-spam, Master/Slave role resolution, Net unknown-op safety.
+   word overrides, master rate clamping + freeze, taking back an offer, Obey on 1.12,
+   emote anti-spam, Master/Slave role resolution, Net unknown-op safety.
 
 ### Mock rules (follow these when extending)
 - `FrameMT.__index` fabricates a no-op recorder **only for PascalCase keys**.

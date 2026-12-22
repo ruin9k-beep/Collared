@@ -179,7 +179,8 @@ function UI:Button(parent, text, w, h, onClick, style)
     end)
     self:StyleButton(b, style)
     b:SetScript("OnEnter", function(self)
-        if self:IsEnabled() and self.style ~= "tabOn" then self:SetBackdropBorderColor(unpack(C.selBorder)) end
+        local on = self:IsEnabled()     -- (1.12 may say 0, which counts as true)
+        if on and on ~= 0 and self.style ~= "tabOn" then self:SetBackdropBorderColor(unpack(C.selBorder)) end
         if self.tip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
@@ -255,6 +256,14 @@ function UI:Edit(parent, w, h, onChange, numeric)
     e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     e:SetScript("OnTextChanged", function(self, user) if user and onChange then onChange(self:GetText()) end end)
+    -- e.tip: shown on hover, as on buttons and checks
+    e:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    e:SetScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
     return e
 end
 
@@ -274,12 +283,46 @@ function UI:Section(parent, title)
     return f
 end
 
--- A small popup list of choices under a button.
-local menu
+-- How wide a text would be on one line. Measured on a text with no width
+-- of its own: a text given a width (every button's label) reports that
+-- width on 1.12, so sizing a frame by its own label grows it every time.
+local ruler
+function UI:TextWidth(fs)
+    if not ruler then
+        local f = ns.CreateFrame("Frame", nil, UIParent)
+        f:SetSize(1, 1)
+        f:SetPoint("TOPLEFT")
+        f:SetAlpha(0)
+        ruler = self:Text(f, 12)
+        ruler:SetPoint("TOPLEFT")
+        ruler:SetWordWrap(false)
+    end
+    local font, size, flags = fs:GetFont()
+    if font and ns.IS112 then ruler:SetFont(font, size)
+    elseif font then ruler:SetFont(font, size, flags or "") end
+    ruler:SetText(fs:GetText() or "")
+    return ruler:GetStringWidth() or 0
+end
+
+-- A small popup list of choices under a button. It closes on a choice, on a
+-- click anywhere else (the button that opened it too), on Escape, and when
+-- that button goes away.
+local menu, catcher
 function UI:Menu(anchor, items)
     if not menu then
+        -- an unseen sheet over the whole screen, just under the menu
+        catcher = ns.CreateFrame("Frame", nil, UIParent)
+        catcher:SetFrameStrata("DIALOG")
+        catcher:SetAllPoints(UIParent)
+        catcher:EnableMouse(true)
+        catcher:SetScript("OnMouseDown", function() menu:Hide() end)
+        catcher:Hide()
         menu = ns.CreateFrame("Frame", "CollaredMenu", UIParent, "BackdropTemplate")
-        menu:SetFrameStrata("DIALOG")
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetScript("OnHide", function() catcher:Hide() end)
+        menu:SetScript("OnUpdate", function(self)
+            if self.anchor and not self.anchor:IsVisible() then self:Hide() end
+        end)
         menu:SetClampedToScreen(true)
         self:Backdrop(menu, C.bg, C.border, 1)
         menu.rows = {}
@@ -299,7 +342,7 @@ function UI:Menu(anchor, items)
         end
         r:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 23)
         r:SetLabel(it.label)
-        w = math.max(w, r.label:GetStringWidth() + 32)
+        w = math.max(w, self:TextWidth(r.label) + 32)
         r:SetScript("OnClick", function() menu:Hide(); if it.fn then it.fn() end end)
         r:Show()
     end
@@ -307,6 +350,8 @@ function UI:Menu(anchor, items)
     menu:SetSize(w, ns.len(items) * 23 + 8)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    menu.anchor = anchor
+    catcher:Show()
     menu:Show()
     return menu
 end
@@ -446,3 +491,99 @@ UI.CHIP = {
     on = { 0.176, 0.29, 0.165 }, off = { 0.29, 0.235, 0.157 }, leash = { 0.29, 0.227, 0.118 },
     gag = { 0.29, 0.14, 0.14 }, taut = { 0.45, 0.2, 0.12 },
 }
+
+---------------------------------------------------------------------------
+-- A master's game panel (Spank, Weights): the slave's portrait, name and
+-- state line, a meter with a word on it, how they took the last thing, two
+-- rows of two big choices, and a note at the bottom. It refreshes itself
+-- four times a second while shown (sting and tiredness fade on their own).
+--   local p = UI:GamePanel(name, title, height, meterBg, refresh)
+--   p:Choices(list, y, onClick)   list: { {id, label}... }; 3rd and 4th are "bad"
+--   p:SetMeter(value, max, word, r, g, b)
+--   p:SetReaction(line, fallback)
+--   p:Open(bond) / p.bond
+---------------------------------------------------------------------------
+local REACTION = { 1, 0.5, 0.25 }     -- (emote color)
+
+function UI:GamePanel(name, title, height, meterBg, refresh)
+    local f = self:Window(name, 320, height, title)
+    f.portrait = ns.Portraits:Create(f, 44, 44)
+    f.portrait:SetPoint("TOPLEFT", 14, -46)
+    f.who = self:Text(f, 13, C.text); f.who:SetPoint("TOPLEFT", 68, -52); f.who:SetWidth(238); f.who:SetWordWrap(false)
+    f.state = self:Text(f, 11, C.muted); f.state:SetPoint("TOPLEFT", 68, -70); f.state:SetWidth(238); f.state:SetWordWrap(false)
+
+    f.meter = self:Frame(f, 292, 22, meterBg, C.panelBorder)
+    f.meter:SetPoint("TOPLEFT", 14, -100)
+    if f.meter.SetClipsChildren then f.meter:SetClipsChildren(true) end   -- the fill never shows past the bar
+    f.fill = f.meter:CreateTexture(nil, "ARTWORK")
+    f.fill:SetPoint("TOPLEFT", 1, -1); f.fill:SetPoint("BOTTOMLEFT", 1, 1)
+    f.fill:SetColorTexture(1, 1, 1, 1)
+    f.meterText = self:Text(f.meter, 12, C.text, "CENTER"); f.meterText:SetPoint("CENTER")
+    -- how they took the last thing that happened
+    f.reaction = self:Text(f, 11, REACTION); f.reaction:SetPoint("TOPLEFT", 14, -130); f.reaction:SetWidth(292)
+    f.reaction:SetJustifyH("LEFT")
+    f.note = self:Label(f, "", 10)
+    f.note:SetPoint("BOTTOMLEFT", 14, 16); f.note:SetWidth(292)
+
+    -- big buttons, two to a row, under y; each gets a smaller line (b.sub)
+    function f:Choices(list, y, onClick)
+        local out = {}
+        for i, c in ipairs(list) do local c = c
+            local b = UI:Button(self, c[2], 141, 42, function() if self.bond then onClick(self.bond, c[1]) end end, i >= 3 and "bad" or nil)
+            b:SetPoint("TOPLEFT", 14 + ns.mod(i - 1, 2) * 151, y - math.floor((i - 1) / 2) * 50)
+            b.label:ClearAllPoints(); b.label:SetPoint("CENTER", 0, 7)
+            b.sub = UI:Text(b, 10, i >= 3 and { 0.90, 0.72, 0.68 } or C.muted, "CENTER")
+            b.sub:SetPoint("CENTER", 0, -8); b.sub:SetWidth(133); b.sub:SetWordWrap(false)
+            b.id = c[1]
+            out[i] = b
+        end
+        return out
+    end
+
+    function f:SetMeter(value, max, word, r, g, b)
+        if value > 0 then
+            self.fill:SetWidth(math.max(1, (self.meter:GetWidth() - 2) * math.min(value, max) / max))
+            self.fill:SetVertexColor(r, g, b)
+            self.fill:Show()
+        else
+            self.fill:Hide()
+        end
+        self.meterText:SetText(word)
+    end
+
+    -- the line as it showed in chat; else a muted fallback
+    function f:SetReaction(line, fallback)
+        if line then
+            self.reaction:SetTextColor(unpack(REACTION))
+            self.reaction:SetText(ns.Tokens:Names(line))
+        else
+            self.reaction:SetTextColor(unpack(C.muted))
+            self.reaction:SetText(fallback or "")
+        end
+    end
+
+    -- the header every game panel shows
+    function f:Header(gameTitle, state)
+        local name = ns.Tokens:Name(self.bond.partner)
+        self.title:SetText(gameTitle .. " - " .. name)
+        self.who:SetText(name)
+        self.state:SetText(ns.Bonds:TitleLine(self.bond) .. " - " .. state)
+        self.portrait:SetKey(self.bond.partner)
+    end
+
+    function f:Open(b)
+        if not b or b.role ~= "master" then return end
+        self.bond = b
+        self:Show()
+        refresh()
+    end
+
+    local acc = 0
+    f:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        if acc < 0.25 then return end
+        acc = 0
+        refresh()
+    end)
+    return f
+end

@@ -1,6 +1,6 @@
 -- Collared: the master's control bar. A small movable bar to control a
 -- slave without opening the main window:
---   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Emote v] [Gag] [Strip v] [Spank] [Inspect] [Take] [gear] [Collared]
+--   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Emote v] [Gag] [Strip v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
 -- The name button picks which slave (when there are several). Drag the
 -- grip (::) to move the bar; right-click the grip to hide it (Options turns
 -- it back on). Shown only while you have a slave.
@@ -72,7 +72,8 @@ local function Build()
     Add("gag", "Gag", 50, On(A.ToggleGag))
     Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Strip everything visible or one piece; or dress them again")
     Add("spank", "Spank", 56, On(A.Spank), "Spank: light, medium, hard or brutal")
-    Add("weights", "Weights", 56, On(A.Holding), "Make them hold a weight: small, medium, large or oversized")
+    Add("weights", "Weights", 64, On(A.Weights), "Make them hold something heavy")
+    Add("rules", "Rules", 64, On(function(b, self) A.RulesMenu(self, b) end))
     Add("inspect", "Inspect", 62, On(A.Inspect))
     Add("take", "Take", 46, On(A.Take))
     Add("settings", UI.ICON.gear, 28, On(A.Settings), "Bond settings")
@@ -88,10 +89,9 @@ function Bar:Refresh()
     if not f then Build() end
     f:Place()
     local b = Selected()
-    if not b or ns.db.options.controlBar == false then f:Hide() return end
+    if not b or ns.db.options.controlBar == false or ns.suspended then f:Hide() return end
     current = b.id
     local btn = f.buttons
-    if btn.weights then btn.weights.tip = ns.Holding:OrderTip(b) end
     local status = (b.leash and b.leash.on) and ns.Leash:Status(b) or (ns.Bonds:Active(b) and "collar on" or "collar off")
     local many = ns.len(Slaves()) > 1
     btn.who:SetLabel(ns.Tokens:Name(b.partner) .. " - " .. status .. (many and " " .. UI.ICON.down or ""))
@@ -99,9 +99,17 @@ function Bar:Refresh()
     btn.leash:SetLabel(A.LeashLabel(b, "Unleash", "Leash"))
     btn.gag:SetLabel(A.GagLabel(b))
     A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
+    local n = ns.Weights:Names(b)
+    btn.weights:SetLabel(ns.Weights.Cap(n.weights))
+    btn.weights:SetWidth(math.max(56, UI:TextWidth(btn.weights.label) + 18))
+    btn.rules:SetLabel(A.RulesLabel(b))
+    btn.rules:SetWidth(math.max(56, UI:TextWidth(btn.rules.label) + 18))
+    local rn = ns.Rules:Names(b)
+    btn.rules.tip = ns.Rules.Cap(rn.praise) .. " or " .. string.lower(rn.scold) .. " them, or open their " .. rn.rules .. " (forbidden words, honorifics, " .. rn.favor .. ")"
+    btn.weights.tip = "Make them " .. n.hold .. " " .. n.lightFlavor .. ", " .. n.mediumFlavor .. ", " .. n.heavyFlavor .. " or " .. n.massiveFlavor
     -- width follows the buttons
     local w = 22
-    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "spank", "weights", "inspect", "take", "settings", "main" }) do
+    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
         w = w + btn[k]:GetWidth() + 4
     end
     f:SetWidth(w)
@@ -115,4 +123,6 @@ end
 
 ns:Listen("BOND_CHANGED", function() Bar:Refresh() end)
 ns:Listen("LOGIN", function() Bar:Refresh() end)
+ns:Listen("SUSPEND_CHANGED", function() Bar:Refresh() end)
 ns:Every(1, function() if f and f:IsShown() then Bar:Refresh() end end)
+ns:Listen("FAVOR_CHANGED", function() Bar:Refresh() end)

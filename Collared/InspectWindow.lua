@@ -50,6 +50,9 @@ local function Build()
     UI:Label(gold, "g", 12):SetPoint("LEFT", f.takeGold, "RIGHT", 4, 0)
     UI:Label(gold, "Take", 12):SetPoint("RIGHT", f.takeGold, "LEFT", -6, 0)
     f.takeGold:SetScript("OnTextChanged", function() I:Summary() end)
+    -- how they're doing: tiredness from holding a weight, the sting of a spanking
+    f.state = UI:Text(gold, 12, C.text); f.state:SetPoint("LEFT", 200, 0); f.state:SetWidth(220)
+    f.state:SetJustifyH("LEFT")
 
     -- bag grid
     f.grid = ns.CreateFrame("Frame", nil, f)
@@ -128,8 +131,8 @@ function I:Summary()
     f.summary:SetText(parts[1] and (table.concat(parts, " + ") .. " marked for Take") or "Click items to mark them for Take.")
     local can = bond and ns.Bonds:Active(bond)
     -- gold or TRP3 items alone are enough: gold opens a trade, TRP3 comes straight across
-    if can and #parts > 0 then f.take:Enable() else f.take:Disable() end
-    f.take.tip = (not can) and "The collar is off." or (#parts == 0 and "Mark items, TRP3 items or an amount of gold first." or nil)
+    if can and ns.getn(parts) > 0 then f.take:Enable() else f.take:Disable() end
+    f.take.tip = (not can) and "The collar is off." or (ns.getn(parts) == 0 and "Mark items, TRP3 items or an amount of gold first." or nil)
 end
 
 function I:Refresh()
@@ -139,6 +142,7 @@ function I:Refresh()
     local d = Data()
     f.updated:SetText(not d and "Asking..." or d.why and ("|cfff2a898Refused: " .. d.why .. "|r") or ("Updated " .. date("%H:%M", d.at)))
     f.gold:SetText(d and d.gold and ns.Money(d.gold) or "...")
+    self:State()
     if view == "bags" then
         f.grid:Show(); f.t3:Hide(); f.t3empty:Hide()
         local bags = d and d.bags or {}
@@ -179,6 +183,26 @@ function I:Refresh()
     self:Summary()
 end
 
+-- Tiredness and sting, in words, as the slave's Collared last reported them.
+function I:State()
+    if not f or not f:IsShown() or not bond then return end
+    local W, S = ns.Weights, ns.Spank
+    local parts = {}
+    if W then
+        local s = W.seen and W.seen[bond.id]
+        local n = W:Names(bond)
+        local word = W:Word(W:Now(s, bond), bond)
+        if s and s.w then word = word .. " (" .. n.holding .. ", " .. string.lower(W:PlaceWords(bond, s.p).placename) .. ")" end
+        table.insert(parts, W.Cap(n.tiredness) .. ": |cffe8c76b" .. word .. "|r")
+    end
+    if S then
+        local s = S.seen and S.seen[bond.id]
+        local n = S:Names(bond)
+        table.insert(parts, S.Cap(n.sting) .. ": |cfff2a898" .. S:Word(S:Now(s, bond), bond) .. "|r")
+    end
+    f.state:SetText(table.concat(parts, "   "))
+end
+
 function I:DoTake()
     local items = {}
     for _, it in pairs(marked) do table.insert(items, { b = it.b, s = it.s, id = it.id }) end
@@ -203,3 +227,7 @@ function I:Open(b)
 end
 
 ns:Listen("INSPECT_RESULT", function(id) if f and bond and bond.id == id then I:Refresh() end end)
+ns:Listen("TIRED_CHANGED", function() I:State() end)
+ns:Listen("STING_CHANGED", function() I:State() end)
+-- (both fade on their own between reports)
+ns:Every(1, function() if f and f:IsShown() then I:State() end end)

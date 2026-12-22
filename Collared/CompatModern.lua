@@ -24,12 +24,16 @@ ns.gmatch = string.gmatch
 function ns.CreateFrame(kind, name, parent, template) return CreateFrame(kind, name, parent, template) end
 ns.USE_C_TIMER = true
 
+-- Both stand down while Collared is off (battlegrounds, and raids if set):
+-- nothing of Collared's runs on chat or on the game's functions there.
 function ns.HookGlobal(name, fn)
-    if _G[name] then hooksecurefunc(name, fn) end
+    if _G[name] then hooksecurefunc(name, function(...) if not ns.suspended then return fn(...) end end) end
 end
 
 function ns.AddChatFilter(ev, fn)
-    if ChatFrame_AddMessageEventFilter then ChatFrame_AddMessageEventFilter(ev, fn) end
+    if ChatFrame_AddMessageEventFilter then
+        ChatFrame_AddMessageEventFilter(ev, function(...) if ns.suspended then return false end return fn(...) end)
+    end
 end
 function ns.HookChatFrames() end
 

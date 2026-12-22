@@ -2,7 +2,7 @@
 ## Title: |cffe8c66aCollared|r
 ## Notes: Roleplay collars and leashes between players. Type /collared to open.
 ## Author: ruin9k
-## Version: 0.5.8
+## Version: 0.6.7
 ## IconTexture: Interface\Icons\INV_Belt_12
 ## AddonCompartmentFunc: Collared_OnAddonCompartmentClick
 ## OptionalDeps: totalRP3, totalRP3_Extended
@@ -22,8 +22,13 @@ Leash.lua
 Obey.lua
 Control.lua
 Strip.lua
+GameKit.lua
 Spank.lua
-Holding.lua
+Weights.lua
+WeightsTRP3.lua
+Rules.lua
+Ambient.lua
+Scenes.lua
 Gag.lua
 Scripts.lua
 UI.lua
@@ -36,9 +41,12 @@ OfferWindows.lua
 BondSettings.lua
 InspectWindow.lua
 SpankWindow.lua
-HoldingWindow.lua
+RulesWindow.lua
+WeightsWindow.lua
 DressWindow.lua
+WordsEditor.lua
 Options.lua
-Help.lua
+TokensWindow.lua
+Packs.lua
 Minimap.lua
 TestMode.lua
