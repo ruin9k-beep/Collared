@@ -82,7 +82,7 @@ local function FillRow(r, bond)
     r.portrait:SetKey(bond.partner)
     r.name:SetText(ns.Tokens:Name(bond.partner))
     r.line:SetText(ns.Bonds:TitleLine(bond))
-    r.where:SetText(Where(bond))
+    r.where:SetText(bond.status == "offered" and "Waiting for an answer" or Where(bond))
     local label, color = CollarState(bond)
     r.c1:SetLabel(label)
     r.c1:SetBackdropColor(color[1], color[2], color[3], 1)
@@ -198,6 +198,18 @@ local function Build()
     end, "bad")
     s.remove:SetPoint("TOPLEFT", s.note, "BOTTOMLEFT", 0, -12)
 
+    -- an offer still waiting for an answer
+    local o = ns.CreateFrame("Frame", nil, d)
+    o:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
+    o:SetPoint("RIGHT", d, "RIGHT")
+    o:SetHeight(40)
+    d.offer = o
+    o.cancel = UI:Button(o, "Take back offer", 150, 28, function()
+        local b = W.Bond()
+        if b then ns.Bonds:CancelOffer(b) end
+    end, "bad")
+    o.cancel:SetPoint("TOPLEFT")
+
     -- recent log
     local log = UI:Section(d, "Recent")
     log:SetPoint("BOTTOMLEFT", 0, 0)
@@ -268,6 +280,15 @@ local function RefreshDetail(bond)
         local status = ns.Leash:Status(bond)
         leashText = ns.Leash:LengthWord(bond.leash.length) .. " - " .. status
     end
+    local offered = bond.status == "offered"
+    d.offer:SetShown(offered); d.log:SetShown(not offered)
+    if offered then
+        d.l1:SetText("Offered as " .. st .. ", with you as " .. mt)
+        d.l3:SetText("Collar: |cffece5d6" .. item .. "|r")
+        d.l4:SetText("Waiting for an answer.")
+        d.master:Hide(); d.slave:Hide()
+        return
+    end
     d.l4:SetText("Leash: |cffece5d6" .. leashText ..
         "|r  -  Worn rule: |cffece5d6" .. (bond.wornRule == "carried" and "equipped or carried" or "equipped only") .. "|r")
     if bond.role == "master" then
@@ -335,6 +356,8 @@ function W:Refresh()
     end
     f.fullLog:Hide()
     local items = tab == "slaves" and slaves or masters
+    -- offers still open come after the slaves
+    if tab == "slaves" then for _, b in ipairs(ns.Bonds:Offers()) do table.insert(items, b) end end
     if not ns.Bonds:Get(selected[tab]) and items[1] then selected[tab] = items[1].id end
     f.list:SetItems(items)
     if not items[1] then
