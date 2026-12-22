@@ -13,7 +13,7 @@
 --   custom}, wornRule "equipped"/"carried", tag, color, style, leash {on, length},
 --   gag {on, channels, style}, scripts {...}, commands {...}, rev, group,
 --   wtnames (what the weights feature calls things: Weights.NAMES),
---   wtcfg (how holding works: Weights.CFG)
+--   wtcfg (how holding works: Weights.CFG), wtFrozen (tiredness stands still)
 --   spnames (what the spanking game calls things: Spank.NAMES)
 --   spcfg (how spanking works: Spank.CFG)
 --   ambient {on, min, max} (idle flavor: Ambient.lua)
@@ -25,7 +25,7 @@ local Bonds = {}
 ns.Bonds = Bonds
 
 Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
-    "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "spnames", "spcfg",
+    "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "wtFrozen", "spnames", "spcfg",
     "ambient", "rules", "runames", "rucfg" }
 Bonds.SCRIPT_MAX = 120
 
@@ -176,6 +176,7 @@ local function CleanSettings(s)
     if ns.Weights then
         out.wtnames = ns.Weights.CleanNames(s.wtnames)
         if type(s.wtcfg) == "table" then out.wtcfg = ns.Weights.CleanCfg(s.wtcfg) end
+        if type(s.wtFrozen) == "boolean" then out.wtFrozen = s.wtFrozen end
     end
     if ns.Spank and ns.Spank.CleanNames then out.spnames = ns.Spank.CleanNames(s.spnames) end
     if ns.Spank and type(s.spcfg) == "table" then out.spcfg = ns.Spank.CleanCfg(s.spcfg) end

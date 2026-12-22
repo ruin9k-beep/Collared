@@ -13,7 +13,7 @@
 Collared = Collared or {}
 local ns = Collared
 
-ns.VERSION = ns.AddonVersion() or "0.6.6"
+ns.VERSION = ns.AddonVersion() or "0.6.7"
 ns.PROTOCOL = 1
 
 ns.COLOR = {
@@ -377,6 +377,11 @@ SlashCmdList["COLLARED"] = function(msg)
     elseif msg == "debug" then
         ns.db.options.debug = not ns.db.options.debug
         ns:Print("debug " .. (ns.db.options.debug and "on" or "off"))
+    elseif msg == "minimap" then
+        local m = ns.db.options.minimap
+        m.hide = not m.hide
+        ns.MinimapRefresh()
+        ns:Print("minimap button " .. (m.hide and "hidden" or "shown"))
     elseif msg == "uicheck" then
         -- what the game says about the main window's button labels (for fixing display problems)
         local w = CollaredMainWindow
@@ -400,7 +405,7 @@ SlashCmdList["COLLARED"] = function(msg)
     elseif msg == "net" then
         if ns.Net then ns.Net:Report() end
     elseif msg == "help" then
-        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared net; /ce <text> - a Collared emote in your own words")
+        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net; /ce <text> - a Collared emote in your own words")
     else
         if ns.MainWindow then ns.MainWindow:Toggle() end
     end

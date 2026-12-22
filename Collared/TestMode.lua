@@ -205,6 +205,8 @@ local function PetAnswers(msg)
         From(PET, { op = "ST", id = id, worn = not T.petCollarOff }, 0.5)
     elseif op == "WT" then
         T:PetWeight(msg.w, msg.p)
+    elseif op == "WTS" then
+        T:PetTired(msg.t)
     elseif op == "FV" then
         -- praised or scolded: their rule script for it, as a real slave's Collared would
         local b = ns.Bonds:Get(PET_BOND)
@@ -247,6 +249,16 @@ local function PetReport(s, r, line)
     From(PET, rep, 0.1)
 end
 
+function T:PetTired(t)
+    local b = ns.Bonds:Get(PET_BOND)
+    self.petHold = self.petHold or {}
+    local s = self.petHold
+    ns.Weights:Now(s, b)
+    s.tired, s.at = tonumber(t) or 0, GetTime()
+    s.tier = ns.Weights:Tier(s.tired, b)
+    PetReport(s)
+end
+
 function T:PetWeight(w, p)
     local W = ns.Weights
     self.petHold = self.petHold or {}
@@ -270,7 +282,8 @@ ns:Every(1, function()
     local W = ns.Weights
     local b = ns.Bonds:Get(PET_BOND)
     local c = W:Cfg(b)
-    s.tired = math.min(c.cap, (s.tired or 0) + c.sizes[s.w].rate)
+    W:Now(s, b)
+    if not W:Frozen(b) then s.tired = math.min(c.cap, (s.tired or 0) + c.sizes[s.w].rate) end
     s.at = GetTime()
     local tier = W:Tier(s.tired, b)
     local r, line
@@ -278,7 +291,7 @@ ns:Every(1, function()
         s.tier = tier
         r, line = "WT_TIER", PetScript("WT_TIER", W.TIERS[tier])
     end
-    if s.tired >= c.giveUp then
+    if not W:Frozen(b) and s.tired >= c.giveUp then
         s.w = nil
         r, line = "wtdrop", PetSays("wtdrop", s)
     end

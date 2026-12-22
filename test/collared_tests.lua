@@ -19,9 +19,9 @@ local function makeBond(id, role)
         partner = (role == "master") and "Testslave" or "Testmaster",
         titles = { master = "Master", slave = "Slave" },
         tag = "ring", partnerAddr = "Testslave-Testrealm",
-        wtTerms = { object = "totems", tired = "strain" },
-        wtRates = { light = 9, medium = 33, heavy = 66, massive = 99, recover = 12 },
-        wtFrozen = false, tired = 0,
+        wtnames = { weight = "totem", tiredness = "strain" },
+        wtcfg = ns.Weights.CleanCfg({ sizes = { light = { rate = 9 } }, fadeRate = 12 }),
+        wtFrozen = false,
     }
     ns.db.bonds[id] = bond
     return bond
@@ -57,39 +57,80 @@ T("Tokens:Render substitutes names, titles and tag", function()
     assert_true(line:find("ring", 1, true), "tag in line")
 end)
 
-T("Holding:Terms: bond words override defaults", function()
+T("Weights:Names: bond words override defaults", function()
     local bond = makeBond("t-terms", "master")
-    local w = ns.Holding:Terms(bond)
-    assert_eq(w.object, "totems", "object")
-    assert_eq(w.tired, "strain", "tired")
-    assert_eq(w.hold, ns.Holding.DEF_TERMS.hold, "unset word falls back")
+    local n = ns.Weights:Names(bond)
+    assert_eq(n.weight, "totem", "weight")
+    assert_eq(n.tiredness, "strain", "tiredness")
+    assert_eq(n.hold, ns.Weights.NAMES.hold, "unset word falls back")
+    assert_eq(n.lightFlavor, "a light totem", "words inside words")
     -- and with no bond, pure defaults:
-    assert_eq(ns.Holding:Terms(nil).object, "weight", "default object")
+    assert_eq(ns.Weights:Names(nil).weight, "weight", "default weight")
 end)
 
-T("Holding: master-set rates win and clamp", function()
+T("Weights: master-set rates win and clamp", function()
     local bond = makeBond("t-rates", "master")
-    assert_eq(ns.Holding:Rate("light", bond), 9, "light rate")
-    assert_eq(ns.Holding:Recover(bond), 12, "recover rate")
-    bond.wtRates = { light = 500, recover = -5 }
-    assert_eq(ns.Holding:Rate("light", bond), 100, "clamped high")
-    assert_eq(ns.Holding:Recover(bond), 0, "clamped low")
+    assert_eq(ns.Weights:Cfg(bond).sizes.light.rate, 9, "light rate")
+    assert_eq(ns.Weights:Cfg(bond).fadeRate, 12, "fade rate")
+    bond.wtcfg = { sizes = { light = { rate = 500 } }, fadeRate = -5 }
+    local lim = ns.Weights.LIMITS
+    assert_eq(ns.Weights:Cfg(bond).sizes.light.rate, lim.rate[2], "clamped high")
+    assert_eq(ns.Weights:Cfg(bond).fadeRate, lim.fadeRate[1], "clamped low")
 end)
 
-T("Holding:Frozen reflects the master's flag", function()
+T("Weights: frozen tiredness stands still, and thaws from where it stood", function()
     local bond = makeBond("t-frozen", "master")
-    assert_true(not ns.Holding:Frozen(bond), "unfrozen")
+    local W = ns.Weights
+    MOCK.Now(100)
+    local s = { tired = 60, at = 100 }
+    assert_true(not W:Frozen(bond), "unfrozen")
+    MOCK.Now(100 + W:Cfg(bond).fadeAfter + 1)
+    assert_eq(W:Now(s, bond), 48, "fades")
     bond.wtFrozen = true
-    assert_true(ns.Holding:Frozen(bond), "frozen")
+    assert_true(W:Frozen(bond), "frozen")
+    assert_eq(W:Now(s, bond), 48, "freezing keeps what had faded")
+    MOCK.Now(500)
+    assert_eq(W:Now(s, bond), 48, "stands still")
+    bond.wtFrozen = false
+    assert_eq(W:Now(s, bond), 48, "unfreezing doesn't fade the frozen time")
+    MOCK.Now(500 + W:Cfg(bond).fadeAfter + 1)
+    assert_eq(W:Now(s, bond), 36, "fades again")
+end)
+
+T("Bonds: an open offer is listed, and can be taken back", function()
+    local bond = makeBond("t-offer", "master")
+    bond.status = "offered"
+    local function listed()
+        for _, b in ipairs(ns.Bonds:Offers()) do if b.id == "t-offer" then return true end end
+        return false
+    end
+    assert_true(listed(), "offer listed")
+    ns.Bonds:CancelOffer(bond)
+    assert_true(not listed(), "offer gone")
+    assert_eq(ns.db.bonds["t-offer"], nil, "bond gone")
+end)
+
+T("Obey on 1.12 doesn't read ActionButtonUseKeyDown", function()
+    if not ns.IS112 then return end
+    local real, ran = GetCVar, false
+    GetCVar = function(name) error("Couldn't find CVar named '" .. tostring(name) .. "'") end
+    local queue = ns.Obey.queue
+    ns.Obey.queue = { { kind = "trade", bond = makeBond("t-obey", "slave"), at = GetTime(), label = "t",
+        run = function() ran = true end } }
+    this, arg1 = ns.Obey.button, "LeftButton"
+    local ok, err = pcall(ns.Obey.button._scripts.OnClick)   -- (the client's own handler: PreClick, OnClick, PostClick)
+    GetCVar, ns.Obey.queue = real, queue
+    assert_true(ok, err)
+    assert_true(ran, "the press ran what was waiting")
 end)
 
 T("emote line carries the bond's custom words", function()
     local bond = makeBond("t-emote", "master")
     MOCK.Now(1000)  -- clear the 0.8s anti-spam window
     MOCK.ClearSent()
-    local line = ns.Emotes:SendText(bond, "{master} makes {slave} hold the {object}.")
+    local line = ns.Emotes:SendText(bond, "{master} makes {slave} hold the {weight}.")
     assert_true(line, "a line was produced")
-    assert_true(line:find("totems", 1, true), "custom word 'totems' in line, got: " .. tostring(line))
+    assert_true(line:find("totem", 1, true), "custom word 'totem' in line, got: " .. tostring(line))
     assert_true(not line:find("weight", 1, true), "default word gone")
 end)
 
@@ -97,8 +138,8 @@ T("emote anti-spam: same bond+id twice in 0.8s sends once", function()
     local bond = makeBond("t-spam", "master")
     MOCK.Now(2000)
     MOCK.ClearSent()
-    local a = ns.Emotes:SendText(bond, "{master} holds {slave}'s {object}.", nil, "spamtest")
-    local b = ns.Emotes:SendText(bond, "{master} holds {slave}'s {object}.", nil, "spamtest")
+    local a = ns.Emotes:SendText(bond, "{master} holds {slave}'s {weight}.", nil, "spamtest")
+    local b = ns.Emotes:SendText(bond, "{master} holds {slave}'s {weight}.", nil, "spamtest")
     assert_true(a, "first send")
     assert_eq(b, false, "second send suppressed")
 end)

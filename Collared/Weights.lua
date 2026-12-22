@@ -9,7 +9,10 @@
 --   Weights:Order(bond, weight, place)  master: "light", "medium", "heavy", "massive";
 --                                  place: where it's held (Weights.PLACES), "out" if nil
 --   Weights:SetDown(bond)          master: let go
+--   Weights:Freeze(bond, on)       master: tiredness stands still (bond.wtFrozen)
+--   Weights:SetTired(bond, t)      master: sets their tiredness by hand
 --   master -> slave  WT  { w = weight id; no w means set down; p = place id }
+--                    WTS { t = the tiredness to set }
 --   slave -> master  WTR { tired (0-100), over (the real tiredness, past 100),
 --                          w, p, r = what happened (an emote or script trigger), line }
 -- Every name (the weight itself, the four sizes, tiredness and the tier
@@ -165,6 +168,7 @@ Weights.NAMES = {
     drop = "drop", drops = "drops", dropping = "dropping", dropped = "dropped",
     giveup = "give up", givesup = "gives up", givingup = "giving up", gaveup = "gave up",
     withoutleave = "without leave",
+    freeze = "freeze", unfreeze = "unfreeze", frozen = "frozen", unfrozen = "unfrozen",
     -- longer texts (tokens work in these)
     aurahold = "Holding the {weight}",
     auraholdtext = "Made to {hold} {weightsize} {place} by {master}. {Tiredness}: {tier}.",
@@ -216,6 +220,7 @@ Weights.NAME_ROWS = {
     { "Drop", "drop", "drops", "dropping", "dropped", g = "verbs", sub = VERB_SUB },
     { "Give up", "giveup", "givesup", "givingup", "gaveup", g = "verbs", sub = VERB_SUB },
     { "Disobeying", "withoutleave", g = "verbs" },
+    { "Freeze", "freeze", "unfreeze", "frozen", "unfrozen", g = "verbs", sub = { "base form", "undoing it", "past form", "undone" } },
     { "TRP3 aura", "aurahold", wide = true, g = "texts" },
     { "  its text", "auraholdtext", wide = true, g = "texts" },
     { "Aura after", "auraache", wide = true, g = "texts" },
@@ -398,9 +403,27 @@ function Weights:Tier(tired, bond)
     return 1
 end
 
--- Tiredness now, from a { tired, at, w } record (fades once the weight is down).
+-- The master is holding their tiredness where it stands.
+function Weights:Frozen(bond) return (bond and bond.wtFrozen) and true or false end
+
+-- Tiredness now, from a { tired, at, w } record (fades once the weight is
+-- down, unless it's frozen). s.fz is whether the record was frozen when last
+-- read: the moment that changes, what's left becomes the new starting point,
+-- so freezing doesn't bring back what had faded and unfreezing doesn't fade
+-- all the frozen time at once.
 function Weights:Now(s, bond)
     if not s then return 0 end
+    local fz = self:Frozen(bond)
+    if fz ~= (s.fz or false) then
+        if fz then s.tired = self:Faded(s, bond) end
+        s.at = GetTime()
+        s.fz = fz or nil
+    end
+    if fz then return s.tired or 0 end
+    return self:Faded(s, bond)
+end
+
+function Weights:Faded(s, bond)
     if s.w then return s.tired or 0 end
     local c = self:Cfg(bond)
     local idle = GetTime() - (s.at or 0) - c.fadeAfter
@@ -500,7 +523,8 @@ ns:Listen("DB_READY", function()
                 if s.w then local n = Weights:Names(bond); ns.Bonds:Log(bond, Cap(n.weight) .. " " .. n.setdownpast .. " (logged out)") end
                 local was, c = s.tired or 0, Weights:Cfg(bond)
                 s.w = nil
-                s.tired = math.max(0, was - math.max(0, away - c.fadeAfter) * c.fadeRate)
+                s.tired = Weights:Frozen(bond) and was or math.max(0, was - math.max(0, away - c.fadeAfter) * c.fadeRate)
+                s.fz = Weights:Frozen(bond) or nil
                 s.at = now - c.fadeAfter
                 if s.tired <= 0 then Weights.mine[id] = nil end
             end
@@ -582,6 +606,25 @@ ns.Bonds:OnPartner("WT", "slave", function(bond, msg, key)
     ns:Fire("TIRED_CHANGED")
 end)
 
+-- The master set the tiredness by hand. No tier script for it: nothing
+-- happened to them, the number just moved.
+ns.Bonds:OnPartner("WTS", "slave", function(bond, msg)
+    local why = ns.Bonds:Why(bond, "in")
+    if why then ns.Bonds:Refuse(bond, "weight", why) return end
+    local t = tonumber(msg.t)
+    if not t then return end
+    local s = Weights.mine[bond.id] or {}
+    Weights.mine[bond.id] = s
+    Weights:Now(s, bond)   -- (settles s.fz first)
+    s.tired = math.max(0, math.min(Weights:Cfg(bond).cap, t))
+    s.at = GetTime()
+    s.saved = time()
+    s.tier = Weights:Tier(s.tired, bond)
+    if s.w and ns.WeightsTRP3 then ns.WeightsTRP3:TierChanged(bond, s) end
+    ns.Bonds:Send(bond, Weights:Report(s))
+    ns:Fire("TIRED_CHANGED")
+end)
+
 -- The highest tiredness from any bond (for the slave's meter), and its bond.
 function Weights:MyTired()
     local best, bestBond = 0, nil
@@ -616,6 +659,25 @@ function Weights:SetDown(bond)
     return true
 end
 
+function Weights:Freeze(bond, on)
+    local why = ns.Bonds:Why(bond, "out")
+    if why then return false, why end
+    self:Now(self.seen[bond.id], bond)   -- what's left as of now is what freezes
+    local n = self:Names(bond)
+    ns.Bonds:Update(bond, { wtFrozen = on and true or false }, nil, Cap(n.tiredness) .. " " .. (on and n.frozen or n.unfrozen))
+    ns:Fire("TIRED_CHANGED", bond.id)
+    return true
+end
+
+function Weights:SetTired(bond, t)
+    local why = ns.Bonds:Why(bond, "out")
+    if why then return false, why end
+    t = tonumber(t)
+    if not t then return false, "that isn't a number" end
+    ns.Bonds:Send(bond, { op = "WTS", t = math.max(0, math.min(self:Cfg(bond).cap, t)) })
+    return true
+end
+
 ns.Bonds:OnPartner("WTR", "master", function(bond, msg, key)
     local prev = Weights.seen[bond.id]
     local w = type(msg.w) == "string" and Weights.BY_ID[msg.w] and msg.w or nil
@@ -624,7 +686,8 @@ ns.Bonds:OnPartner("WTR", "master", function(bond, msg, key)
     -- the once-a-second reports carry no reaction: the last one stays shown
     if not line and prev then line, r = prev.line, prev.r end
     Weights.seen[bond.id] = { tired = math.min(Weights:Cfg(bond).cap, tonumber(msg.over) or tonumber(msg.tired) or 0), at = GetTime(),
-        w = w, p = w and Weights.PLACE[tostring(msg.p)] and msg.p or nil, r = r, line = line }
+        w = w, p = w and Weights.PLACE[tostring(msg.p)] and msg.p or nil, r = r, line = line,
+        fz = Weights:Frozen(bond) or nil }
     local n = Weights:Names(bond)
     if w and not (prev and prev.w) then
         ns.Bonds:Log(bond, Cap(n.weight) .. " " .. n.takenup)
@@ -701,7 +764,13 @@ ns:Every(0.25, function()
         local bond = BondById(id)
         if not bond then
             Weights.mine[id] = nil
-        elseif s.w then
+        else
+            -- just frozen or unfrozen: the master hears where it stands
+            local was = s.fz
+            Weights:Now(s, bond)
+            if s.fz ~= was then ns.Bonds:Send(bond, Weights:Report(s)) end
+        end
+        if bond and s.w then
             local w = Weights.BY_ID[s.w]
             local n = Weights:Names(bond)
             local cant = CantHold(bond, s, now)
@@ -710,7 +779,10 @@ ns:Every(0.25, function()
             else
                 any = true
                 local c = Weights:Cfg(bond)
-                s.tired = math.min(c.cap, (s.tired or 0) + (c.sizes[s.w].rate + Weights:Encumbrance(c)) * 0.25)
+                local frozen = Weights:Frozen(bond)
+                if not frozen then
+                    s.tired = math.min(c.cap, (s.tired or 0) + (c.sizes[s.w].rate + Weights:Encumbrance(c)) * 0.25)
+                end
                 s.at = now
                 s.saved = time()
                 -- a new tier: the master's script for it
@@ -729,11 +801,11 @@ ns:Every(0.25, function()
                     ns.Bonds:Send(bond, Weights:Report(s))
                 end
                 -- given up: the weight drops on its own
-                if s.tired >= c.giveUp then
+                if not frozen and s.tired >= c.giveUp then
                     Weights:Release(bond, s, "wtdrop", Cap(n.gaveup) .. " - " .. string.lower(Weights:Word(s.tired, bond)))
                 end
             end
-        elseif Weights:Now(s, bond) <= 0 then
+        elseif bond and Weights:Now(s, bond) <= 0 then
             Weights.mine[id] = nil
         end
     end

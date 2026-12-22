@@ -2,7 +2,7 @@
 ## Title: |cffe8c66aCollared|r
 ## Notes: Roleplay collars and leashes between players. Type /collared to open.
 ## Author: ruin9k
-## Version: 0.6.6
+## Version: 0.6.7
 ## OptionalDeps: TurtleRP
 ## SavedVariables: CollaredDB
 ## SavedVariablesPerCharacter: CollaredCharDB
