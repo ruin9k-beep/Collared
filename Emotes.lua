@@ -134,18 +134,43 @@ end
 -- /ce: an emote in my own words, sent through Collared's hidden addon chat
 -- (players without Collared never see it): to Collared users in range,
 -- and to every partner (masters and slaves) wherever they are.
+-- Tokens are filled in from CustomBond; {other} is my target.
 Emotes.CUSTOM_MAX = 255
+
+-- The bond a /ce is about: the partner I'm targeting, else the slave on my
+-- control bar, else a master (one whose collar is on, if any).
+function Emotes:CustomBond()
+    local target = ns.Net:KeyForUnit("target") or ns.UnitFullName("target")
+    if target then
+        for _, b in ipairs(ns.Bonds:List()) do
+            if b.status == "active" and ns.SameName(b.partner, target) then return b, target end
+        end
+    end
+    local bond = ns.ControlBar:Selected()
+    if bond and bond.status == "active" then return bond, target end
+    local first
+    for _, b in ipairs(ns.Bonds:List("slave")) do
+        if ns.Bonds:Active(b) then return b, target end
+        if not first and b.status == "active" then first = b end
+    end
+    return first, target
+end
+
 local lastCustom
 function Emotes:Custom(text)
     text = ns.Trim(string.gsub(text or "", "[\r\n]+", " "))
     if text == "" then
-        ns:Print("/ce <text> - a Collared emote in your own words, e.g. /ce kneels at her feet.")
+        ns:Print("/ce <text> - a Collared emote in your own words, e.g. /ce kneels at {master}'s feet.")
         return false
     end
     local now = GetTime()
     if lastCustom and now - lastCustom < 1 then ns:Print("Can't: one /ce a second.") return false end
     lastCustom = now
     if string.len(text) > self.CUSTOM_MAX then text = string.sub(text, 1, self.CUSTOM_MAX) end
+    if string.find(text, "{%w+}") then
+        local bond, target = self:CustomBond()
+        text = ns.Tokens:Render(text, ns.Tokens:Context(bond, { other = target }))
+    end
     local partners, to = {}, {}
     for _, b in pairs(ns.db.bonds) do
         if b.status ~= "offered" and b.partnerAddr and not to[b.partnerAddr] then

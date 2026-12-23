@@ -143,7 +143,7 @@ function Tokens:Render(template, ctx)
             local p = (who == "master") and mp or sp
             if p and p[form] ~= nil then return p[form] end
         end
-        return nil   -- unknown token: left as written
+        return "{" .. tok .. "}"   -- unknown token: left as written (nil would drop it on 1.12)
     end)
     return self:Capitalize(text)
 end
@@ -164,14 +164,22 @@ function Tokens:Line(actor, text)
     return self:Mark(actor) .. sep .. text
 end
 
--- A bond's token context.
+-- A bond's token context. With no bond: my own name, titles and pronouns as
+-- the master, and the slave's side unknown.
 function Tokens:Context(bond, extra)
-    local ctx = {
-        master = ns.Bonds:Master(bond), slave = ns.Bonds:Slave(bond),
-        mastertitle = bond.titles and bond.titles.master,
-        slavetitle = bond.titles and bond.titles.slave,
-        tag = bond.tag,
-    }
+    local ctx
+    if bond then
+        ctx = {
+            master = ns.Bonds:Master(bond), slave = ns.Bonds:Slave(bond),
+            mastertitle = bond.titles and bond.titles.master,
+            slavetitle = bond.titles and bond.titles.slave,
+            tag = bond.tag,
+        }
+    else
+        local t = ns.db.titles or {}
+        ctx = { master = ns:Me(), mastertitle = t.master, slavetitle = t.slave,
+            masterPr = self:MyPronouns(), slavePr = self.PRESETS.they }
+    end
     for k, v in pairs(extra or {}) do ctx[k] = v end
     if ns.Weights then ns.Weights:Tokens(bond, ctx) end
     if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(bond, ctx) end
