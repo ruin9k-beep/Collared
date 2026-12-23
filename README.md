@@ -91,4 +91,4 @@ Collared turns itself off in battlegrounds and arenas because the game blocks ad
 - `/collared net`: network status
 - `/collared debug`: debug messages
 - `/collared help`: list the commands in chat
-- `/ce <text>`: send your own emote to nearby Collared users and all your partners, such as `/ce kneels at her feet.` Tokens don't work in it.
+- `/ce <text>`: send your own emote to nearby Collared users and all your partners, such as `/ce kneels at {master}'s feet.` Tokens use your bond with the partner you're targeting, or else the slave on your control bar, or else your master. `{other}` is your target.

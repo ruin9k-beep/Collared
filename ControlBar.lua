@@ -22,6 +22,7 @@ local function Selected()
     if b and b.role == "master" and b.status == "active" then return b end
     return list[1]
 end
+function Bar:Selected() return Selected() end
 
 local function Build()
     f = ns.CreateFrame("Frame", "CollaredControlBar", UIParent, "BackdropTemplate")
