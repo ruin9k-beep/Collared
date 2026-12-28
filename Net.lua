@@ -2,12 +2,10 @@
 --
 -- Every message is a table, serialized (Serialize.lua), made safe for the
 -- game's addon channel, and split into pieces when it's longer than one
--- addon message can be. Three ways out:
---   Net:Whisper(addr, msg)   to one player (bond partners)
---   Net:Broadcast(msg)       to every Collared user on the hidden channel
---                            (emotes and the "I'm here" beacon)
---   Net:Group(msg)           to the party or raid (a fallback where the
---                            channel can't be used, e.g. in instances)
+-- addon message can be. Collared only talks to people in my party or raid:
+--   Net:Whisper(addr, msg)   to one of them (bond partners)
+--   Net:Group(msg)           to all of them (emotes and the "I'm here" beacon)
+-- Nothing is sent to anyone else, and whispers from anyone else are ignored.
 -- Net:On(op, fn) gets fn(msg, key, addr, how) for every message whose
 -- msg.op is op: key is the sender's "First Last", addr what to whisper back.
 --
@@ -16,10 +14,10 @@
 -- of prefixes and wait in a queue while every prefix is spent (the same
 -- scheme as CowCasino).
 --
--- Directory: every Collared user broadcasts a beacon every 20 seconds (and
--- when something changes): their GUID, where they are (map and position, so
--- emotes can be kept to people nearby), their pronouns, and whose collars
--- they wear. Net.dir[key] keeps the latest of each.
+-- Directory: every Collared user sends their group a beacon every 20 seconds
+-- (and when something changes): their GUID, where they are (map and position,
+-- so emotes can be kept to people nearby), their pronouns, and whose collars
+-- they wear. Net.dir[key] keeps the latest of each, until they leave the group.
 
 local ns = Collared
 local Net = { dir = {}, handlers = {}, stats = { sent = 0, got = 0, queued = 0, dropped = 0 } }
@@ -29,9 +27,11 @@ local PREFIX = "Collared"
 local POOL_SIZE = 8
 local ALLOWANCE, REGAIN, RESERVE = 10, 1, 1
 local PIECE = ns.PIECE or 230     -- characters of message per addon message
-local CHANNEL_NAME = ns.CHANNEL_NAME
+local OLD_CHANNEL = "CollaredNet"  -- the hidden channel Collared used up to 0.6.7
 local BEACON_EVERY = 20
 local ONLINE_FOR = 75             -- seconds a beacon counts as "online"
+
+local GROUP_TYPES = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 local pool, inPool = {}, {}
 for i = 1, POOL_SIZE do
@@ -68,6 +68,11 @@ local function Refill(b)
 end
 
 local function RawSend(text, chatType, target)
+    if GROUP_TYPES[chatType] then
+        -- the group as it is now: it may have changed while this waited
+        chatType = Net:GroupChannel()
+        if not chatType then return true end
+    end
     local best
     for _, b in ipairs(pool) do
         Refill(b)
@@ -149,23 +154,28 @@ local whispered = {}
 function Net:Whisper(addr, msg)
     if not addr or addr == "" then return end
     if ns.TestMode and ns.TestMode:Intercept(addr, msg) then return end
+    if not self:InGroup(ns.ShortKey(addr)) then return end
     whispered[ns.ShortKey(addr)] = GetTime()
     whispered[ns.FirstName(ns.ShortKey(addr))] = GetTime()
     Send(msg, "WHISPER", addr)
 end
 
-function Net:ChannelIndex()
-    if not GetChannelName then return nil end
-    local id = GetChannelName(CHANNEL_NAME)
-    if id and id > 0 then return id end
-    return nil
-end
-
-function Net:Broadcast(msg)
-    local id = self:ChannelIndex()
-    if id then
-        Send(msg, "CHANNEL", id)
-        return true
+-- Is this player in my party or raid? By their GUID (given, or from their
+-- beacon), then by name (whole, or first name only where that's all the
+-- game gives). Test mode's pretend players count.
+function Net:InGroup(key, guid)
+    if not key then return false end
+    if ns.TestMode and ns.TestMode:IsFake(key) then return true end
+    local e = self.dir[key]
+    guid = guid or (e and e.guid)
+    if guid and IsGUIDInGroup and IsGUIDInGroup(guid) then return true end
+    local raid = ns.InRaid()
+    for i = 1, raid and 40 or 4 do
+        local u = (raid and "raid" or "party") .. i
+        if UnitExists(u) then
+            if guid and ns.UnitGUID(u) == guid then return true end
+            if ns.SameName(ns.UnitFullName(u), key) then return true end
+        end
     end
     return false
 end
@@ -206,6 +216,9 @@ end
 
 function Net:Receive(prefix, text, chatType, sender)
     if ns.suspended or not inPool[prefix] or not text or not sender then return end
+    if chatType == "WHISPER" then
+        if not self:InGroup(ns.ShortKey(sender)) then return end
+    elseif not GROUP_TYPES[chatType] then return end
     local c = string.sub(text, 1, 1)
     if c == "!" then
         self:Dispatch(Unescape(string.sub(text, 2)), sender, chatType)
@@ -271,23 +284,8 @@ function Net.Distance(m1, x1, y1, m2, x2, y2)
 end
 
 ---------------------------------------------------------------------------
--- The hidden channel and beacons
+-- Beacons
 ---------------------------------------------------------------------------
-local function HideChannel()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do
-        local frame = _G["ChatFrame" .. i]
-        if frame then
-            if ChatFrame_RemoveChannel then pcall(ChatFrame_RemoveChannel, frame, CHANNEL_NAME) end
-            if ChatFrameUtil and ChatFrameUtil.RemoveChannel then pcall(ChatFrameUtil.RemoveChannel, frame, CHANNEL_NAME) end
-        end
-    end
-end
-
-function Net:JoinChannel()
-    if ns.JoinHiddenChannel() then HideChannel() return end
-    ns:After(1, HideChannel)
-end
-
 function Net:Beacon(to)
     if ns.Bonds and ns.Bonds.leaving then return end   -- logging out: partners were told
     local map, x, y = self:MyPosition()
@@ -299,9 +297,7 @@ function Net:Beacon(to)
         z = GetRealZoneText and GetRealZoneText() or nil,
     }
     msg.taxi, msg.dead, msg.inst = self:MyState()
-    if to then self:Whisper(to, msg) else
-        if not self:Broadcast(msg) then self:Group(msg) end
-    end
+    if to then self:Whisper(to, msg) else self:Group(msg) end
 end
 
 Net:On("B", function(msg, key, addr, how)
@@ -353,17 +349,20 @@ function Net:UnitFor(key, guid)
     return nil
 end
 
--- The Collared users the game can see near us (for offers), closest first.
-function Net:Nearby(range)
+-- The Collared users in my party or raid (for offers): closest first, then
+-- those whose distance isn't known, by name.
+function Net:Others()
     local map, x, y = self:MyPosition()
     local out = {}
     for key, e in pairs(self.dir) do
         if not ns:IsMe(key) and self:Online(key) then
-            local d = self.Distance(map, x, y, e.map, e.x, e.y)
-            if d and d <= (range or 60) then table.insert(out, { key = key, dist = d, e = e }) end
+            table.insert(out, { key = key, dist = self.Distance(map, x, y, e.map, e.x, e.y), e = e })
         end
     end
-    table.sort(out, function(a, b) return a.dist < b.dist end)
+    table.sort(out, function(a, b)
+        if a.dist ~= b.dist then return (a.dist or 1e9) < (b.dist or 1e9) end
+        return a.key < b.key
+    end)
     return out
 end
 
@@ -382,22 +381,74 @@ function Net:KeyForUnit(unit)
     return nil
 end
 
+---------------------------------------------------------------------------
+-- The group changing
+---------------------------------------------------------------------------
+-- Forgets everyone who's no longer in the group (PLAYER_LEFT for each).
+function Net:ForgetOthers()
+    local left = {}
+    for key in pairs(self.dir) do
+        if not ns:IsMe(key) and not self:InGroup(key) then table.insert(left, key) end
+    end
+    for _, key in ipairs(left) do
+        self.dir[key] = nil
+        ns:Fire("PLAYER_LEFT", key)
+    end
+end
+
+-- Who's in the group, as one string: roster events also come for things
+-- that don't matter here (someone moved to another raid group).
+local function Roster()
+    local names = {}
+    local raid = ns.InRaid()
+    for i = 1, raid and 40 or 4 do
+        local n = ns.UnitFullName((raid and "raid" or "party") .. i)
+        if n then table.insert(names, n) end
+    end
+    table.sort(names)
+    return table.concat(names, ",")
+end
+
+-- A moment later, so the roster has settled; the random part keeps a raid's
+-- beacons from all going out at once.
+local roster, rosterDue
+local function RosterChanged()
+    if rosterDue then return end
+    rosterDue = true
+    ns:After(1.5 + math.random() * 2, function()
+        rosterDue = nil
+        local now = Roster()
+        if now == roster then return end
+        roster = now
+        Net:ForgetOthers()
+        Net:Beacon()
+    end)
+end
+for _, ev in ipairs(ns.GroupRosterEvents()) do ns:On(ev, RosterChanged) end
+
+-- 1.12 puts a character back in the channels they were in, so an update
+-- from 0.6.7 has to leave the old one.
+local function LeaveOldChannel()
+    if not (GetChannelName and LeaveChannelByName) then return end
+    local id = GetChannelName(OLD_CHANNEL)
+    if id and id > 0 then LeaveChannelByName(OLD_CHANNEL) end
+end
+
 ns:Listen("LOGIN", function()
-    ns:After(3, function() Net:JoinChannel() end)
+    ns:After(3, LeaveOldChannel)
     ns:After(5, function() Net:Beacon() end)
-    ns:After(12, function() Net:JoinChannel(); Net:Beacon() end)
+    ns:After(12, function() LeaveOldChannel(); Net:Beacon() end)
 end)
-ns:Every(BEACON_EVERY, function() Net:Beacon() end)
+ns:Every(BEACON_EVERY, function() Net:ForgetOthers(); Net:Beacon() end)
 -- off in a battleground / raid: nothing queued goes out later; back on: say so
 ns:Listen("SUSPEND_CHANGED", function(why)
     if why then
         queue = {}
         partial = {}
     else
-        ns:After(2, function() Net:JoinChannel(); Net:Beacon() end)
+        ns:After(2, function() Net:ForgetOthers(); Net:Beacon() end)
     end
 end)
-ns:On("CHANNEL_UI_UPDATE", function() if Net:ChannelIndex() then HideChannel() end end)
 
 -- Hide "No player named X is currently playing" for whispers we just sent.
 local notFound
@@ -413,12 +464,13 @@ local function Filter(_, _, text)
     local t = whispered[ns.ShortKey(who)] or whispered[ns.FirstName(who)]
     return t and (GetTime() - t) < 10 or false
 end
--- Hide everything about the hidden channel (joined / left notices).
+-- Hide everything about the old hidden channel until it has been left (and
+-- the notice that it was).
 local function ChannelFilter(_, _, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
     local args = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12 }
     for i = 1, 12 do
         local v = args[i]
-        if type(v) == "string" and string.find(v, CHANNEL_NAME, 1, true) then return true end
+        if type(v) == "string" and string.find(string.lower(v), string.lower(OLD_CHANNEL), 1, true) then return true end
     end
     return false
 end
@@ -426,13 +478,15 @@ ns.AddChatFilter("CHAT_MSG_SYSTEM", Filter)
 ns.AddChatFilter("CHAT_MSG_CHANNEL_NOTICE", ChannelFilter)
 ns.AddChatFilter("CHAT_MSG_CHANNEL_NOTICE_USER", ChannelFilter)
 ns.AddChatFilter("CHAT_MSG_CHANNEL", ChannelFilter)
+ns.AddChatFilter("CHAT_MSG_CHANNEL_JOIN", ChannelFilter)
+ns.AddChatFilter("CHAT_MSG_CHANNEL_LEAVE", ChannelFilter)
 
 function Net:Report()
     local left = {}
     for _, b in ipairs(pool) do Refill(b); table.insert(left, math.floor(b.left)) end
     local n = 0
     for _ in pairs(self.dir) do n = n + 1 end
-    ns:Print(string.format("channel %s, %d known users, sent %d, got %d, queue %d, dropped %d, allowance %s",
-        tostring(self:ChannelIndex() or "not joined"), n, self.stats.sent, self.stats.got, ns.len(queue),
+    ns:Print(string.format("group %s, %d known users, sent %d, got %d, queue %d, dropped %d, allowance %s",
+        string.lower(self:GroupChannel() or "none"), n, self.stats.sent, self.stats.got, ns.len(queue),
         self.stats.dropped, table.concat(left, " ")))
 end
