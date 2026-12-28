@@ -598,6 +598,78 @@ T("orders: windows and test mode", function()
     for i = printed + 1, #MOCK.chat do assert_true(not MOCK.chat[i]:find("error in", 1, true), MOCK.chat[i]) end
 end)
 
+T("mutual: their words are tokens, and none hides another game's", function()
+    local M = ns.Mutual
+    local listed = {}
+    for _, row in ipairs(M.NAME_ROWS) do for j = 2, 6 do if row[j] then listed[row[j]] = true end end end
+    for k in pairs(M.NAMES) do
+        assert_true(listed[k], "not in Options > Words: " .. k)
+        for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders }) do assert_true(not g.TOKEN[k], "clash: " .. k) end
+    end
+    ns.db.options.mutual.names.mutual = "switch bond"
+    assert_eq(M:Text("mutualstart", "Testslave"), "You and Testslave now have a switch bond.", "my word")
+    assert_eq(ns.Tokens:Render("{mutual}", ns.Tokens:Context(nil)), "switch bond", "token")
+    ns.db.options.mutual.names.mutual = nil
+    assert_true(not M:Text("mutualask", "Testslave"):find("{", 1, true), "every token filled in")
+    assert_eq(ns.Tokens:Render("{otherhis} {otheris}", { otherPr = ns.Tokens.PRESETS.she }), "her is", "other's pronouns")
+end)
+
+T("mutual: test mode, windows and menus", function()
+    local printed = #MOCK.chat
+    local realTimer2, realPopup = ns.USE_C_TIMER, StaticPopup_Show
+    ns.USE_C_TIMER = false
+    local asked
+    StaticPopup_Show = function(which, text, _, data) asked = data end
+    local function run(n) for _ = 1, n do MOCK.Now(MOCK.clock + 1); for _, f in ipairs(MOCK.frames) do
+        this, arg1 = f, 1
+        if f._scripts.OnUpdate then pcall(f._scripts.OnUpdate, f, 1) end
+    end end end
+    local ok, err = pcall(function()
+        ns.TestMode:Toggle(); run(2)
+        for _, a in ipairs(ns.TestMode.ACTS.mistress) do if a[1] == "Ask for my collar too" then a[2]() end end
+        run(2)
+        assert_true(asked and asked.yes, "asked")
+        asked.yes(); run(5)
+        local worn = ns.db.bonds.testmistress
+        local given = ns.Mutual:Pair(worn)
+        assert_true(given, "a pair")
+        ns.MainWindow:Select("testmistress")
+        assert_eq(ns.MainWindow.Bond(), worn, "her collar")
+        ns.MainWindow:Select(given.id)
+        assert_eq(ns.MainWindow.Bond(), given, "mine")
+        assert_true(ns.Control:Command(given, "Come"), "she can be ordered"); run(4)
+        ns.Leash:SetClipped(given, true); run(2)
+        -- from the form, with a collar in return
+        ns.OfferComposer:Open("Test Pet")
+        ns.Bonds:End(ns.db.bonds.testpet, true)
+        ns.Bonds:Offer({ { key = "Test Pet", addr = "Test Pet" } }, ns.Bonds:NewSettings(), { mutual = true }); run(5)
+        assert_eq(#ns.Mutual:List(), 2, "Test Pet's too")
+        -- the popup
+        ns.Net:Dispatch(ns.Serialize({ op = "OF", id = "t-mu", s = ns.Bonds:NewSettings(), others = {}, pr = ns.Tokens.PRESETS.she, mu = true }), "Test Mistress", "WHISPER")
+        ns.OfferPopup:Show("t-mu")
+        local popup
+        for _, f in ipairs(MOCK.frames) do
+            if f._name == "CollaredOfferPopup" then popup = f end
+        end
+        assert_true(popup.mutual:GetText():find("to her too", 1, true), "says what it does")
+        assert_eq(popup.title:GetText(), "A mutual bond is offered", "title")
+        ns.Bonds:DeclineOffer("t-mu")
+        -- ending it: a menu, then a question
+        ns.Mutual:EndMenu(UIParent, given, "?")
+        local menu
+        for _, f in ipairs(MOCK.frames) do if f._name == "CollaredMenu" then menu = f end end
+        assert_eq(#menu.items, 2, "which side")
+        menu.items[2].fn(); asked.fn()
+        assert_true(not ns.db.bonds.testmistress and not ns.db.bonds[given.id], "both over")
+        ns.WordsEditor:Create(UIParent):Refresh(); ns.TokensWindow:Toggle(); ns.TokensWindow:Toggle()
+        ns.TestMode:Toggle()
+    end)
+    ns.USE_C_TIMER, StaticPopup_Show = realTimer2, realPopup
+    if ns.TestMode:On() then ns.TestMode:Toggle() end
+    assert_true(ok, err)
+    for i = printed + 1, #MOCK.chat do assert_true(not MOCK.chat[i]:find("error in", 1, true), MOCK.chat[i]) end
+end)
+
 print(string.rep("-", 46))
 if MOCK.failures and MOCK.failures > 0 then
     print(MOCK.failures .. " TEST(S) FAILED")

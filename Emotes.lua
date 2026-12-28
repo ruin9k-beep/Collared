@@ -22,6 +22,8 @@ Emotes.EVENTS = {
     { id = "remove",     actor = "slave",  label = "Collar taken off", text = "slips the collar off." },
     { id = "release",    actor = "slave",  label = "Collar removed for good", text = "unfastens {slavehis} collar and sets it aside." },
     { id = "unbond",     actor = "master", label = "Bond ended",       text = "unfastens {slave}'s collar." },
+    { id = "mutual",     actor = "slave",  label = "Mutual bond made", text = "and {master} now wear each other's collars." },
+    { id = "mutualend",  actor = "master", label = "Mutual bond ended (both sides)", text = "unfastens {slave}'s collar and {masterhis} own." },
     { id = "leashon",    actor = "master", label = "Leash clipped",    text = "clips a leash to {slave}'s collar." },
     { id = "leashoff",   actor = "master", label = "Leash unclipped",  text = "unclips the leash from {slave}'s collar." },
     { id = "tug",        actor = "master", label = "Tug",              text = "tugs on {slave}'s leash." },
@@ -142,13 +144,14 @@ end
 -- Tokens are filled in from CustomBond; {other} is my target.
 Emotes.CUSTOM_MAX = 255
 
--- The bond a /ce is about: the partner I'm targeting, else the slave on my
+-- The bond a /ce is about: the partner I'm targeting (in a mutual bond, with
+-- me as the master), else the slave on my
 -- control bar, else a master (one whose collar is on, if any).
 function Emotes:CustomBond()
     local target = ns.Net:KeyForUnit("target") or ns.UnitFullName("target")
     if target then
         for _, b in ipairs(ns.Bonds:List()) do
-            if b.status == "active" and ns.SameName(b.partner, target) then return b, target end
+            if b.status == "active" and ns.SameName(b.partner, target) then return ns.Mutual:Main(b), target end
         end
     end
     local bond = ns.ControlBar:Selected()

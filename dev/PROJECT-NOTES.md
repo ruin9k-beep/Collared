@@ -41,11 +41,18 @@ dispatch, or handlers silently receive nils.
   overrides Obey's key with the game's own binding, and an item with `macro` runs
   `/cancelaura`. Walk or run can't be asked for on either client: see `ns.SeenPace`.
 
+- Mutual.lua: two people who wear each other's collars. It's two ordinary bonds, one each
+  way; nothing on them says so, `Mutual:Pair(bond)` finds the other half. The main window
+  shows a pair once, on its own tab. The words are each player's own (`Mutual:Names()`
+  takes no bond and nothing is sent). An offer with `re` is put on without asking, but only
+  while the bond it names has `askBack` set.
+
 ## Headless test rig (dev/test/)
 Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
 
     python dev/test/run.py 112        # vanilla dialect
     python dev/test/run.py mainline   # modern dialect
+    python dev/test/pair.py 112        # two clients that hear each other (mutual bonds); also mainline
     python dev/test/trp3.py            # Forever with TRP3's own profile, inventory and aura code (dev/refs)
 
 What it does:

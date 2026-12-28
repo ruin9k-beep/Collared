@@ -9,7 +9,7 @@ local C = UI.C
 ---------------------------------------------------------------------------
 local Composer = {}
 ns.OfferComposer = Composer
-local cf, settings, chosen
+local cf, settings, chosen, mutual
 
 local function Targets()
     local out = {}
@@ -84,11 +84,20 @@ local function BuildComposer()
         function() return settings.wornRule end, function(v) settings.wornRule = v end)
     cf.worn:SetPoint("LEFT", wl, "RIGHT", 10, 0)
 
+    -- their collar in return (Mutual.lua)
+    local mu = UI:Section(cf)
+    mu:SetPoint("TOPLEFT", collar, "BOTTOMLEFT", 0, -10); mu:SetPoint("TOPRIGHT", collar, "BOTTOMRIGHT", 0, -10)
+    mu:SetHeight(66)
+    cf.mutual = UI:Check(mu, "", function() return mutual end, function(v) mutual = v; Composer:UpdateSend() end)
+    cf.mutual:SetPoint("TOPLEFT", 8, -8)
+    cf.mutualHint = UI:Label(mu, "", 11)
+    cf.mutualHint:SetPoint("TOPLEFT", 34, -32); cf.mutualHint:SetWidth(490)
+
     cf.send = UI:Button(cf, "Offer collar", 160, 30, function()
         local targets = Targets()
         if not targets[1] then return end
-        ns.Bonds:Offer(targets, settings)
-        ns:Print("Collar offered to " .. ns.len(targets) .. (ns.len(targets) == 1 and " player." or " players."))
+        ns.Bonds:Offer(targets, settings, { mutual = mutual })
+        ns:Print((mutual and (ns.Mutual.Cap(ns.Mutual:Names().mutual) .. " offered to ") or "Collar offered to ") .. ns.len(targets) .. (ns.len(targets) == 1 and " player." or " players."))
         cf:Hide()
     end, "good")
     cf.send:SetPoint("BOTTOMRIGHT", -12, 12)
@@ -99,7 +108,8 @@ end
 
 function Composer:UpdateSend()
     local n = ns.len(Targets())
-    cf.send:SetLabel(n > 1 and ("Offer to " .. n .. " players") or "Offer collar")
+    cf.send:SetLabel(n > 1 and ("Offer to " .. n .. " players") or mutual and ns.Mutual.Cap(ns.Mutual:Names().mutualoffer) or "Offer collar")
+    cf.send:SetWidth(math.max(160, UI:TextWidth(cf.send.label) + 24))
     if n > 0 then cf.send:Enable() else cf.send:Disable() end
 end
 
@@ -117,16 +127,19 @@ function Composer:Refresh()
     cf.theirTitle:SetText(settings.titles.slave or "")
     cf.tag:SetText(settings.tag or "")
     cf.mode:Refresh(); cf.worn:Refresh()
+    cf.mutual.text:SetText(ns.Mutual.Cap(ns.Mutual:Names().mutualoffer)); cf.mutual:Refresh()
+    cf.mutualHint:SetText(ns.Mutual:Names().mutualofferhint)
     cf.item:SetLabel(UI:CollarItemName(settings.item) .. " " .. UI.ICON.down)
     if settings.mode == "item" then cf.item:Enable() else cf.item:Disable() end
     self:UpdateSend()
 end
 
-function Composer:Open()
+-- key: offer it to this player (nil: my target, if they have Collared)
+function Composer:Open(key)
     settings = ns.Bonds:NewSettings()
-    chosen = {}
+    chosen, mutual = {}, false
     if not cf then BuildComposer() end
-    local key = UnitExists("target") and ns.Net:KeyForUnit("target")
+    key = key or UnitExists("target") and ns.Net:KeyForUnit("target")
     if key and not ns:IsMe(key) then chosen[key] = true end
     cf:Show()
     self:Refresh()
@@ -146,6 +159,7 @@ local COLLAR_CAN = { "Leash and tug you", "Give you commands", "Force emotes", "
 
 local function BuildPopup()
     pf = UI:Window("CollaredOfferPopup", 520, 640, "A Collar Is Offered")
+    pf.titleText = pf.title:GetText() or "A Collar Is Offered"
     pf:SetFrameStrata("DIALOG")
     pf.title:ClearAllPoints(); pf.title:SetPoint("CENTER")
     pf.master = ns.Portraits:Create(pf, 130, 150, true)
@@ -194,6 +208,8 @@ local function BuildPopup()
     end
     pf.note = UI:Label(pf, "You can remove the collar at any time from your Collared window.", 11)
     pf.note:SetPoint("TOPLEFT", 16, -546)
+    pf.mutual = UI:Text(pf, 12, C.gold)
+    pf.mutual:SetPoint("TOPLEFT", 16, -566); pf.mutual:SetWidth(488)
 
     pf.accept = UI:Button(pf, "Accept collar", 236, 38, function()
         local id = pf.offerID
@@ -251,6 +267,10 @@ function Popup:Show(id)
     pf.theirTitleBox.label:SetText("You will be " .. pr.his)
     pf.theirTitleBox.value:SetText(s.titles and s.titles.slave or "Slave")
     for i, l in ipairs(pf.powerLines) do l:SetText(COLLAR_CAN[i] and (UI.ICON.check .. " " .. COLLAR_CAN[i]) or "") end
+    -- they want your collar in return
+    pf.title:SetText(o.mu and ns.Mutual:Text("mutualoffered", o.from) or pf.titleText)
+    pf.mutual:SetText(o.mu and ns.Mutual:Offered(o.from, pr) or "")
+    pf:SetHeight(o.mu and 670 or 640)
     pf:Show()
 end
 
