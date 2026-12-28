@@ -6,7 +6,7 @@
 --   {mastertitle} {slavetitle}    the bond's titles ("Mistress", "Pet")
 --   {slavehe} {slavehim} {slavehis} {slavehers} {slavehimself}
 --   {slaveis} {slavehas} {slaves} (the "s" of a verb: land{slaves})
---   ...and the same eleven for {master...}
+--   ...and the same for {master...} and {other...}
 --   {tag} {command} {emote} (the emote someone aimed at the slave)
 --   {gear} (what Strip takes off or Dress puts on: "gloves", or "gear" for several)
 --   {weight} {weights} {tiredness} {weightsize} {weightname} {tier} (the
@@ -17,6 +17,8 @@
 --   Rules.NAMES, the slave's favor now, and the word that broke a rule)
 --   {pace} {paceword} {pacekey} {buff}... (Orders.lua: walk or run, the key
 --   that switches, the buff given up, and the master's words, Orders.NAMES)
+--   {mutual} {mutuals}... (Mutual.lua: my words for two players who wear each
+--   other's collars, Mutual.NAMES)
 -- A token that starts a sentence is capitalized.
 --
 -- Names travel as "@[First Last]" markers and are turned into names by
@@ -118,7 +120,7 @@ end
 -- Rendering
 ---------------------------------------------------------------------------
 -- ctx: master, slave, other (keys), mastertitle, slavetitle, tag, command,
---      masterPr, slavePr (pronoun tables; looked up when missing), and the
+--      masterPr, slavePr, otherPr (pronoun tables; looked up when missing), and the
 --      weight names (Weights:Tokens)
 local WEIGHT_TOKENS = { weight = true, weights = true, tiredness = true, weightsize = true, weightname = true, tier = true }
 function Tokens:Render(template, ctx)
@@ -137,12 +139,14 @@ function Tokens:Render(template, ctx)
         if t == "emote" then return ctx.emote or "" end
         if t == "gear" then return ctx.gear or "gear" end
         if (WEIGHT_TOKENS[t] or (ns.Weights and ns.Weights.TOKEN[t]) or (ns.Spank and ns.Spank.TOKEN and ns.Spank.TOKEN[t])
-            or (ns.Rules and ns.Rules.TOKEN[t]) or (ns.Orders and ns.Orders.TOKEN[t]))
+            or (ns.Rules and ns.Rules.TOKEN[t]) or (ns.Orders and ns.Orders.TOKEN[t])
+            or (ns.Mutual and ns.Mutual.TOKEN[t]))
             and ctx[t] ~= nil then return ctx[t] end
         local who, form = ns.match(t, "^(master)(%a+)$")
         if not who then who, form = ns.match(t, "^(slave)(%a+)$") end
+        if not who then who, form = ns.match(t, "^(other)(%a+)$") end
         if who then
-            local p = (who == "master") and mp or sp
+            local p = who == "master" and mp or who == "slave" and sp or ctx.otherPr or self:PronounsOf(ctx.other)
             if p and p[form] ~= nil then return p[form] end
         end
         return "{" .. tok .. "}"   -- unknown token: left as written (nil would drop it on 1.12)
@@ -187,5 +191,6 @@ function Tokens:Context(bond, extra)
     if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(bond, ctx) end
     if ns.Rules then ns.Rules:Tokens(bond, ctx) end
     if ns.Orders then ns.Orders:Tokens(bond, ctx) end
+    if ns.Mutual then ns.Mutual:Tokens(bond, ctx) end
     return ctx
 end

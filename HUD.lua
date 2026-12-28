@@ -131,7 +131,8 @@ function HUD:Flash()
 end
 
 ---------------------------------------------------------------------------
--- Leash lines: one per leash, for masters and slaves alike.
+-- Leash lines: one per leash, for masters and slaves alike. Two people who
+-- hold each other's leash share one line.
 --   [arrow] Vexa Morrow - leash slack      (or taut / in flight / offline / ...)
 -- The arrow is BloomRoute's: it turns toward the other person, green when
 -- they're ahead and red when they're behind. Drag to move; right-click to
@@ -164,20 +165,36 @@ local function Row(i)
     return r
 end
 
+local function BothLeashed(b)
+    local other = ns.Mutual:Pair(b)
+    return other and other.leash and other.leash.on and other or nil
+end
+-- Of two people leashed to each other, the leash that isn't shown: the
+-- slack one, or else the longer.
+function HUD.SharedLine(b)
+    local other = BothLeashed(b)
+    if not other then return false end
+    local t1, t2 = ns.Leash.taut[b.id], ns.Leash.taut[other.id]
+    if (t1 and true or false) ~= (t2 and true or false) then return not t1 end
+    local l1, l2 = tonumber(b.leash.length) or 15, tonumber(other.leash.length) or 15
+    if l1 ~= l2 then return l1 > l2 end
+    return b.role == "slave"
+end
+
 function HUD:UpdateLeashLines()
     if not ns.db then return end
     lines:Place()
     local list = {}
     if ns.db.options.leashLines ~= false and not ns.suspended then
         for _, b in pairs(ns.db.bonds) do
-            if b.status == "active" and b.leash and b.leash.on then table.insert(list, b) end
+            if b.status == "active" and b.leash and b.leash.on and not HUD.SharedLine(b) then table.insert(list, b) end
         end
         table.sort(list, function(a, b) return (a.created or 0) < (b.created or 0) end)
     end
     for i, b in ipairs(list) do
         local r = Row(i)
         local status, working = ns.Leash:Status(b)
-        local text = ns.Tokens:Name(b.partner) .. " - " .. status
+        local text = ns.Tokens:Name(b.partner) .. " - " .. status .. (BothLeashed(b) and " (both leashed)" or "")
         r.text:SetText(text)
         r:SetWidth(math.max(140, r.text:GetStringWidth() + 40))
         local turn = working and ns.Leash:Turn(b)

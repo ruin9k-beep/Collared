@@ -285,11 +285,9 @@ local function Build()
     f.addSet:SetPoint("LEFT", addScript, "RIGHT", 8, 0)
 
     -- footer
-    f.endBond = UI:Button(f, "End bond", 110, 28, function()
-        local b = bond
-        ns:Confirm("End your bond with " .. ns.Tokens:Name(b.partner) .. " and take back the collar?", function()
-            ns.Bonds:End(b); f:Hide()
-        end)
+    f.endBond = UI:Button(f, "End bond", 110, 28, function(self)
+        ns.Mutual:EndMenu(self, bond, "End your bond with " .. ns.Tokens:Name(bond.partner) .. " and take back the collar?",
+            function() f:Hide() end)
     end, "bad")
     f.endBond:SetPoint("BOTTOMLEFT", 12, 12)
     -- scenes: these settings saved under a name, and loaded onto any bond

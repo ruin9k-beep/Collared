@@ -1,4 +1,5 @@
--- Collared: the main window (My Slaves / My Masters / Command log).
+-- Collared: the main window (My Slaves / My Masters / Mutual bonds /
+-- Command log).
 
 local ns = Collared
 local UI = ns.UI
@@ -9,7 +10,9 @@ ns.MainWindow = W
 
 local f
 local tab = "slaves"
-local selected = {}   -- [tab] = bond id
+local selected = {}   -- [tab] = bond id (mutual: the half where I'm the master)
+local side = "master" -- which half of a mutual bond is shown: my role in it
+local wornHalf        -- the other half of the mutual bond selected
 
 StaticPopupDialogs["COLLARED_CONFIRM"] = {
     text = "%s", button1 = YES or "Yes", button2 = NO or "No",
@@ -83,18 +86,36 @@ local function FillRow(r, bond)
     r.bond = bond
     r.portrait:SetKey(bond.partner)
     r.name:SetText(ns.Tokens:Name(bond.partner))
-    r.line:SetText(ns.Bonds:TitleLine(bond))
+    -- on the Mutual tab one row stands for both halves
+    local other = tab == "mutual" and ns.Mutual:Pair(bond) or nil
+    r.line:SetText(ns.Bonds:TitleLine(bond) .. (other and (" and " .. ns.Bonds:TitleLine(other)) or ""))
     r.where:SetText(bond.status == "offered" and "Waiting for an answer" or Where(bond))
     local label, color = CollarState(bond)
+    if other then
+        local a, b = ns.Bonds:Active(bond), ns.Bonds:Active(other)
+        label = a and b and "Collars on" or (a or b) and "One collar on" or "Collars off"
+        color = a and b and UI.CHIP.on or UI.CHIP.off
+    end
     r.c1:SetLabel(label)
     r.c1:SetBackdropColor(color[1], color[2], color[3], 1)
     local chips = {}
-    if bond.leash and bond.leash.on then
+    -- what's on them, on me, or on both
+    local function Who(a, b, both, them, me) return a and b and both or a and them or b and me end
+    local leashed, meLeashed = bond.leash and bond.leash.on, other and other.leash and other.leash.on
+    if other and (leashed or meLeashed) then
+        local taut = ns.Leash.taut[bond.id] or ns.Leash.taut[other.id]
+        local paused = ns.Leash:Paused(leashed and bond or other)
+        table.insert(chips, { Who(leashed, meLeashed, "Both leashed", "They're leashed", "You're leashed"),
+            taut and UI.CHIP.taut or paused and UI.CHIP.off or UI.CHIP.leash })
+    elseif leashed then
         local paused = ns.Leash:Paused(bond)
         local label = paused and "Leash paused" or (ns.Leash.taut[bond.id] and "Taut" or "Leashed")
         table.insert(chips, { label, ns.Leash.taut[bond.id] and UI.CHIP.taut or (paused and UI.CHIP.off or UI.CHIP.leash) })
     end
-    if bond.gag and bond.gag.on then table.insert(chips, { "Gagged", UI.CHIP.gag }) end
+    local gagged, meGagged = bond.gag and bond.gag.on, other and other.gag and other.gag.on
+    if gagged or meGagged then
+        table.insert(chips, { other and Who(gagged, meGagged, "Both gagged", "They're gagged", "You're gagged") or "Gagged", UI.CHIP.gag })
+    end
     -- the pace ordered: gray until it's obeyed, red while it's broken
     local mode = ns.Orders:InForce(bond)
     if mode then
@@ -119,7 +140,7 @@ local function Build()
         f.tabs[id] = b
         return b
     end
-    Tab("slaves", 14); Tab("masters", 158); Tab("log", 302)
+    Tab("slaves", 14); Tab("masters", 158); Tab("mutual", 302); Tab("log", 446)
     f.offer = UI:Button(f, "+ Offer a collar", 130, 26, function() ns.OfferComposer:Open() end, "good")
     f.offer:SetPoint("TOPRIGHT", -14, -46)
     local line = f:CreateTexture(nil, "ARTWORK")
@@ -149,6 +170,14 @@ local function Build()
     d.l5 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l5:SetPoint("TOPLEFT", d.l4, "BOTTOMLEFT", 0, -5)
     for _, l in ipairs({ d.l1, d.l2, d.l3, d.l4, d.l5 }) do l:SetWidth(380) end
 
+    -- a mutual bond: which of the two collars is shown
+    d.sides = {}
+    for i, role in ipairs({ "master", "slave" }) do local role = role
+        local b = UI:Button(d, "", 180, 24, function() side = role; W:Refresh() end, "tab")
+        b:SetPoint("BOTTOMLEFT", d.portrait, "BOTTOMRIGHT", 14 + (i - 1) * 186, 0)
+        d.sides[role] = b
+    end
+
     -- master actions
     local m = ns.CreateFrame("Frame", nil, d)
     m:SetPoint("TOPLEFT", d.portrait, "BOTTOMLEFT", 0, -14)
@@ -171,6 +200,7 @@ local function Build()
         { "inspect", "Inspect", On(A.Inspect) },
         { "take", "Take", On(A.Take) },
         { "settings", "Bond settings", On(A.Settings) },
+        { "mutual", "", On(A.MakeMutual), "Ask them to give you their collar too." },
     }
     m.buttons = {}
     local bw = 98
@@ -202,12 +232,15 @@ local function Build()
     s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
     s.note = UI:Label(s, "Most commands happen on their own. When the game needs a key press from you, such as to follow, press Obey.", 11)
     s.note:SetPoint("TOPLEFT", s.info, "BOTTOMLEFT", 0, -8)
-    s.remove = UI:Button(s, "Remove collar...", 150, 28, function()
+    s.remove = UI:Button(s, "Remove collar...", 150, 28, function(self)
         local b = W.Bond()
         if not b then return end
-        ns:Confirm("Remove " .. ns.Tokens:Name(b.partner) .. "'s collar? This ends the bond.", function() ns.Bonds:End(b) end)
+        ns.Mutual:EndMenu(self, b, "Remove " .. ns.Tokens:Name(b.partner) .. "'s collar? This ends the bond.")
     end, "bad")
     s.remove:SetPoint("TOPLEFT", s.note, "BOTTOMLEFT", 0, -12)
+    s.mutual = UI:Button(s, "", 110, 28, On(A.MakeMutual))
+    s.mutual:SetPoint("LEFT", s.remove, "RIGHT", 8, 0)
+    s.mutual.tip = "Offer them your collar too."
 
     -- an offer still waiting for an answer
     local o = ns.CreateFrame("Frame", nil, d)
@@ -266,6 +299,10 @@ end
 -- Refreshing
 ---------------------------------------------------------------------------
 function W.Bond()
+    if tab == "mutual" then
+        local b = ns.Bonds:Get(selected.mutual)
+        return side == "slave" and ns.Mutual:Pair(b) or b
+    end
     return ns.Bonds:Get(selected[tab ~= "log" and tab or "slaves"])
         or ns.Bonds:Get(selected.slaves) or ns.Bonds:Get(selected.masters)
 end
@@ -282,6 +319,14 @@ local function RefreshDetail(bond)
     else
         d.l1:SetText("You are " .. ns.Tokens:PronounsOf(bond.partner).his .. " " .. st .. "; " ..
             ns.Tokens:PronounsOf(bond.partner).he .. " " .. ns.Tokens:PronounsOf(bond.partner).is .. " your " .. mt)
+    end
+    local mutual = ns.Mutual:Pair(bond) ~= nil
+    local words = ns.Mutual:Names()
+    if mutual then d.l1:SetText(ns.Mutual.Cap(words.mutual) .. ": " .. d.l1:GetText()) end
+    for role, b in pairs(d.sides) do
+        b:SetShown(mutual)
+        b:SetLabel(role == "master" and words.mutualgiven or words.mutualworn)
+        UI:StyleButton(b, bond.role == role and "tabOn" or "tab")
     end
     d.l2:SetText(Where(bond))
     local item = bond.mode == "item" and ((bond.item and bond.item.name or "Leather Collar") .. (bond.item and bond.item.custom and " (custom)" or " (default)")) or "Plain collar (no item)"
@@ -317,12 +362,15 @@ local function RefreshDetail(bond)
             if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(UI:TextWidth(q.label) + 20); q:Show() else q:Hide() end
         end
         A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.buffs, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
+        bt.mutual:SetLabel(words.mutualmake); bt.mutual:SetShown(not mutual)
         bt.weights:SetLabel(ns.Weights.Cap(ns.Weights:Names(bond).weights))
         bt.buffs:SetLabel(ns.Orders:Names(bond).buffs .. " " .. UI.ICON.down)
         bt.rules:SetLabel(ns.Rules.Cap(ns.Rules:Names(bond).rules))
     else
         d.master:Hide(); d.slave:Show()
         local s = d.slave
+        s.mutual:SetLabel(words.mutualmake); s.mutual:SetShown(not mutual)
+        s.mutual:SetWidth(math.max(110, UI:TextWidth(s.mutual.label) + 24))
         local lines = {}
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
@@ -352,11 +400,40 @@ local function RefreshDetail(bond)
     if d.log.shown ~= bond.id then d.log.shown = bond.id; d.log.list:ScrollToEnd() end
 end
 
+-- Shows this bond on the tab it belongs to.
+local function Show(b)
+    local other = ns.Mutual:Pair(b)
+    if other then
+        tab, side = "mutual", b.role
+        selected.mutual = b.role == "master" and b.id or other.id
+        wornHalf = b.role == "slave" and b.id or other.id
+    else
+        tab = b.role == "master" and "slaves" or "masters"
+        selected[tab] = b.id
+    end
+end
+
+-- The bond on screen became half of a mutual bond, or its other half ended:
+-- it's on another tab now.
+local function Follow()
+    if tab == "log" then return end
+    local id = selected[tab]
+    local b = ns.Bonds:Get(id)
+    if tab == "mutual" and id then
+        b = b or ns.Bonds:Get(wornHalf)
+        if b and ns.Mutual:Pair(b) then return end
+    elseif not (b and ns.Mutual:Pair(b)) then return end
+    selected[tab] = nil
+    if b then Show(b) end
+end
+
 function W:Refresh()
     if not f or not f:IsShown() then return end
-    local slaves, masters = ns.Bonds:List("master"), ns.Bonds:List("slave")
+    Follow()
+    local slaves, masters, mutuals = ns.Mutual:OneWay("master"), ns.Mutual:OneWay("slave"), ns.Mutual:List()
     f.tabs.slaves:SetLabel("My " .. ns.db.titles.slaves .. " (" .. ns.len(slaves) .. ")")
     f.tabs.masters:SetLabel("My " .. ns.db.titles.masters .. " (" .. ns.len(masters) .. ")")
+    f.tabs.mutual:SetLabel(ns.Mutual.Cap(ns.Mutual:Names().mutuals) .. " (" .. ns.len(mutuals) .. ")")
     f.tabs.log:SetLabel("Command log")
     for id, b in pairs(f.tabs) do UI:StyleButton(b, id == tab and "tabOn" or "tab") end
     f.foot:SetText("Your default titles are " .. ns.db.titles.master .. " and " .. ns.db.titles.slave .. ". Each bond can have its own.")
@@ -372,17 +449,22 @@ function W:Refresh()
         return
     end
     f.fullLog:Hide()
-    local items = tab == "slaves" and slaves or masters
+    local items = tab == "slaves" and slaves or tab == "mutual" and mutuals or masters
     -- offers still open come after the slaves
     if tab == "slaves" then for _, b in ipairs(ns.Bonds:Offers()) do table.insert(items, b) end end
     if not ns.Bonds:Get(selected[tab]) and items[1] then selected[tab] = items[1].id end
+    if tab == "mutual" then
+        local other = ns.Mutual:Pair(ns.Bonds:Get(selected.mutual))
+        wornHalf = other and other.id
+    end
     f.list:SetItems(items)
     if not items[1] then
-        f.empty:SetText(tab == "slaves" and "No one wears your collar yet.\nUse \"+ Offer a collar\"." or "You wear no one's collar.")
+        f.empty:SetText(tab == "mutual" and "You and another player wear each other's collars in a " .. ns.Mutual:Names().mutual .. ".\nTo start one, use \"+ Offer a collar\" and tick \"" .. ns.Mutual.Cap(ns.Mutual:Names().mutualoffer) .. "\"."
+            or tab == "slaves" and "No one wears your collar yet.\nUse \"+ Offer a collar\"." or "You wear no one's collar.")
     else
         f.empty:SetText("")
     end
-    RefreshDetail(ns.Bonds:Get(selected[tab]))
+    if tab == "mutual" then RefreshDetail(W.Bond()) else RefreshDetail(ns.Bonds:Get(selected[tab])) end
 end
 
 function W:Open(which)
@@ -401,8 +483,7 @@ end
 function W:Select(id)
     local b = ns.Bonds:Get(id)
     if not b then return end
-    tab = b.role == "master" and "slaves" or "masters"
-    selected[tab] = id
+    Show(b)
     W:Open()
 end
 
