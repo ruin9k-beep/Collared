@@ -279,6 +279,24 @@ CollaredCharDB = CollaredCharDB or {}
 function getglobal(n) return _G[n] end
 function setglobal(n, v) _G[n] = v end
 
+-- Walking and running, and the player's own buffs
+MOCK.walking, MOCK.speed, MOCK.buffs, MOCK.sticky, MOCK.override = false, 0, {}, {}, {}
+function ToggleRun() MOCK.walking = not MOCK.walking end
+function GetUnitSpeed() return MOCK.speed, 7, 7, 4.7 end
+local function Cancel(i) if not MOCK.sticky[MOCK.buffs[i]] then table.remove(MOCK.buffs, i) end end
+C_UnitAuras = { GetBuffDataByIndex = function(_, i) return MOCK.buffs[i] and { name = MOCK.buffs[i], spellId = i } end }
+function CancelUnitBuff(_, i) Cancel(i) end
+function GetPlayerBuff(i) return MOCK.buffs[i + 1] and i or -1 end
+function CancelPlayerBuff(i) Cancel(i + 1) end
+function methods.SetPlayerBuff(self, i) _G[self._name .. "TextLeft1"] = { GetText = function() return MOCK.buffs[i + 1] end } end
+function SetOverrideBinding(_, _, key, command) MOCK.override[key] = command end
+function ClearOverrideBindings() MOCK.override = {} end
+function hooksecurefunc(a, b, c)
+    if type(a) ~= "table" then a, b, c = _G, a, b end
+    local orig = a[b]
+    a[b] = function(...) local r = { orig(...) } c(...) return unpack(r) end
+end
+
 -- Test result reporting hook used by the test file.
 function MOCK.Report(name, ok, msg)
     if ok then
