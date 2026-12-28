@@ -45,8 +45,8 @@ local function Rows()
     T("gear", "The piece being taken off or put on, or \"gear\" if there are several", "gloves")
     T("buff", "The buff the slave has to give up, or your word for every buff", "Arcane Intellect")
 
-    for _, who in ipairs({ "master", "slave" }) do
-        H((who == "master" and "The master's" or "The slave's") .. " pronouns")
+    for _, who in ipairs({ "master", "slave", "other" }) do
+        H((who == "master" and "The master's pronouns" or who == "slave" and "The slave's pronouns" or "The other player's pronouns (see {other})"))
         for _, form in ipairs(ns.Tokens.FORMS) do
             T(who .. form, FORM_HELP[form] or form)
         end
@@ -117,6 +117,16 @@ local function Rows()
             end
         end
     end
+    if ns.Mutual then
+        local M = ns.Mutual
+        H("Mutual bonds: your own words (Options > Words)")
+        for _, row in ipairs(M.NAME_ROWS) do
+            for j = 2, 6 do
+                local key = row[j]
+                if key then T(key, ns.Trim(row[1]) .. ". The default is \"" .. tostring(M.NAMES[key]) .. "\"") end
+            end
+        end
+    end
     return out
 end
 
@@ -158,7 +168,7 @@ local function UsedIn(tok, bond)
         end
     end
     for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id))) end
-    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders }) do
+    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders, ns.Mutual }) do
         local mine = g:MyNames() or {}
         for _, row in ipairs(g.NAME_ROWS) do
             for j = 2, 6 do
