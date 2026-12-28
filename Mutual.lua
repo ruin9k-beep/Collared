@@ -1,0 +1,254 @@
+-- Collared: mutual bonds. Two players who wear each other's collars.
+--
+-- A mutual bond is two ordinary bonds between the same two players, one each
+-- way, each with its own settings. Nothing marks them: a pair is found by
+-- looking (Mutual:Pair), so two people who collared each other one at a time
+-- have one too, whatever version made their bonds.
+--
+-- Making one in a single step:
+--   master -> slave  OF { ..., mu = true }   a collar, and I'll wear yours
+--   slave -> master  OA { ..., mu = true }   accepted; mine comes next
+--   slave -> master  OF { ..., re = id }     the collar asked for along with
+--                                            offer id: put on without asking
+-- From a bond that goes one way:
+--   master -> slave  MQ {}                   offer me yours too?
+--   slave -> master  OF { ..., re = id } or  MD {} (no)
+-- bond.askBack (on the master's side) is set while the master is waiting
+-- for a collar in return: only then is an offer with re put on unasked.
+
+local ns = Collared
+local Mutual = {}
+ns.Mutual = Mutual
+
+Mutual.SINCE = "0.8.2"   -- older versions don't know mu, re and MQ
+
+---------------------------------------------------------------------------
+-- Words: my own (Options > Words), each a token too. Each player sees their
+-- own words for it: nobody is the only master here.
+---------------------------------------------------------------------------
+Mutual.NAMES = {
+    mutual = "mutual bond", mutuals = "mutual bonds",
+    mutualgiven = "The collar you gave", mutualworn = "The collar you wear",
+    mutualmake = "Make mutual",
+    mutualoffer = "Offer a {mutual}",
+    mutualofferhint = "They put their collar on you at the same time. Each of you controls the settings of the collar you gave.",
+    mutualoffered = "A {mutual} is offered",
+    mutualaccept = "Accepting also puts your collar on {master}, so you can do all of this to {masterhim} too.",
+    mutualask = "{other} asks to wear your collar too, which makes this a {mutual}. Give {otherhim} your collar?",
+    mutualasked = "You asked {other} for {otherhis} collar.",
+    mutualno = "{other} doesn't want a {mutual} right now.",
+    mutualstart = "You and {other} now have a {mutual}.",
+    mutualhalf = "Your {mutual} with {other} is over, but the other collar stays on.",
+    mutualover = "Your {mutual} with {other} is over. Both collars are off.",
+    mutualendgiven = "Take back only the collar you gave",
+    mutualendworn = "Take off only the collar you wear",
+    mutualendboth = "End the {mutual} (both collars)",
+}
+Mutual.NAME_ROWS = {
+    { "Name of the relationship", "mutual", "mutuals", g = "words", sub = { "one", "several" } },
+    { "Which collar is shown", "mutualgiven", "mutualworn", g = "words" },
+    { "Button on a one-way bond", "mutualmake", g = "words" },
+    { "Offer form: checkbox", "mutualoffer", wide = true, g = "words" },
+    { "Offer form: line under the checkbox", "mutualofferhint", wide = true, g = "words" },
+    { "Offer received: title", "mutualoffered", wide = true, g = "words" },
+    { "Offer received: what accepting does", "mutualaccept", wide = true, g = "words" },
+    { "Question when your master asks for your collar", "mutualask", wide = true, g = "words" },
+    { "You asked for their collar", "mutualasked", wide = true, g = "words" },
+    { "They said no", "mutualno", wide = true, g = "words" },
+    { "Mutual bond made", "mutualstart", wide = true, g = "words" },
+    { "One side ended", "mutualhalf", wide = true, g = "words" },
+    { "Both sides ended", "mutualover", wide = true, g = "words" },
+    { "Ending menu: the collar you gave", "mutualendgiven", wide = true, g = "words" },
+    { "Ending menu: the collar you wear", "mutualendworn", wide = true, g = "words" },
+    { "Ending menu: both", "mutualendboth", wide = true, g = "words" },
+}
+Mutual.NAME_MAX = 160
+Mutual.TOKEN = {}
+for k in pairs(Mutual.NAMES) do Mutual.TOKEN[k] = true end
+
+ns.GameKit.Mixin(Mutual, { opt = "mutual", field = "munames", inner = { "mutual", "mutuals" }, prefix = "MU_", word = "mutual" })
+local NamesOf = Mutual.Names
+function Mutual:Names() return NamesOf(self, nil) end
+
+function Mutual:Tokens(bond, ctx)
+    local n = self:Names()
+    for k in pairs(self.NAMES) do if ctx[k] == nil then ctx[k] = n[k] end end
+end
+
+-- One of the texts about this partner ({other}).
+function Mutual:Text(key, partner)
+    local pr = ns.Tokens:PronounsOf(partner)
+    local ctx = ns.Tokens:Context(nil, { other = partner, otherPr = pr, slave = partner, slavePr = pr })
+    return self.Cap(ns.Tokens:Names(ns.Tokens:Render(self:Names()[key], ctx)))
+end
+
+-- What accepting a mutual offer from this player does.
+function Mutual:Offered(from, pr)
+    local ctx = ns.Tokens:Context(nil, { master = from, masterPr = pr, slave = ns:Me(), slavePr = ns.Tokens:MyPronouns() })
+    return self.Cap(ns.Tokens:Names(ns.Tokens:Render(self:Names().mutualaccept, ctx)))
+end
+
+---------------------------------------------------------------------------
+-- Finding pairs
+---------------------------------------------------------------------------
+-- My oldest bond with this player where I'm this role. anyStatus: an offer
+-- still open counts.
+function Mutual:With(key, role, anyStatus)
+    local best
+    for _, b in pairs(ns.db.bonds) do
+        if b.partner == key and b.role == role and (anyStatus or b.status == "active")
+            and (not best or (b.created or 0) < (best.created or 0)
+                or ((b.created or 0) == (best.created or 0) and b.id < best.id)) then best = b end
+    end
+    return best
+end
+
+-- The other half of a mutual bond, or nil. (Of several collars one way,
+-- the oldest is the one that pairs.)
+function Mutual:Pair(bond)
+    if not bond or bond.status ~= "active" then return nil end
+    if self:With(bond.partner, bond.role) ~= bond then return nil end
+    return self:With(bond.partner, bond.role == "master" and "slave" or "master")
+end
+
+-- The half where I'm the master, for a bond that has a pair; else the bond.
+function Mutual:Main(bond)
+    if bond and bond.role == "slave" then return self:Pair(bond) or bond end
+    return bond
+end
+
+-- Every mutual bond, as the half where I'm the master.
+function Mutual:List()
+    local out = {}
+    for _, b in ipairs(ns.Bonds:List("master")) do
+        if self:Pair(b) then table.insert(out, b) end
+    end
+    return out
+end
+
+-- My bonds of one role that aren't half of a mutual bond.
+function Mutual:OneWay(role)
+    local out = {}
+    for _, b in ipairs(ns.Bonds:List(role)) do
+        if not self:Pair(b) then table.insert(out, b) end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Making one
+---------------------------------------------------------------------------
+-- (Bonds.lua: a bond of mine just became active.) mine: I put the last
+-- collar on, so the emote is mine to send.
+function Mutual:Formed(bond, mine)
+    if not self:Pair(bond) then return end
+    ns.Bonds:Notice(self:Text("mutualstart", bond.partner))
+    if mine then ns.Emotes:Send(bond, "mutual") end
+end
+
+-- Offers my collar to someone who asked for it along with bond (or offer) id.
+function Mutual:GiveBack(key, addr, id)
+    if self:With(key, "master", true) then return end   -- they have it, or an offer of it
+    ns.Bonds:Offer({ { key = key, addr = addr } }, ns.Bonds:NewSettings(), { re = id })
+end
+
+-- Is this offer the collar I asked for?
+function Mutual:Asked(msg, key)
+    local b = type(msg.re) == "string" and ns.Bonds:Get(msg.re)
+    return b and b.role == "master" and b.partner == key and b.askBack and b or nil
+end
+
+-- Master of a one-way bond: asks the slave for their collar.
+function Mutual:Ask(bond)
+    if bond.role ~= "master" or bond.status ~= "active" or self:Pair(bond) then return true end
+    local name = ns.Tokens:Name(bond.partner)
+    if not (ns.Net:InGroup(bond.partner) and ns.Net:Online(bond.partner)) then return false, name .. " isn't online in your party or raid" end
+    local v = ns.Bonds.peerVersion[bond.partner]
+    if v and ns.Bonds.CompareVersions(v, self.SINCE) < 0 then
+        return false, name .. " has Collared " .. v .. ", and this needs " .. self.SINCE .. " or later"
+    end
+    bond.askBack = true
+    ns.Bonds:Send(bond, { op = "MQ" })
+    ns.Bonds:Notice(self:Text("mutualasked", bond.partner))
+    return true
+end
+
+-- Makes a one-way bond mutual: a master asks for their slave's collar, a
+-- slave offers their own.
+function Mutual:Make(bond)
+    if bond.role == "master" then return self:Ask(bond) end
+    ns.OfferComposer:Open(bond.partner)
+    return true
+end
+
+-- (Forever calls these with the dialog first; 1.12 with the data first)
+local function Data(a, b)
+    return (type(b) == "table" and b.yes and b) or (type(a) == "table" and a.yes and a) or nil
+end
+StaticPopupDialogs["COLLARED_MUTUAL"] = {
+    text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function(a, b) local d = Data(a, b); if d then d.yes() end end,
+    OnCancel = function(a, b) local d = Data(a, b); if d then d.no() end end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+ns.Bonds:OnPartner("MQ", "slave", function(bond, msg, key, addr)
+    if Mutual:Pair(bond) then return end
+    local id = bond.id
+    StaticPopup_Show("COLLARED_MUTUAL", Mutual:Text("mutualask", key), nil, {
+        yes = function() if ns.Bonds:Get(id) then Mutual:GiveBack(key, addr, id) end end,
+        no = function() if ns.Bonds:Get(id) then ns.Bonds:Send(bond, { op = "MD" }) end end,
+    })
+end)
+
+ns.Bonds:OnPartner("MD", "master", function(bond, msg, key)
+    if not bond.askBack then return end
+    bond.askBack = nil
+    ns.Bonds:Notice(Mutual:Text("mutualno", key))
+end)
+
+---------------------------------------------------------------------------
+-- Ending
+---------------------------------------------------------------------------
+-- Ends both halves. The partner is told once (pair: the other half's id;
+-- the second REL is for versions that don't read it).
+function Mutual:EndBoth(bond)
+    local other = self:Pair(bond)
+    if not other then return ns.Bonds:End(bond) end
+    ns.Emotes:Send(self:Main(bond), "mutualend")
+    ns.Bonds:End(bond, true, other.id)
+    ns.Bonds:End(other, true)
+    ns.Bonds:Notice(self:Text("mutualover", bond.partner))
+end
+
+-- Asks before ending a bond; for a mutual one, asks which side first.
+-- text: the question for this bond alone. done(): after it ended.
+function Mutual:EndMenu(anchor, bond, text, done)
+    local function One()
+        ns:Confirm(text, function()
+            if ns.Bonds:Get(bond.id) then ns.Bonds:End(bond) end
+            if done then done() end
+        end)
+    end
+    if not self:Pair(bond) then return One() end
+    ns.UI:Menu(anchor, {
+        { label = self:Text(bond.role == "master" and "mutualendgiven" or "mutualendworn", bond.partner), fn = One },
+        { label = "|cfff2a898" .. self:Text("mutualendboth", bond.partner) .. "|r", fn = function()
+            ns:Confirm("End your " .. self:Names().mutual .. " with " .. ns.Tokens:Name(bond.partner) .. "? Both collars come off.", function()
+                if ns.Bonds:Get(bond.id) then self:EndBoth(bond) end
+                if done then done() end
+            end)
+        end },
+    })
+end
+
+---------------------------------------------------------------------------
+-- Saved words
+---------------------------------------------------------------------------
+ns:Listen("DB_READY", function()
+    local o = ns.db.options
+    o.mutual = o.mutual or {}
+    o.mutual.names = o.mutual.names or {}
+end)
+
+function Mutual:NamesChanged() ns.MainWindow:Refresh() end
