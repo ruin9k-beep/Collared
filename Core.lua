@@ -13,7 +13,7 @@
 Collared = Collared or {}
 local ns = Collared
 
-ns.VERSION = ns.AddonVersion() or "0.8.2"
+ns.VERSION = ns.AddonVersion() or "0.8.3"
 ns.PROTOCOL = 1
 
 ns.COLOR = {
@@ -403,7 +403,7 @@ SlashCmdList["COLLARED"] = function(msg)
     elseif msg == "net" then
         if ns.Net then ns.Net:Report() end
     elseif msg == "help" then
-        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net - show connection details; /ce <text> - send your own Collared emote")
+        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net - show connection details; /ce <text> - send your own Collared emote; /cpop <text> - show a message on your slave's screen and ask for Obey; /cnote <text> - the same without Obey")
     else
         if ns.MainWindow then ns.MainWindow:Toggle() end
     end
