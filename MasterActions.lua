@@ -60,7 +60,7 @@ function A.CommandMenu(anchor, b)
     -- walk, run, or whatever they like (the standing order is checked)
     local n = ns.Orders:Names(b)
     for _, mode in ipairs(ns.Orders.MODES) do local mode = mode
-        local on = (b.pace and b.pace.mode or "free") == mode
+        local on = (ns.Orders:InForce(b) or "free") == mode
         table.insert(items, { label = "|cff9fd98a" .. n[mode == "free" and "pacefree" or mode] .. "|r" .. (on and (" " .. UI.ICON.check) or ""),
             fn = function() A.Try(ns.Orders:Pace(b, mode)) end })
     end
@@ -71,10 +71,19 @@ end
 -- the menu is filled in when it comes.
 local buffMenu
 local function ShowBuffs(anchor, b)
-    local items = { { label = ns.Orders:Say(b, "buffsall"), fn = function() A.Try(ns.Orders:Dismiss(b)) end } }
-    for i, name in ipairs(ns.Orders.buffs[b.id] or {}) do local name = name
-        if i > 28 then break end
-        table.insert(items, { label = name, fn = function() A.Try(ns.Orders:Dismiss(b, name)) end })
+    local Or = ns.Orders
+    local state, list = Or.buffState[b.id], Or.buffs[b.id] or {}
+    local head = state == "asking" and Or:Say(b, "buffsasking") or state == "silent" and Or:Say(b, "buffsnoanswer")
+        or type(state) == "table" and (Or:Say(b, "buffsrefused") .. ": " .. state.why)
+        or Or:Say(b, list[1] and "buffslist" or "buffsnone")
+    -- the first line only says how it stands, so the list can come in under the mouse
+    local items = { { label = "|cffa89f8d" .. head .. "|r", note = true } }
+    if not state and list[1] then
+        table.insert(items, { label = "|cff9fd98a" .. Or:Say(b, "buffsall") .. "|r", fn = function() A.Try(Or:Dismiss(b)) end })
+        for i, name in ipairs(list) do local name = name
+            if i > 28 then break end
+            table.insert(items, { label = name, fn = function() A.Try(Or:Dismiss(b, name)) end })
+        end
     end
     buffMenu = { menu = UI:Menu(anchor, items), items = items, anchor = anchor, bond = b.id }
 end

@@ -36,8 +36,7 @@ local function Plain(s) return (string.gsub(tostring(s or ""), "|", "||")) end
 local EMOTE_GROUPS = {
     { "collar", "Collar: emotes", { accept = 1, equip = 1, remove = 1, release = 1, unbond = 1 } },
     { "leash", "Collar: leash emotes", { leashon = 1, leashoff = 1, tug = 1, tugtaut = 1, follow = 1, taut = 1 } },
-    { "orders", "Collar: commands, gag", { command = 1, obey = 1, gagon = 1, gagoff = 1, gagmumble = 1,
-        paceorderwalk = 1, paceorderrun = 1, paceorderfree = 1, pacewalks = 1, paceruns = 1, bufforder = 1, buffdrop = 1 } },
+    { "orders", "Collar: commands, gag", { command = 1, obey = 1, gagon = 1, gagoff = 1, gagmumble = 1 } },
     { "dress", "Collar: strip, dress", { striporder = 1, strip = 1, dressorder = 1, dress = 1, pantsdown = 1, pantsup = 1, bared = 1, covered = 1 } },
 }
 local function EmoteGroup(id)
@@ -45,6 +44,7 @@ local function EmoteGroup(id)
     if string.find(id, "^wt") then return "wtemotes" end
     if string.find(id, "^spank") or string.find(id, "^ouch") then return "spemotes" end
     if string.find(id, "^rule") or id == "praise" or id == "scold" then return "ruemotes" end
+    if string.find(id, "^pace") or string.find(id, "^buff") then return "oremotes" end
     return "collar"
 end
 
@@ -79,6 +79,7 @@ local function Groups()
         table.insert(out, { id = "ru.favor", title = R .. ": " .. rn.favor .. " levels" })
         table.insert(out, { id = "ru.texts", title = R .. ": messages" })
     end
+    table.insert(out, { id = "oremotes", title = "Pace and buffs: emotes" })
     table.insert(out, { id = "or.words", title = "Pace and buffs: words" })
     return out
 end

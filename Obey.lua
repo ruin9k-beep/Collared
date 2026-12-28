@@ -9,7 +9,9 @@
 --       macro = "/cancelaura X"   run as a secure macro on that press
 --       binding = "TOGGLERUN"     something only one of the game's own keys
 --                                 can do: Obey's key becomes that key while
---                                 the item is first (a mouse click skips it)
+--                                 the item is first; a mouse click can't do
+--                                 it, and calls the item's click() instead
+--       onDrop(reason)            called if it leaves the queue undone
 --   Obey:Cancel(bondID, kind, why, reason)
 -- A command that leaves the queue without being done (it expired, the leash
 -- paused, a newer order replaced it) is reported to the master as not done.
@@ -94,12 +96,13 @@ function Obey:IdleMaster()
 end
 
 function Obey:UpdateButton()
-    if InCombat() then pendingAttr = true return end
+    -- (the button can't change in combat, but the text under it can)
+    if InCombat() then pendingAttr = true; ns:Fire("OBEY_CHANGED") return end
     pendingAttr = false
     local first = self:Top()
     BindKey(not ns.suspended and first and first.binding or nil)
     local top = self:ClickTop()
-    self.idle = not top and ns.db and not ns.suspended and self:IdleMaster() or nil
+    self.idle = not first and ns.db and not ns.suspended and self:IdleMaster() or nil
     local follow = not ns.suspended and ((top and top.kind == "follow" and top.bond) or self.idle)
     if follow then
         button:SetAttribute("type", "macro")
@@ -145,6 +148,7 @@ end
 -- master it wasn't carried out, and why.
 function Obey:Drop(i, reason)
     local q = table.remove(self.queue, i)
+    if q and q.onDrop and ns.Bonds:Get(q.bond.id) then q.onDrop(reason or "cancelled") end
     if q and q.command and ns.Bonds:Get(q.bond.id) then
         ns.Bonds:Send(q.bond, { op = "CR", name = q.command, result = "not done: " .. (reason or "cancelled") })
         ns.Bonds:Log(q.bond, q.command .. " - not done: " .. (reason or "cancelled"))
@@ -176,7 +180,11 @@ end
 button:SetScript("PreClick", function(self, mouse, down)
     if ns.suspended or not Wanted(down) then return end
     local top = Obey:ClickTop()
-    if not top then return end
+    if not top then
+        local first = Obey:Top()
+        if first and first.click then first.click() end
+        return
+    end
     if top.kind ~= "follow" then
         if not InCombat() and not top.macro then self:SetAttribute("type", nil) end
         table.remove(Obey.queue, 1)
