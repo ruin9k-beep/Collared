@@ -6,9 +6,9 @@
 -- Collared.
 --   Emotes:Send(bond, event, extra)  the event's text, as this character
 --   Emotes:SendText(bond, text, extra) a script's own text
--- Who sees it: Collared users within the sender's range (60 yards unless
--- changed) on the same map, and always both people in the bond. In
--- dungeons and raids, where positions may not be known, the party or raid.
+-- Who sees it: Collared users in the sender's party or raid, within the
+-- sender's range (60 yards unless changed) when both positions are known,
+-- and the sender's partners in the group wherever they are.
 -- Players can mute emotes from collars they're not part of (Options).
 
 local ns = Collared
@@ -111,7 +111,7 @@ function Emotes:SendText(bond, template, extra, id)
     local line = ns.Tokens:Line(ns:Me(), ns.Tokens:Render(template, ctx))
     local msg = Emotes:New(line)
     msg.m, msg.s = ctx.master, ctx.slave
-    self:Spread(msg, bond and bond.partnerAddr and { bond.partnerAddr } or nil)
+    self:Spread(msg)
     return line     -- (what went out: true to callers that only ask if it did)
 end
 
@@ -122,18 +122,15 @@ function Emotes:New(line)
         x = x and math.floor(x), y = y and math.floor(y), r = ns.db.options.range or 60 }
 end
 
--- Shows it here and sends it to Collared users in range (my group, in an
--- instance), and to these partners wherever they are.
-function Emotes:Spread(msg, partners)
+-- Shows it here and sends it to my party or raid.
+function Emotes:Spread(msg)
     self:Show(msg)
-    local inInstance = IsInInstance and IsInInstance()
-    if inInstance or not ns.Net:Broadcast(msg) then ns.Net:Group(msg) end
-    for _, addr in ipairs(partners or {}) do ns.Net:Whisper(addr, ns.Copy(msg)) end
+    ns.Net:Group(msg)
 end
 
 -- /ce: an emote in my own words, sent through Collared's hidden addon chat
--- (players without Collared never see it): to Collared users in range,
--- and to every partner (masters and slaves) wherever they are.
+-- (players without Collared never see it): to Collared users in my party
+-- or raid.
 Emotes.CUSTOM_MAX = 255
 local lastCustom
 function Emotes:Custom(text)
@@ -146,14 +143,7 @@ function Emotes:Custom(text)
     if lastCustom and now - lastCustom < 1 then ns:Print("Can't: one /ce a second.") return false end
     lastCustom = now
     if string.len(text) > self.CUSTOM_MAX then text = string.sub(text, 1, self.CUSTOM_MAX) end
-    local partners, to = {}, {}
-    for _, b in pairs(ns.db.bonds) do
-        if b.status ~= "offered" and b.partnerAddr and not to[b.partnerAddr] then
-            to[b.partnerAddr] = true
-            table.insert(partners, b.partnerAddr)
-        end
-    end
-    self:Spread(self:New(ns.Tokens:Line(ns:Me(), text)), partners)
+    self:Spread(self:New(ns.Tokens:Line(ns:Me(), text)))
     return true
 end
 
@@ -204,21 +194,29 @@ local function Partner(key)
     return false
 end
 
-function Emotes:ShouldShow(msg, key, how)
-    local me = ns:Me()
-    if self:Involves(msg, me) then return true end
-    if how == "WHISPER" and Partner(key) then return true end   -- my partners' emotes reach me anywhere
-    if ns.db.options.muteOthers then return false end
-    if how == "PARTY" or how == "RAID" or how == "INSTANCE_CHAT" then return true end
+-- Is this emote from too far away to see? Positions that aren't known, or
+-- can't be compared (1.12 with SuperWoW and without), count as close enough.
+local function TooFar(msg)
     local map, x, y = ns.Net:MyPosition()
+    if not map or not msg.map then return false end
+    if tostring(map) ~= tostring(msg.map) then
+        return not (ns.IS112 and string.sub(map, 1, 1) ~= string.sub(tostring(msg.map), 1, 1))
+    end
     local d = ns.Net.Distance(map, x, y, msg.map, msg.x, msg.y)
-    if not d then return false end
-    return d <= (tonumber(msg.r) or 60)
+    return d and d > (tonumber(msg.r) or 60) or false
 end
 
-ns.Net:On("E", function(msg, key, addr, how)
+function Emotes:ShouldShow(msg, key)
+    local me = ns:Me()
+    if self:Involves(msg, me) then return true end
+    if Partner(key) then return true end
+    if ns.db.options.muteOthers then return false end
+    return not TooFar(msg)
+end
+
+ns.Net:On("E", function(msg, key)
     if ns:IsMe(key) then return end
-    if not Emotes:ShouldShow(msg, key, how) then return end
+    if not Emotes:ShouldShow(msg, key) then return end
     Emotes:Show(msg)
 end)
 

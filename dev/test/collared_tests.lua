@@ -160,6 +160,123 @@ T("Net dispatch: an unknown op does not explode", function()
     assert_true(ok, "Dispatch survived unknown op")
 end)
 
+---------------------------------------------------------------------------
+-- Party and raid only
+---------------------------------------------------------------------------
+-- Runs fn with these players as my party, then puts everything back.
+local function withParty(names, fn)
+    local units, dir, bonds, inGroup, members = MOCK.units, ns.Net.dir, ns.db.bonds, IsInGroup, GetNumPartyMembers
+    local function set(list)
+        MOCK.units = { player = units.player }
+        for i, n in ipairs(list) do MOCK.units["party" .. i] = { name = n, guid = "g-" .. n } end
+        IsInGroup = function() return list[1] ~= nil end
+        GetNumPartyMembers = function() return #list end
+    end
+    ns.Net.dir, ns.db.bonds = {}, {}
+    set(names)
+    local ok, err = pcall(fn, set)
+    MOCK.units, ns.Net.dir, ns.db.bonds, IsInGroup, GetNumPartyMembers = units, dir, bonds, inGroup, members
+    assert_true(ok, err)
+end
+-- What went out through ns.AddonSend while fn ran.
+local function sentBy(fn)
+    local out, real = {}, ns.AddonSend
+    ns.AddonSend = function(_, text, chatType, target) table.insert(out, { text = text, type = chatType, target = target }) return true end
+    MOCK.Now(MOCK.clock + 100)
+    local ok, err = pcall(fn)
+    ns.AddonSend = real
+    assert_true(ok, err)
+    return out
+end
+local function hear(sender, chatType, msg)
+    ns.Net:Receive("Collared", "!" .. ns.Net.Escape(ns.Serialize(msg)), chatType, sender)
+end
+
+T("group only: sends to the party, and to nobody when alone", function()
+    withParty({ "Friend" }, function(set)
+        local out = sentBy(function() ns.Net:Beacon(); ns.Net:Whisper("Friend", { op = "X" }); ns.Net:Whisper("Outsider", { op = "X" }) end)
+        assert_true(#out >= 2, "messages")   -- (1.12 sends the beacon in two pieces)
+        assert_eq(out[1].type, "PARTY", "beacon")
+        assert_eq(out[#out].target, "Friend", "whisper")
+        for _, m in ipairs(out) do assert_true(m.target ~= "Outsider", "nothing to an outsider") end
+        set({})
+        out = sentBy(function() ns.Net:Beacon(); ns.Net:Whisper("Friend", { op = "X" }); ns.Emotes:Custom("waves.") end)
+        assert_eq(#out, 0, "messages when alone")
+    end)
+end)
+
+T("group only: hears the group, not outsiders or the old channel", function()
+    withParty({ "Friend" }, function()
+        hear("Friend", "PARTY", { op = "B", guid = "g-Friend" })
+        hear("Outsider", "WHISPER", { op = "B", guid = "g-Outsider" })
+        hear("Outsider", "CHANNEL", { op = "B", guid = "g-Outsider" })
+        assert_true(ns.Net:Online("Friend"), "Friend is online")
+        assert_eq(ns.Net:Seen("Outsider"), nil, "Outsider")
+        assert_eq(ns.Net:Others()[1].key, "Friend", "offer list")
+        -- (the arrival is what's checked: the modern mock runs the offer's timeout at once)
+        local got = {}
+        ns:Listen("OFFER_RECEIVED", function(id) if id then got[id] = true end end)
+        hear("Outsider", "WHISPER", { op = "OF", id = "t-out", s = {} })
+        hear("Friend", "WHISPER", { op = "OF", id = "t-in", s = {} })
+        assert_eq(got["t-out"], nil, "outsider's offer")
+        assert_true(got["t-in"], "friend's offer")
+        ns.Bonds.pending["t-in"] = nil
+    end)
+end)
+
+T("group only: leaving the group ends offers and keeps the bond", function()
+    withParty({ "Testslave" }, function(set)
+        hear("Testslave", "PARTY", { op = "B", guid = "g-Testslave" })
+        local bond = makeBond("t-grp", "master")
+        local offer = makeBond("t-grp-offer", "master")
+        offer.status = "offered"
+        bond.synced = GetTime()
+        assert_true(ns.Control:Command(bond, "Kneel"), "command in the group")
+        set({})
+        MOCK.Fire(ns.GroupRosterEvents()[1])
+        MOCK.Now(MOCK.clock + 5)
+        MOCK.Advance(0.01)
+        assert_eq(ns.Net:Seen("Testslave"), nil, "forgotten")
+        assert_eq(ns.db.bonds["t-grp-offer"], nil, "open offer")
+        assert_true(ns.db.bonds["t-grp"], "bond kept")
+        assert_eq(bond.synced, nil, "compared again on return")
+        local ok, why = ns.Control:Command(bond, "Kneel")
+        assert_eq(ok, false, "command out of the group")
+        assert_eq(why, "they're not in your party or raid", "why")
+        assert_eq(ns.Leash:PauseReason(bond), "not in your group", "leash")
+        set({ "Testslave" })
+        MOCK.Now(MOCK.clock + 200)
+        local out = sentBy(function() hear("Testslave", "PARTY", { op = "B", guid = "g-Testslave" }) end)
+        assert_true(out[1] and out[1].text:find("SY", 1, true), "checks in on return")
+    end)
+end)
+
+T("group only: emote range counts when positions are known", function()
+    withParty({ "Friend", "Testmaster" }, function()
+        local real = ns.Net.MyPosition
+        ns.Net.MyPosition = function() return "z1", 0, 0 end
+        local E = ns.Emotes
+        local near, far = { map = "z1", x = 10, y = 0, r = 60 }, { map = "z1", x = 500, y = 0, r = 60 }
+        local a, b, c, d = E:ShouldShow(near, "Friend"), E:ShouldShow(far, "Friend"), E:ShouldShow({}, "Friend"), E:ShouldShow({ map = "z2" }, "Friend")
+        makeBond("t-rng", "slave")
+        local e = E:ShouldShow(far, "Testmaster")
+        ns.Net.MyPosition = real
+        assert_eq(a, true, "near"); assert_eq(b, false, "far"); assert_eq(c, true, "unknown"); assert_eq(d, false, "other zone")
+        assert_eq(e, true, "a partner, far")
+    end)
+end)
+
+T("the old CollaredNet channel is left at login", function()
+    local left
+    GetChannelName = function(n) return n == "CollaredNet" and not left and 5 or 0 end
+    LeaveChannelByName = function(n) left = n end
+    ns:Fire("LOGIN")
+    MOCK.Now(MOCK.clock + 20)
+    MOCK.Advance(0.01)
+    GetChannelName, LeaveChannelByName = nil, nil
+    assert_eq(left, "CollaredNet", "left")
+end)
+
 print(string.rep("-", 46))
 if MOCK.failures and MOCK.failures > 0 then
     print(MOCK.failures .. " TEST(S) FAILED")

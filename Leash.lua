@@ -54,7 +54,7 @@ function Leash:PauseReason(bond)
     if dead then return "you're dead" end
     if inst and PauseInInstances(bond) then return "paused in a dungeon" end
     local s = self:PartnerState(bond)
-    if not s then return "offline" end
+    if not s then return ns.Net:InGroup(bond.partner) and "offline" or "not in your group" end
     if s.taxi then return "in flight" end
     if s.dead then return "dead" end
     if s.inst and PauseInInstances(bond) then return "paused in a dungeon" end
