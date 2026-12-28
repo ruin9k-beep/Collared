@@ -190,6 +190,7 @@ local function Build()
         { "tug", "Tug leash", On(A.Tug) },
         { "clip", "Clip leash", On(A.ToggleLeash) },
         { "command", "Command " .. UI.ICON.down, On(function(b, self) A.CommandMenu(self, b) end) },
+        { "message", "Message", On(A.Message), "Show a message on their screen." },
         { "emote", "Force emote " .. UI.ICON.down, On(function(b, self) A.EmoteMenu(self, b) end), A.EMOTE_TIP },
         { "gag", "Gag", On(A.ToggleGag) },
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
@@ -361,9 +362,10 @@ local function RefreshDetail(bond)
             local c = cmds[i]
             if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(UI:TextWidth(q.label) + 20); q:Show() else q:Hide() end
         end
-        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.buffs, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
+        A.UpdateButtons(bond, { bt.clip, bt.command, bt.message, bt.emote, bt.gag, bt.strip, bt.buffs, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
         bt.mutual:SetLabel(words.mutualmake); bt.mutual:SetShown(not mutual)
         bt.weights:SetLabel(ns.Weights.Cap(ns.Weights:Names(bond).weights))
+        bt.message:SetLabel(ns.Popups:Names().popup)
         bt.buffs:SetLabel(ns.Orders:Names(bond).buffs .. " " .. UI.ICON.down)
         bt.rules:SetLabel(ns.Rules.Cap(ns.Rules:Names(bond).rules))
     else

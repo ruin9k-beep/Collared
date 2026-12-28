@@ -2,7 +2,7 @@
 ## Title: |cffe8c66aCollared|r
 ## Notes: Roleplay collars and leashes between players. Type /collared to open.
 ## Author: ruin9k
-## Version: 0.8.2
+## Version: 0.8.3
 ## OptionalDeps: TurtleRP
 ## SavedVariables: CollaredDB
 ## SavedVariablesPerCharacter: CollaredCharDB
@@ -26,6 +26,7 @@ Weights.lua
 Rules.lua
 Orders.lua
 Mutual.lua
+Popups.lua
 Ambient.lua
 Scenes.lua
 Gag.lua
@@ -43,6 +44,7 @@ SpankWindow.lua
 RulesWindow.lua
 WeightsWindow.lua
 DressWindow.lua
+PopupWindow.lua
 WordsEditor.lua
 Options.lua
 TokensWindow.lua
