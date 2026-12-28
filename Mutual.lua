@@ -20,7 +20,7 @@ local ns = Collared
 local Mutual = {}
 ns.Mutual = Mutual
 
-Mutual.SINCE = "0.9.0"   -- older versions don't know mu, re and MQ
+Mutual.SINCE = "0.8.2"   -- older versions don't know mu, re and MQ
 
 ---------------------------------------------------------------------------
 -- Words: my own (Options > Words), each a token too. Each player sees their
