@@ -229,11 +229,13 @@ end
 
 -- Why the master can't act on this bond right now, or nil when they can.
 -- Accepting the collar accepts everything the master can order; only a
--- collar that's off (or too many actions at once) stops it. way: "out" when
+-- collar that's off, a slave who isn't in the group (or too many actions
+-- at once) stops it. way: "out" when
 -- the master's Collared sends it, "in" when the slave's gets it (each side
 -- counts two actions a second).
 function Bonds:Why(bond, way)
     if not self:Active(bond) then return "the collar is off" end
+    if way == "out" and not ns.Net:InGroup(bond.partner) then return "they're not in your party or raid" end
     if way and not self:Allow(bond, way) then return "slow down (two actions a second)" end
     return nil
 end
@@ -366,39 +368,6 @@ ns:Every(5, function()
     end
 end)
 
--- Is this player in my party or raid? By their GUID (sent with the offer,
--- or from their beacon), then by name (whole, or first name only where
--- that's all the game gives).
-local function InGroup(key, guid)
-    local e = ns.Net:Seen(key)
-    guid = guid or (e and e.guid)
-    if guid and IsGUIDInGroup and IsGUIDInGroup(guid) then return true end
-    local raid = ns.InRaid()
-    for i = 1, raid and 40 or 4 do
-        local u = (raid and "raid" or "party") .. i
-        if UnitExists(u) then
-            if guid and ns.UnitGUID(u) == guid then return true end
-            if ns.SameName(ns.UnitFullName(u), key) then return true end
-        end
-    end
-    return false
-end
-
-local SameName = ns.SameName
-
-local function InFriendsOrGuild(key, guid)
-    local e = ns.Net:Seen(key)
-    guid = guid or (e and e.guid)
-    if guid and IsGuildMember and IsGuildMember(guid) then return true end
-    if ns.IsFriend(key, guid) then return true end
-    if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
-        for i = 1, GetNumGuildMembers() or 0 do
-            if SameName((GetGuildRosterInfo(i)), key) then return true end
-        end
-    end
-    return false
-end
-
 function Bonds:IsBlocked(key)
     for _, b in ipairs(ns.db.options.block or {}) do if b == key then return true end end
     return false
@@ -411,13 +380,6 @@ ns.Net:On("OF", function(msg, key, addr)
     if type(msg.s) ~= "table" or not msg.id then return end
     if Bonds:IsBlocked(key) then
         ns.Net:Whisper(addr, { op = "OD", id = msg.id, why = "blocked" })
-        return
-    end
-    local o = ns.db.options
-    if o.autoDeclineStrangers and not InGroup(key, msg.guid) and not (o.allowFriends and InFriendsOrGuild(key, msg.guid))
-        and not (ns.TestMode and ns.TestMode:IsFake(key)) then
-        ns.Net:Whisper(addr, { op = "OD", id = msg.id, why = "stranger" })
-        ns:Print(ns.Tokens:Name(key) .. " offered you a collar; declined automatically (not in your group, guild or friends - see Options).")
         return
     end
     Bonds.pending[msg.id] = { id = msg.id, from = key, addr = addr, s = msg.s,
@@ -511,8 +473,7 @@ Bonds:OnPartner("OD", "master", function(bond, msg, key, addr)
         return
     end
     ns.db.bonds[msg.id] = nil
-    local why = (msg.why == "stranger" and " (they only take offers from their group, guild or friends)")
-        or (msg.why == "blocked" and " (blocked)") or (msg.why == "no answer" and " (no answer in time)")
+    local why = (msg.why == "blocked" and " (blocked)") or (msg.why == "no answer" and " (no answer in time)")
         or (msg.why == "offline" and " (they went offline)") or ""
     Bonds:Notice(ns.Tokens:Name(key) .. " declined your collar" .. why .. ".")
     Bonds:Changed(nil)
@@ -721,6 +682,25 @@ ns.Net:On("HI", function(msg, key, addr)
     e.addr, e.seen = addr, GetTime()
     for _, b in pairs(ns.db.bonds) do if b.partner == key then b.synced = nil end end
     ns:Fire("PLAYER_SEEN", key, e, "WHISPER")
+    Bonds:Changed(nil)
+end)
+
+-- Out of the group is out of reach: open offers between us end, and a bond
+-- waits, to be compared again when they're back.
+ns:Listen("PLAYER_LEFT", function(key)
+    for id, o in pairs(Bonds.pending) do
+        if o.from == key then Bonds.pending[id] = nil; ns:Fire("OFFER_RECEIVED", nil) end
+    end
+    for id, b in pairs(ns.db.bonds) do
+        if b.partner == key then
+            b.synced = nil
+            if ns.Leash then ns.Leash.pos[id] = nil end
+            if b.status == "offered" then
+                ns.db.bonds[id] = nil
+                Bonds:Notice(ns.Tokens:Name(key) .. " left your group before answering your collar offer.")
+            end
+        end
+    end
     Bonds:Changed(nil)
 end)
 
