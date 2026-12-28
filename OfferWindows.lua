@@ -27,7 +27,7 @@ local function BuildComposer()
     cf = UI:Window("CollaredOfferComposer", 560, 640, "Offer a Collar")
     local who = UI:Section(cf, "Who")
     who:SetPoint("TOPLEFT", 12, -48); who:SetPoint("TOPRIGHT", -12, -48); who:SetHeight(170)
-    cf.hint = UI:Label(who, "Collared players in your party or raid. Tick everyone who should be offered this collar.", 11)
+    cf.hint = UI:Label(who, "These players in your group have Collared. Tick everyone you want to offer this collar to.", 11)
     cf.hint:SetPoint("TOPLEFT", 10, -26); cf.hint:SetWidth(500)
     cf.people = UI:List(who, 24, function(list)
         local r = ns.CreateFrame("Frame", nil, list)
@@ -84,9 +84,6 @@ local function BuildComposer()
         function() return settings.wornRule end, function(v) settings.wornRule = v end)
     cf.worn:SetPoint("LEFT", wl, "RIGHT", 10, 0)
 
-    local all = UI:Label(cf, "Once accepted, the collar lets you do everything Collared can: leash and tug, commands, forced emotes, gag, inspect, take, strip and collar scripts.", 11)
-    all:SetPoint("TOPLEFT", collar, "BOTTOMLEFT", 4, -12); all:SetWidth(520)
-
     cf.send = UI:Button(cf, "Offer collar", 160, 30, function()
         local targets = Targets()
         if not targets[1] then return end
@@ -114,7 +111,7 @@ function Composer:Refresh()
     for key in pairs(chosen) do if not have[key] then table.insert(items, { key = key }) end end
     for _, k in ipairs(ns.TestMode:FakeKeys()) do if not have[k] and not chosen[k] then table.insert(items, { key = k }) end end
     cf.people:SetItems(items)
-    cf.hint:SetText(items[1] and "Collared players in your party or raid. Tick everyone who should be offered this collar."
+    cf.hint:SetText(items[1] and "These players in your group have Collared. Tick everyone you want to offer this collar to."
         or "Nobody else in your party or raid has Collared.")
     cf.myTitle:SetText(settings.titles.master or "")
     cf.theirTitle:SetText(settings.titles.slave or "")
@@ -247,8 +244,8 @@ function Popup:Show(id)
     pf.icon:SetTexture("Interface\\Icons\\" .. (item.icon or "INV_Jewelry_Necklace_07"))
     pf.itemDesc:SetText((item.custom and "" or "A sturdy collar with a small brass bell. ") ..
         (s.tag and s.tag ~= "" and ("The tag reads: \"" .. s.tag .. "\"") or ""))
-    pf.itemNote:SetText(s.mode == "item" and ("TRP3 item - " .. (s.wornRule == "carried" and "works while you carry it" or "must be equipped to work"))
-        or "No item: the collar is always on")
+    pf.itemNote:SetText(s.mode == "item" and ("This is a TRP3 item. " .. (s.wornRule == "carried" and "It works while you carry it." or "It only works while it's equipped."))
+        or "This collar has no item, so it's always on.")
     pf.myTitleBox.label:SetText((string.gsub(pr.he, "^%l", string.upper)) .. " will be your")
     pf.myTitleBox.value:SetText(s.titles and s.titles.master or "Master")
     pf.theirTitleBox.label:SetText("You will be " .. pr.his)
