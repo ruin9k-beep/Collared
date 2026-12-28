@@ -1,6 +1,6 @@
 -- Collared: the master's control bar. A small movable bar to control a
 -- slave without opening the main window:
---   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Emote v] [Gag] [Strip v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
+--   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Emote v] [Gag] [Strip v] [Buffs v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
 -- The name button picks which slave (when there are several). Drag the
 -- grip (::) to move the bar; right-click the grip to hide it (Options turns
 -- it back on). Shown only while you have a slave.
@@ -72,6 +72,7 @@ local function Build()
     Add("emote", "Emote " .. UI.ICON.down, 70, On(function(b, self) A.EmoteMenu(self, b) end), "Force an emote. " .. A.EMOTE_TIP)
     Add("gag", "Gag", 50, On(A.ToggleGag))
     Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Take off one piece or everything visible, or dress them again.")
+    Add("buffs", "Buffs", 64, On(function(b, self) A.BuffMenu(self, b) end), "Make them dismiss one buff or all of them.")
     Add("spank", "Spank", 56, On(A.Spank))
     Add("weights", "Weights", 64, On(A.Weights), "Make them hold something heavy")
     Add("rules", "Rules", 64, On(function(b, self) A.RulesMenu(self, b) end))
@@ -99,10 +100,12 @@ function Bar:Refresh()
     btn.who.tip = ns.Tokens:Name(b.partner) .. " - " .. status .. (many and "\nClick to pick another slave." or "")
     btn.leash:SetLabel(A.LeashLabel(b, "Unleash", "Leash"))
     btn.gag:SetLabel(A.GagLabel(b))
-    A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
+    A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.buffs, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
     local n = ns.Weights:Names(b)
     btn.weights:SetLabel(ns.Weights.Cap(n.weights))
     btn.weights:SetWidth(math.max(56, UI:TextWidth(btn.weights.label) + 18))
+    btn.buffs:SetLabel(ns.Orders:Names(b).buffs .. " " .. UI.ICON.down)
+    btn.buffs:SetWidth(math.max(56, UI:TextWidth(btn.buffs.label) + 18))
     btn.rules:SetLabel(A.RulesLabel(b))
     btn.rules:SetWidth(math.max(56, UI:TextWidth(btn.rules.label) + 18))
     local rn = ns.Rules:Names(b)
@@ -110,7 +113,7 @@ function Bar:Refresh()
     btn.weights.tip = "Make them " .. n.hold .. " " .. n.lightFlavor .. ", " .. n.mediumFlavor .. ", " .. n.heavyFlavor .. " or " .. n.massiveFlavor
     -- width follows the buttons
     local w = 22
-    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
+    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
         w = w + btn[k]:GetWidth() + 4
     end
     f:SetWidth(w)
