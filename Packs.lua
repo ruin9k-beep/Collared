@@ -87,7 +87,7 @@ function Packs.Clean(raw)
         end
         if n > 0 then pack.scenes = sc end
     end
-    if not next(pack) then return nil, "there's nothing in it Collared can use" end
+    if not next(pack) then return nil, "it has nothing Collared can use" end
     return pack
 end
 
@@ -206,7 +206,7 @@ function Packs:Import(pack, bond)
                 end
             end
             table.insert(done, Plural(n, "script", "scripts") .. " added to your defaults" ..
-                (skipped > 0 and (" (" .. Plural(skipped, "collar script", "collar scripts") .. " skipped: pick a bond for those)") or ""))
+                (skipped > 0 and (" (" .. Plural(skipped, "collar script", "collar scripts") .. " skipped, because those can only be added to a collar)") or ""))
         end
     end
     if pack.words then
@@ -265,20 +265,20 @@ local function Build()
         UI:Menu(self, items)
     end, "chip")
     f.source:SetPoint("TOPLEFT", 10, -28)
-    f.make = UI:Button(ex, "Make the text", 140, 24, function()
+    f.make = UI:Button(ex, "Create pack", 140, 24, function()
         if not f.pick then return end
         local pack = f.pick.make()
-        local ok, why = Packs.Clean(pack)
-        if not ok then f.result:SetText("|cfff2a898Nothing to share: " .. tostring(why) .. ".|r") return end
+        local ok = Packs.Clean(pack)
+        if not ok then f.result:SetText("|cfff2a898There's nothing to share there yet.|r") return end
         f.text:SetText(Packs.Encode(pack))
         f.text:SetFocus(); f.text:HighlightText()
-        f.result:SetText("In the box: " .. Packs.Summary(ok) .. ". Press Ctrl+C to copy it, then paste it anywhere.")
+        f.result:SetText("This pack has " .. Packs.Summary(ok) .. ". Press Ctrl+C to copy it, then paste it anywhere.")
         f.pack = nil
         Packs:Refresh()
     end, "good")
     f.make:SetPoint("LEFT", f.source, "RIGHT", 8, 0)
 
-    UI:Label(f, "The pack (copy it from here, or paste one here)", 10):SetPoint("TOPLEFT", 14, -126)
+    UI:Label(f, "Pack text (copy it to share, or paste one to import)", 10):SetPoint("TOPLEFT", 14, -126)
     f.text = UI:Edit(f, 616, 26)
     f.text:SetPoint("TOPLEFT", 12, -140)
     f.text:SetMaxLetters(200000)
@@ -294,7 +294,7 @@ local function Build()
 
     local im = UI:Section(f, "Import")
     im:SetPoint("BOTTOMLEFT", 12, 12); im:SetPoint("RIGHT", f, "RIGHT", -12, 0); im:SetHeight(110)
-    UI:Label(im, "Its scripts go to", 11):SetPoint("TOPLEFT", 10, -32)
+    UI:Label(im, "Add scripts to", 11):SetPoint("TOPLEFT", 10, -32)
     f.target = UI:Button(im, "", 330, 24, function(self)
         local items = { { label = "My default scripts", fn = function() f.bondID = nil; Packs:Refresh() end } }
         for _, b in ipairs(ns.Bonds:List("master")) do local b = b
@@ -305,8 +305,8 @@ local function Build()
         UI:Menu(self, items)
     end, "chip")
     f.target:SetPoint("TOPLEFT", 120, -28)
-    f.target.tip = "Scripts added to a collar are sent to that slave at once. Collar scripts can only go to a collar."
-    UI:Label(im, "Words, emote texts and scenes are always yours. Words you import replace yours, and go on to your slaves.", 10):SetPoint("TOPLEFT", 10, -62)
+    f.target.tip = "Scripts added to a collar are sent to that slave right away. Collar scripts can't be added to your defaults."
+    UI:Label(im, "Words, emote texts and scenes go into your own settings. New words replace yours for all your slaves.", 10):SetPoint("TOPLEFT", 10, -62)
     f.import = UI:Button(im, "Import", 110, 26, function()
         if not f.pack then Packs:Read() end
         if not f.pack then return end
@@ -330,9 +330,9 @@ function Packs:Read(quiet)
     local pack, why = Packs.Decode(text)
     f.pack = pack
     if pack then
-        f.result:SetText("In this pack: " .. Packs.Summary(pack) .. ".")
+        f.result:SetText("This pack has " .. Packs.Summary(pack) .. ".")
     elseif not quiet or string.sub(text, 1, string.len(Packs.HEAD)) == Packs.HEAD then
-        f.result:SetText("|cfff2a898Can't read it: " .. tostring(why) .. ".|r")
+        f.result:SetText("|cfff2a898This pack can't be read: " .. tostring(why) .. ".|r")
     end
     self:Refresh()
 end

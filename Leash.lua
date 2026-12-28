@@ -254,7 +254,7 @@ end
 
 -- Can the master tug right now? (true) or (false, why)
 function Leash:CanTug(bond)
-    if bond.role ~= "master" then return false, "not your slave" end
+    if bond.role ~= "master" then return false, "they're not your slave" end
     local why = ns.Bonds:Why(bond)
     if why then return false, why end
     if not (bond.leash and bond.leash.on) then return false, "no leash is clipped on" end
@@ -266,7 +266,7 @@ end
 function Leash:Tug(bond)
     local ok, why = self:CanTug(bond)
     if not ok then return false, why end
-    if not ns.Bonds:Allow(bond, "out") then return false, "slow down (two actions a second)" end
+    if not ns.Bonds:Allow(bond, "out") then return false, "only two actions per second are allowed" end
     -- taut as the slave's Collared last reported it
     ns.Emotes:Send(bond, self.taut[bond.id] and "tugtaut" or "tug")
     ns.Bonds:Send(bond, { op = "TUG" })
