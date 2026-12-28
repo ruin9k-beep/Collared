@@ -13,7 +13,7 @@
 Collared = Collared or {}
 local ns = Collared
 
-ns.VERSION = ns.AddonVersion() or "0.6.7"
+ns.VERSION = ns.AddonVersion() or "0.7.0"
 ns.PROTOCOL = 1
 
 ns.COLOR = {
@@ -288,8 +288,6 @@ ns.CHAR_DEFAULTS = {
     pronouns = { preset = "they" },
     titles = { master = "Master", masters = "Masters", slave = "Slave", slaves = "Slaves" },
     options = {
-        autoDeclineStrangers = true,
-        allowFriends = true,
         block = {},
         obeyButton = true,
         flash = true,
