@@ -36,6 +36,11 @@ dispatch, or handlers silently receive nils.
   Someone leaving the group leaves `Net.dir` too and fires `PLAYER_LEFT`. Up to 0.6.7
   there was also a hidden chat channel, `CollaredNet`; Net.lua leaves it at login.
 
+- Orders.lua: walk/run (`bond.pace`, a standing order in the SET) and dismissing buffs.
+  On Forever `ToggleRun` is protected, so an Obey item with `binding = "TOGGLERUN"`
+  overrides Obey's key with the game's own binding, and an item with `macro` runs
+  `/cancelaura`. Walk or run can't be asked for on either client: see `ns.SeenPace`.
+
 ## Headless test rig (dev/test/)
 Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
 

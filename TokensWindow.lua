@@ -43,6 +43,7 @@ local function Rows()
     T("command", "The command given (Command and Obeys emotes)", "Kneel")
     T("emote", "The emote someone aimed at the slave (\"Someone emotes at them\" scripts)", "hug")
     T("gear", "What Strip takes off or Dress puts on: one piece's word, or \"gear\" for several", "gloves")
+    T("buff", "The buff the slave is told to give up, or your word for all of them", "Arcane Intellect")
 
     for _, who in ipairs({ "master", "slave" }) do
         H((who == "master" and "The master's" or "The slave's") .. " pronouns")
@@ -100,6 +101,22 @@ local function Rows()
             end
         end
     end
+    if ns.Orders then
+        local R = ns.Orders
+        H("Walking, running and buffs: right now")
+        T("pace", "The pace the slave was ordered to keep, as an order in lowercase (\"walk\")")
+        T("paceword", "The same pace as a description (\"walking\"). In the message about a broken order, it is what they do instead")
+        T("pacekey", "The key the slave presses to switch between walking and running")
+        H("Walking, running and buffs: the master's words (Options > Words)")
+        for _, row in ipairs(R.NAME_ROWS) do
+            for j = 2, 6 do
+                local key = row[j]
+                if key then
+                    T(key, ns.Trim(row[1]) .. " - The default is \"" .. tostring(R.NAMES[key]) .. "\"")
+                end
+            end
+        end
+    end
     return out
 end
 
@@ -141,7 +158,7 @@ local function UsedIn(tok, bond)
         end
     end
     for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id))) end
-    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules }) do
+    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders }) do
         local mine = g:MyNames() or {}
         for _, row in ipairs(g.NAME_ROWS) do
             for j = 2, 6 do
