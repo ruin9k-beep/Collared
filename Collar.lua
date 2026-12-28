@@ -43,6 +43,9 @@ local function API() return TRP3_API end
 function Collar:Available()
     local api = API()
     local inv = api and api.inventory
+    -- Extended turned off in TRP3's module list: its functions are there, but nothing behind them runs
+    local m = api and api.module
+    if m and m.isModuleLoaded and not m.isModuleLoaded("trp3_extended") then return false end
     return (inv and inv.getInventory and inv.addItem and api.extended and api.extended.getClass) and true or false
 end
 
@@ -129,6 +132,12 @@ function Collar:FindSlot(bondID, classID)
     return found
 end
 
+function Collar:ItemData(bond, from)
+    local vars = from and ns.Copy(from.vars) or {}
+    vars[Collar.VAR] = bond.id
+    return { vars = vars, madeBy = from and from.madeBy or nil }
+end
+
 -- The item a bond's collar is: the master's own, or the default.
 function Collar:ClassFor(bond)
     if bond.item and bond.item.custom and bond.item.class then return bond.item.class end
@@ -150,7 +159,9 @@ end
 -- inventory, making a new one (the default collar) if the slave has none.
 -- Returns true, or false, why (text) and what went wrong: "full" (no free
 -- character slot), "waiting" (the item's data hasn't come yet) or "failed".
-function Collar:Equip(bond)
+-- from: a copy of this collar in another TRP3 profile, whose own variables
+-- the new one keeps.
+function Collar:Equip(bond, from)
     if not self:Available() then return false, "no TRP3 Extended" end
     local api = API()
     local inv = api.inventory.getInventory()
@@ -174,7 +185,7 @@ function Collar:Equip(bond)
     if want ~= Collar.DEFAULT_ID and not (api.extended.classExists and api.extended.classExists(want)) then
         return false, "the collar's item hasn't arrived yet", "waiting"
     end
-    local data = { vars = { [Collar.VAR] = bond.id } }
+    local data = self:ItemData(bond, from)
     local ok, result
     if free then
         ok, result = pcall(api.inventory.addItem, inv, want, data, false, free)
@@ -313,15 +324,115 @@ ns.Bonds:OnPartner("CD", "slave", function(bond, msg, key, addr)
 end)
 
 ---------------------------------------------------------------------------
+-- TRP3 profiles (slave side)
+--
+-- TRP3 keeps one inventory per profile. The collar belongs to the
+-- character, so when the profile changes it moves to the new one, as worn
+-- (or as carried) as it was. bond.itemAt is where it was last seen, which
+-- is all that's left to go by when the old profile was deleted.
+---------------------------------------------------------------------------
+-- The current profile's id and data, or nil while TRP3 has none loaded.
+function Collar:Profile()
+    local p = API() and API().profile
+    if not (p and p.getPlayerCurrentProfileID and p.getPlayerCurrentProfile) then return nil end
+    local ok, id = pcall(p.getPlayerCurrentProfileID)
+    local ok2, data = pcall(p.getPlayerCurrentProfile)
+    if ok and ok2 and id and type(data) == "table" then return id, data end
+    return nil
+end
+
+function Collar:ProfileByID(id)
+    local p = API().profile
+    local all = p.getProfiles and p.getProfiles()
+    return id and all and all[id] or nil
+end
+
+-- fn(slot, container, slotID, depth) for every item in the other profiles.
+function Collar:EachElsewhere(fn)
+    local p = API().profile
+    local _, current = self:Profile()
+    for _, data in pairs(p.getProfiles and p.getProfiles() or {}) do
+        if data ~= current and type(data.inventory) == "table" then Walk(data.inventory, 0, fn) end
+    end
+end
+
+local function Follow(bond)
+    local from, fromAt
+    Collar:EachElsewhere(function(slot, _, slotID, depth)
+        if slot.vars and slot.vars[Collar.VAR] == bond.id and fromAt ~= "equipped" then
+            local n = tonumber(slotID)
+            from, fromAt = slot, (depth == 0 and n and n <= 16) and "equipped" or "carried"
+        end
+    end)
+    local was = bond.itemAt or fromAt
+    if was and not Collar:Where(bond.id) then
+        local ok, why, code
+        if was == "equipped" then
+            ok, why, code = Collar:Equip(bond, from)
+        else
+            Install()
+            local done, result = pcall(API().inventory.addItem, nil, Collar:ClassFor(bond), Collar:ItemData(bond, from))
+            ok = done and (result == nil or result == 0)
+            why, code = tostring(result), "failed"
+        end
+        if not ok and bond.worn then
+            Report(bond, bond.item and bond.item.name or "the collar", false, why, code)
+            bond.noTRP3 = true   -- no room for it here: it works without the item until it's worn again
+        end
+    end
+    if Collar:Where(bond.id) then
+        Collar:EachElsewhere(function(slot, container, slotID)
+            if slot.vars and slot.vars[Collar.VAR] == bond.id then container.content[slotID] = nil end
+        end)
+    end
+end
+
+-- Notices a new profile and brings the collars (and, through TRP3_PROFILE,
+-- the weights) along. False while TRP3 has no profile to look in.
+function Collar:CheckProfile()
+    if not self:Available() then return false end
+    local id = self:Profile()
+    if not id then return false end
+    local old = ns.db.trp3Profile
+    if old == id then return true end
+    ns.db.trp3Profile = id
+    for _, bond in pairs(ns.db.bonds) do
+        if bond.role == "slave" and bond.status == "active" and bond.mode == "item" then Follow(bond) end
+    end
+    ns:Fire("TRP3_PROFILE", old)
+    return true
+end
+
+-- A collar working without its item (TRP3 Extended was off, or adding it
+-- failed): tried again once a session, when its item can be had.
+local tried = {}
+local function TryAgain(bond)
+    if tried[bond.id] then return end
+    local want = Collar:ClassFor(bond)
+    if want ~= Collar.DEFAULT_ID and not API().extended.classExists(want) and not ns.Net:Online(bond.partner) then return end
+    tried[bond.id] = true
+    Collar:Provide(bond)
+end
+
+---------------------------------------------------------------------------
 -- Is it on? (slave side)
 ---------------------------------------------------------------------------
+local function OnByRule(bond, where)
+    if bond.wornRule == "carried" then return where ~= nil end
+    return where == "equipped"
+end
+
 function Collar:Check()
     if ns.suspended then return end
+    local available = self:Available()
+    local ready = available and self:CheckProfile()
     for _, bond in pairs(ns.db.bonds) do
         if bond.role == "slave" and bond.status == "active" then
             local worn
-            if bond.mode ~= "item" or bond.noTRP3 or not self:Available() then
+            if bond.mode ~= "item" or not available then
                 worn = true
+            elseif not ready then
+                worn = bond.worn   -- TRP3 has no profile loaded: nothing to go by
             else
                 local where = self:Where(bond.id)
                 if where then bond.awaitingItem = nil end
@@ -331,7 +442,13 @@ function Collar:Check()
                 elseif where == "equipped" then
                     bond.autoEquip = nil
                 end
-                if bond.wornRule == "carried" then worn = where ~= nil else worn = where == "equipped" end
+                if bond.noTRP3 and not OnByRule(bond, where) then
+                    TryAgain(bond)
+                    where = self:Where(bond.id)
+                end
+                bond.itemAt = where
+                worn = OnByRule(bond, where)
+                if worn then bond.noTRP3 = nil elseif bond.noTRP3 then worn = true end
             end
             if bond.worn ~= worn then
                 local before = bond.worn
@@ -369,6 +486,10 @@ local function Hook()
             end
             if isCollar and ns.MainWindow then ns.MainWindow:Open() end
         end)
+    end
+    local core = TRP3_Addon and TRP3_Addon.Events
+    if core and core.REGISTER_PROFILES_LOADED then
+        api.RegisterCallback(TRP3_Addon, core.REGISTER_PROFILES_LOADED, function() ns:After(0.1, function() Collar:Check() end) end)
     end
     for _, e in ipairs({ "ON_SLOT_SWAP", "ON_SLOT_REMOVE", "REFRESH_BAG" }) do
         if ev[e] then

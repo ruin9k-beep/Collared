@@ -15,5 +15,7 @@ jobs:
         run: python dev/test/run.py 112
       - name: mainline dialect (WoW Forever)
         run: python dev/test/run.py mainline
+      - name: with TRP3 (dev/refs)
+        run: python dev/test/trp3.py
       - name: release zip builds
         run: python dev/tools/makezip.py

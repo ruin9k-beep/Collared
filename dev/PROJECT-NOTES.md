@@ -41,6 +41,7 @@ Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
 
     python dev/test/run.py 112        # vanilla dialect
     python dev/test/run.py mainline   # modern dialect
+    python dev/test/trp3.py            # Forever with TRP3's own profile, inventory and aura code (dev/refs)
 
 What it does:
 1. `dev/test/wowmock.lua` — a mocked WoW API: stateful `CreateFrame` (Show/Hide/
