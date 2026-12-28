@@ -272,7 +272,8 @@ end
 -- Moving the weight out of the character slots (or destroying it): what
 -- the master chose - without leave, as if set down, or nothing.
 ns:Every(2, function()
-    if not ns.db or not T:Ext() then return end
+    -- (a new TRP3 profile is another inventory: the weight comes along first)
+    if not ns.db or not ns.Collar:CheckProfile() then return end
     for id, s in pairs(W.mine) do
         local b = ns.db.bonds[id]
         if b and s.w and s.item then
@@ -291,9 +292,22 @@ ns:Every(2, function()
     end
 end)
 
+-- TRP3 has to know the classes from the start, held or not: it drops auras
+-- it doesn't know while it loads, and shows a kept weight as a missing item.
+local function InstallAny()
+    local bond
+    for id in pairs(W.mine) do bond = bond or ns.db.bonds[id] end
+    for _, b in pairs(ns.db.bonds) do
+        if b.role == "slave" and b.status == "active" then bond = bond or b end
+    end
+    T:Install(bond)
+end
+ns:Listen("DB_READY", InstallAny)
+
 -- At login: copies and auras no hold needs any more are cleared away.
 local function Tidy()
     if not ns.db or not T:Ext() then return end
+    InstallAny()
     local holding = false
     for _, c in ipairs(Copies(nil)) do
         local id = c.slot.vars[T.VAR]
@@ -315,6 +329,42 @@ local function Tidy()
         pcall(API().extended.auras.remove, T.HOLD_AURA)
     end
 end
+
+-- Another TRP3 profile: what's held moves there, item and aura, and the
+-- aching goes with it. old: the id of the profile left, if it's still there.
+ns:Listen("TRP3_PROFILE", function(old)
+    for id, s in pairs(W.mine) do
+        local b = ns.db.bonds[id]
+        if b and s.w and s.item and not InHand(id, W:Cfg(b).slots == "carried") then
+            T:Install(b)
+            s.item = T:GiveItem(b, s) or nil
+        end
+    end
+    ns.Collar:EachElsewhere(function(slot, container, slotID)
+        local id = slot.vars and slot.vars[T.VAR]
+        local b = id and ns.db.bonds[id]
+        local s = id and W.mine[id]
+        if b and ((s and s.w) or not W:Cfg(b).keepItem) then container.content[slotID] = nil end
+    end)
+    local _, current = ns.Collar:Profile()
+    local left = ns.Collar:ProfileByID(old)
+    if left and left ~= current and type(left.auras) == "table" then
+        for i = ns.getn(left.auras), 1, -1 do
+            local id = left.auras[i].id
+            if id == T.HOLD_AURA or id == T.ACHE_AURA then table.remove(left.auras, i) end
+        end
+    end
+    Tidy()
+    if not T:Auras() then return end
+    local aching, most = nil, 0
+    for id, s in pairs(W.mine) do
+        local b = ns.db.bonds[id]
+        if s.w then return end
+        local t = b and W:Now(s, b) or 0
+        if t > most then aching, most = b, t end
+    end
+    if aching and not API().extended.auras.isActive(T.ACHE_AURA) then T:ShowAching(aching, { tired = most }) end
+end)
 
 local hooked
 local function Hook()
