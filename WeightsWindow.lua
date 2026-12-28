@@ -74,22 +74,22 @@ function S:Refresh()
     local Cap = ns.Weights.Cap
     f:Header(Cap(n.weights), holding
         and (n.holding .. " " .. n[seen.w .. "Flavor"] .. " " .. ns.Tokens:Names(ns.Tokens:Render("{place}", ns.Tokens:Context(bond))))
-        or ("no " .. n.weight))
+        or ("not " .. n.holding .. " anything"))
     f.place:SetLabel(ns.Weights:PlaceWords(bond, bond.wtplace).placename .. " " .. UI.ICON.down)
     local cfg = ns.Weights:Cfg(bond)
     for _, b in ipairs(f.weights) do
         b:SetLabel(n[b.id]); b.sub:SetText(n[b.id .. "Flavor"])
         local sz = cfg.sizes[b.id]
         b:SetAlpha(sz.off and 0.35 or 1)
-        b.tip = sz.off and "Not offered (Options > Weights)." or (sz.item and ("TRP3 item: " .. sz.item.name) or nil)
+        b.tip = sz.off and "This size is turned off in Options > Weights." or (sz.item and ("TRP3 item: " .. sz.item.name) or nil)
     end
     f.down:SetLabel("Let them " .. n.setdown .. " the " .. n.weight)
     f.down.tip = Cap(n.tiredness) .. " fades soon after the " .. n.weight .. " is " .. n.setdownpast .. "."
     local frozen = ns.Weights:Frozen(bond)
     f.freeze:SetLabel(Cap(frozen and n.unfreeze or n.freeze) .. " " .. n.tiredness)
     f.setLabel:SetText("Set " .. n.tiredness .. " to")
-    f.setEdit.tip = "0 to " .. cfg.cap .. ". " .. n.straining .. " from " .. cfg.straining .. ", " .. n.failing .. " from " .. cfg.failing .. ", " .. Cap(n.gaveup) .. " at " .. cfg.giveUp .. "."
-    f.note:SetText(frozen and (Cap(n.tiredness) .. " is " .. n.frozen .. ".") or Cap(n.tiredness) .. " builds while they " .. n.hold .. "; it fades soon after.")
+    f.setEdit.tip = "Enter a number from 0 to " .. cfg.cap .. ". " .. n.straining .. " starts at " .. cfg.straining .. " and " .. n.failing .. " starts at " .. cfg.failing .. ". They " .. n.giveup .. " at " .. cfg.giveUp .. "."
+    f.note:SetText(frozen and (Cap(n.tiredness) .. " is " .. n.frozen .. ".") or Cap(n.tiredness) .. " builds while they " .. n.hold .. " the " .. n.weight .. " and fades after they stop.")
     local t = ns.Weights:Now(seen, bond)
     local r, g, b = ns.Weights:Color(t)
     f:SetMeter(t, ns.Weights.MAX, ns.Weights:Word(t, bond), r, g, b)

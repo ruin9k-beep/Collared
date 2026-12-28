@@ -74,7 +74,7 @@ Weights.LIMITS = {
     fadeAfter = { 0, 600 }, fadeRate = { 0.1, 200 }, eventGap = { 0, 600 }, runEvery = { 5, 600 },
     encumber = { 0, 50 }, encumberFree = { 0, 1000 },
 }
-Weights.LET_GO = { { "disobey", "Puts it down without leave" }, { "setdown", "Sets it down" }, { "ignore", "Nothing happens" } }
+Weights.LET_GO = { { "disobey", "It counts as disobeying" }, { "setdown", "It counts as setting it down" }, { "ignore", "Nothing happens" } }
 Weights.SLOTS = { { "character", "In a character slot" }, { "carried", "Anywhere in their TRP3 bags" } }
 
 local function Clamp(k, v, def)
@@ -173,9 +173,9 @@ Weights.NAMES = {
     aurahold = "Holding the {weight}",
     auraholdtext = "Made to {hold} {weightsize} {place} by {master}. {Tiredness}: {tier}.",
     auraache = "Aching {arms}",
-    auraachetext = "{Arms} still aching from {holding} the {weight}.",
+    auraachetext = "{Arms} are still aching from {holding} the {weight}.",
     itemtext = "{Held} {place}, at your master's order.",
-    itemuse = "Right-click: how tired your {arm} is",
+    itemuse = "Right-click to see how tired your {arm} is",
     panelwaiting = "They're waiting to see what you'll do.",
     panelholding = "They're {holding} it, for now.",
     panelfaded = "The {tiredness} has faded.",
@@ -208,23 +208,23 @@ local VERB_SUB = { "base form", "he/she form", "-ing form", "past form" }
 Weights.VERB_SUB = VERB_SUB
 local PLACE_SUB = { "name", "phrase, {place}", "{arm}", "{arms}", "{hand}" }
 Weights.NAME_ROWS = {
-    { "It's called", "weight", "weights", g = "names" },
+    { "Weight (singular, plural)", "weight", "weights", g = "names" },
     { "Sizes", "light", "medium", "heavy", "massive", g = "names" },
-    { "  in a phrase", "lightFlavor", "mediumFlavor", "heavyFlavor", "massiveFlavor", g = "names" },
-    { "What builds", "tiredness", g = "names" },
-    { "Tier words", "rested", "steady", "straining", "failing", "spent", g = "names" },
-    { "Body (held out)", "arm", "arms", "hand", "ground", g = "verbs" },
+    { "Sizes in a phrase", "lightFlavor", "mediumFlavor", "heavyFlavor", "massiveFlavor", g = "names" },
+    { "Word for tiredness", "tiredness", g = "names" },
+    { "Levels of tiredness", "rested", "steady", "straining", "failing", "spent", g = "names" },
+    { "Body parts and ground", "arm", "arms", "hand", "ground", g = "verbs" },
     { "Hold", "hold", "holds", "holding", "held", g = "verbs", sub = VERB_SUB },
     { "Take up", "takeup", "takesup", "takingup", "takenup", g = "verbs", sub = VERB_SUB },
     { "Set down", "setdown", "setsdown", "settingdown", "setdownpast", g = "verbs", sub = VERB_SUB },
     { "Drop", "drop", "drops", "dropping", "dropped", g = "verbs", sub = VERB_SUB },
     { "Give up", "giveup", "givesup", "givingup", "gaveup", g = "verbs", sub = VERB_SUB },
-    { "Disobeying", "withoutleave", g = "verbs" },
-    { "Freeze", "freeze", "unfreeze", "frozen", "unfrozen", g = "verbs", sub = { "base form", "undoing it", "past form", "undone" } },
-    { "TRP3 aura", "aurahold", wide = true, g = "texts" },
-    { "  its text", "auraholdtext", wide = true, g = "texts" },
-    { "Aura after", "auraache", wide = true, g = "texts" },
-    { "  its text", "auraachetext", wide = true, g = "texts" },
+    { "Without permission", "withoutleave", g = "verbs" },
+    { "Freeze", "freeze", "unfreeze", "frozen", "unfrozen", g = "verbs", sub = { "base form", "base form, undo", "past form", "past form, undo" } },
+    { "TRP3 aura name", "aurahold", wide = true, g = "texts" },
+    { "TRP3 aura text", "auraholdtext", wide = true, g = "texts" },
+    { "TRP3 aura name afterwards", "auraache", wide = true, g = "texts" },
+    { "TRP3 aura text afterwards", "auraachetext", wide = true, g = "texts" },
     { "TRP3 item text", "itemtext", wide = true, g = "texts" },
     { "  right-click", "itemuse", wide = true, g = "texts" },
     { "Panel: waiting", "panelwaiting", wide = true, g = "texts" },
@@ -673,7 +673,7 @@ function Weights:SetTired(bond, t)
     local why = ns.Bonds:Why(bond, "out")
     if why then return false, why end
     t = tonumber(t)
-    if not t then return false, "that isn't a number" end
+    if not t then return false, "enter a number" end
     ns.Bonds:Send(bond, { op = "WTS", t = math.max(0, math.min(self:Cfg(bond).cap, t)) })
     return true
 end

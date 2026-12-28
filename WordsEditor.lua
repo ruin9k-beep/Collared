@@ -2,14 +2,14 @@
 -- change in one place, one per row: emote texts, the weights game's words
 -- and places, the spanking game's words.
 --
---   +-----------------+  [ search...      ]  [Changed only]       [Reset group]
+--   +-----------------+  [ search...      ]  [Only show changed]  [Reset group]
 --   | Groups          |  +--------------------------------------------------+
 --   |  Emotes: collar |  | Label                      {token}   [changed] ↺ |
 --   |  Weights: names |  | [ edit box                                     ] |
---   |  ...            |  | Collared's own: "..."  /  preview of the line    |
+--   |  ...            |  | Default: "..."  /  preview of the line           |
 --   +-----------------+  +--------------------------------------------------+
 --
--- A word left blank is Collared's own. Every word is also a {token}; the
+-- A word left blank uses the default. Every word is also a {token}; the
 -- preview shows a text the way it would read in chat (with you as the
 -- master, your slave title as the slave, and nothing held).
 
@@ -127,7 +127,7 @@ local function Entries()
     for _, ev in ipairs(ns.Emotes.EVENTS) do local ev = ev
         table.insert(out, {
             group = EmoteGroup(ev.id),
-            label = ev.label, hint = ev.actor == "master" and "you do this (as the master)" or "your slave does this",
+            label = ev.label, hint = ev.actor == "master" and "sent by you as the master" or "sent by your slave",
             emote = ev, default = ev.text, preview = "line",
             Get = function() local s = o.emotes[ev.id]; return (s and s.text) or "" end,
             Set = function(v)
@@ -191,18 +191,18 @@ function WE:Create(parent)
     ed.findHint = UI:Label(ed.find, "Search every word...", 11)
     ed.findHint:SetPoint("LEFT", 8, 0)
     ed.find:HookScript("OnTextChanged", function(self) ed.findHint:SetShown(self:GetText() == "") end)
-    ed.changed = UI:Check(ed, "Changed only", function() return ed.onlyChanged end, function(v) ed.onlyChanged = v; ed:Draw() end)
+    ed.changed = UI:Check(ed, "Only show changed", function() return ed.onlyChanged end, function(v) ed.onlyChanged = v; ed:Draw() end)
     ed.changed:SetPoint("LEFT", ed.find, "RIGHT", 12, 0)
     ed.reset = UI:Button(ed, "Reset group", 110, 24, function()
         local list = ed:Shown()
         if not list[1] then return end
-        ns:Confirm("Put every word shown here back to Collared's own?", function()
+        ns:Confirm("Reset every word shown here to its default?", function()
             for _, e in ipairs(list) do if e.changed() then e.Set("") end end
             ed:Refresh()
         end)
     end)
     ed.reset:SetPoint("TOPRIGHT", 0, 0)
-    ed.reset.tip = "Every word in this list back to Collared's own."
+    ed.reset.tip = "Resets every word shown below to its default."
 
     ed.count = UI:Label(ed, "", 10)
     ed.count:SetPoint("TOPLEFT", ed.find, "BOTTOMLEFT", 2, -8)
@@ -213,14 +213,14 @@ function WE:Create(parent)
         r:SetHeight(ROW - 6)
         r.on = UI:Check(r, "")
         r.on:SetPoint("TOPLEFT", 6, -4)
-        r.on.tip = "Off: this emote isn't sent."
+        r.on.tip = "Untick this to stop the emote from being sent."
         r.label = UI:Text(r, 12, C.text); r.label:SetPoint("TOPLEFT", 10, -8); r.label:SetWordWrap(false)
         r.hint = UI:Text(r, 10, C.muted); r.hint:SetPoint("LEFT", r.label, "RIGHT", 8, 0); r.hint:SetWordWrap(false)
         r.undo = UI:Button(r, UI.ICON.undo, 22, 20, function(self)
             if r.entry then r.entry.Set(""); ed:Refresh() end
         end)
         r.undo:SetPoint("TOPRIGHT", -6, -4)
-        r.undo.tip = "Back to Collared's own"
+        r.undo.tip = "Reset to default"
         r.mark = UI:Text(r, 10, { 0.54, 0.88, 0.44 }, "RIGHT"); r.mark:SetPoint("RIGHT", r.undo, "LEFT", -6, 0)
         r.token = UI:Text(r, 11, C.gold, "RIGHT"); r.token:SetPoint("RIGHT", r.mark, "LEFT", -8, 0)
         r.hint:SetPoint("RIGHT", r.token, "LEFT", -8, 0)   -- (a long hint ends in "...")
@@ -238,7 +238,7 @@ function WE:Create(parent)
     ed.list:SetPoint("TOPLEFT", side, "TOPRIGHT", 12, -48)
     ed.list:SetPoint("BOTTOMRIGHT", 0, 30)
 
-    ed.help = UI:Label(ed, "Blank means Collared's own. Words go to your slaves with the bond. The Tokens button lists every {token}.", 10)
+    ed.help = UI:Label(ed, "Leave a box blank to use the default. Your words also apply to your slaves. Click Tokens to see every {token}.", 10)
     ed.help:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 12, 8)
 
     -- one row
@@ -273,11 +273,11 @@ function WE:Create(parent)
         local text = r.edit:GetText()
         local shown = Preview(e, text)
         if shown then
-            r.under:SetText("|cff8a8070Reads:|r " .. shown)
+            r.under:SetText("|cff8a8070Preview:|r " .. shown)
         else
-            r.under:SetText("Collared's own: " .. Plain(e.default))
+            r.under:SetText("Default: " .. Plain(e.default))
         end
-        -- blank shows Collared's own, greyed
+        -- blank shows the default, greyed
         if text == "" then r.edit:SetTextColor(0.55, 0.52, 0.48) else r.edit:SetTextColor(1, 0.6, 0.38) end
     end
 
