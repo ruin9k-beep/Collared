@@ -34,26 +34,26 @@ local function Build()
     -- the rules
     f.on = UI:Check(f, "", function() return work and work.on end, function(v) work.on = v; RW:Refresh() end)
     f.on:SetPoint("TOPLEFT", 12, -222)
-    f.on.tip = "Their Collared checks what they say against these, and tells you when one is broken. Off: no checks, and favor doesn't move on its own."
-    UI:Label(f, "Forbidden words (end with * for any word starting so)", 10):SetPoint("TOPLEFT", 14, -250)
+    f.on.tip = "Collared checks what they say and tells you when they break a rule. When this is off, only praising and scolding change their favor."
+    UI:Label(f, "Forbidden words (damn* also covers damned)", 10):SetPoint("TOPLEFT", 14, -250)
     f.forbidden = UI:Edit(f, 292, 22, function(v) work.forbidden = v end)
     f.forbidden:SetPoint("TOPLEFT", 14, -262)
     f.forbidden:SetMaxLetters(ns.Rules.TEXT_MAX)
-    f.forbidden.tip = "Whole words or phrases, any case, commas between: \"no, never, damn*\". To make them speak in the third person: \"I, me, my, mine\"."
+    f.forbidden.tip = "Separate words or phrases with commas, like \"no, never, damn*\". Capital letters don't matter. To make them speak in the third person, forbid \"I, me, my, mine\"."
     f.emotes = UI:Check(f, "Check their emotes (/e) too", function() return work and work.emotes end, function(v) work.emotes = v end)
     f.emotes:SetPoint("TOPLEFT", 12, -288)
-    UI:Label(f, "Honorifics: one of these when they speak to or of you", 10):SetPoint("TOPLEFT", 14, -316)
+    UI:Label(f, "Honorifics (they must use at least one of these)", 10):SetPoint("TOPLEFT", 14, -316)
     f.honorifics = UI:Edit(f, 292, 22, function(v) work.honorifics = v end)
     f.honorifics:SetPoint("TOPLEFT", 14, -328)
     f.honorifics:SetMaxLetters(200)
-    f.honorifics.tip = "Commas between: \"{mastertitle}, ma'am, my lady\". Tokens work: {mastertitle} is your title in this bond. Left blank: no honorifics."
-    f.honorWhisper = UI:Check(f, "In whispers to you", function() return work and work.honorWhisper end, function(v) work.honorWhisper = v end)
+    f.honorifics.tip = "Separate them with commas, like \"{mastertitle}, ma'am, my lady\". {mastertitle} is your title in this bond. Leave this blank if you don't want to require any."
+    f.honorWhisper = UI:Check(f, "When they whisper to you", function() return work and work.honorWhisper end, function(v) work.honorWhisper = v end)
     f.honorWhisper:SetPoint("TOPLEFT", 12, -354)
-    f.honorName = UI:Check(f, "Whenever they say your name", function() return work and work.honorName end, function(v) work.honorName = v end)
+    f.honorName = UI:Check(f, "When they say your name", function() return work and work.honorName end, function(v) work.honorName = v end)
     f.honorName:SetPoint("TOPLEFT", 12, -378)
-    f.block = UI:Check(f, "A broken rule stops the message", function() return work and work.block end, function(v) work.block = v end)
+    f.block = UI:Check(f, "Don't send messages that break a rule", function() return work and work.block end, function(v) work.block = v end)
     f.block:SetPoint("TOPLEFT", 12, -402)
-    f.block.tip = "The message isn't sent at all. Off: it goes out, and you're still told."
+    f.block.tip = "You're told about broken rules whether this is on or off."
     f.save = UI:Button(f, "Save rules", 110, 24, function() RW:Save() end, "good")
     f.save:SetPoint("TOPLEFT", 14, -432)
     f.unsaved = UI:Label(f, "", 10, C.gold)
@@ -64,7 +64,7 @@ local function Build()
     line2:SetPoint("TOPLEFT", 14, -466); line2:SetSize(292, 1)
 
     -- what moved their favor lately
-    f.lately = UI:Label(f, "LATELY", 10, C.gold)
+    f.lately = UI:Label(f, "RECENT CHANGES", 10, C.gold)
     f.lately:SetPoint("TOPLEFT", 14, -474)
     f.log = UI:List(f, 16, function(list)
         local l = ns.CreateFrame("Frame", nil, list)
@@ -79,12 +79,12 @@ local function Build()
     end, { bar = true })
     f.log:SetPoint("TOPLEFT", 14, -488); f.log:SetPoint("BOTTOMRIGHT", -12, 64)
 
-    local reset = UI:Button(f, "Back to neutral", 120, 22, function()
+    local reset = UI:Button(f, "Reset favor", 120, 22, function()
         local b = f.bond
-        if b then ns:Confirm("Set " .. ns.Tokens:Name(b.partner) .. "'s favor back to neutral and clear its log?", function() ns.Rules:Reset(b) end) end
+        if b then ns:Confirm("Set " .. ns.Tokens:Name(b.partner) .. "'s favor back to neutral and clear the list of changes?", function() ns.Rules:Reset(b) end) end
     end)
     reset:SetPoint("BOTTOMRIGHT", -14, 34)
-    reset.tip = "Favor back to the middle, and the log cleared."
+    reset.tip = "Sets their favor back to neutral and clears the list above."
     f.note:SetPoint("BOTTOMLEFT", 14, 12)
     f.Refresh = function() RW:Refresh() end
 end
@@ -134,7 +134,7 @@ function RW:Refresh()
     f.note:SetText(work.on and (terms[1] or ns.Trim(work.honorifics or "") ~= "") and R:Say(bond, "rulesnote") or R:Say(bond, "rulesnone"))
     local changed = ns.Serialize(R.Clean(work)) ~= ns.Serialize(R.Clean(saved))
     f.unsaved:SetText(changed and "Not saved yet" or "")
-    f.lately:SetText(string.upper("Lately"))
+    f.lately:SetText(string.upper("Recent changes"))
     if last ~= f.logLast or ns.len(log) ~= f.logCount then
         f.logLast, f.logCount = last, ns.len(log)
         f.log:SetItems(log, true)

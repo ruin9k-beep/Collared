@@ -413,7 +413,7 @@ function T:Toggle()
     if self.on then
         Keep()
         MakeBonds()
-        ns:Print("Test mode on: \"Test Pet\" wears your collar and you wear \"Test Mistress's\". The Test panel plays both. /collared test turns it off.")
+        ns:Print("Test mode on: \"Test Pet\" wears your collar and you wear \"Test Mistress's\". The Test panel controls both. /collared test turns it off.")
         self:Panel()
     else
         ns.Obey:Cancel(nil, nil, nil, "test mode ended")
@@ -571,9 +571,9 @@ local MISTRESS_ACTS = {
         end
         Menu(self, { { ns.Rules:Names(nil).praise, function() Say("praise") end }, { ns.Rules:Names(nil).scold, function() Say("scold") end } })
     end, true },
-    { "An ambient line from you, now", function()
+    { "Make me post an ambient script", function()
         local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
-        if not ns.Ambient:Fire(b, true) then ns:Print("No ambient script of hers fits right now, or one just went out (cooldowns).") end
+        if not ns.Ambient:Fire(b, true) then ns:Print("No ambient script fits right now, or they're all on cooldown.") end
     end },
     { "Inspect me", function() From(MISTRESS, { op = "IQ", id = MISTRESS_BOND }, 0.1) end },
     { "Emote at me (/pat)", function() From(MISTRESS, { op = "EA", tok = "PAT" }, 0.1) end },
@@ -620,13 +620,13 @@ local PET_ACTS = {
         Emote(PET, PET_BOND, "ruleslip", { ruleword = word })
         From(PET, { op = "RUV", id = PET_BOND, kind = "word", word = word }, 0.1)
     end },
-    { "Their ambient line", function()
+    { "Post an ambient script", function()
         local b = ns.Bonds:Get(PET_BOND); if not b then return end
         local sc = ns.Ambient:Pick(b, { AM_ANY = "any", AM_NEAR = "any", AM_FAVOR = ns.Rules:TierId(ns.Rules:Favor(b), b) })
         if not sc then ns:Print("Test Pet's collar has no ambient script that fits (Bond settings > Ambient).") return end
         ns.Emotes:Show({ id = ns.NewID(), line = ns.Tokens:Line(PET, ns.Tokens:Render(sc.text, ns.Tokens:Context(b))) })
     end },
-    { "Their collar script (bell)", function()
+    { "Post a collar script", function()
         local b = ns.Bonds:Get(PET_BOND)
         local sc = b and b.scripts and b.scripts[1]
         if not sc then ns:Print("Test Pet's collar has no scripts.") return end
@@ -655,8 +655,8 @@ function T:Panel()
                 b:SetPoint("TOPLEFT", x, -94 - (i - 1) * 30)
             end
         end
-        Column(14, "Test Mistress", "Her collar on you: what a master can do to you.", MISTRESS_ACTS)
-        Column(268, "Test Pet", "Your collar on them: what a slave does that you'd see. Use your own buttons for the rest.", PET_ACTS)
+        Column(14, "Test Mistress", "Test Mistress is your master. These buttons do things to you as her.", MISTRESS_ACTS)
+        Column(268, "Test Pet", "Test Pet is your slave. These buttons do things a real slave might do.", PET_ACTS)
         p:SetPoint("LEFT", UIParent, "LEFT", 40, 0)
         self.panel = p
     end

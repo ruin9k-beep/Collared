@@ -43,11 +43,11 @@ local function Build()
     f.ask = UI:Button(f, "Ask again", 90, 24, function() if bond then ns.MasterActions.Try(ns.Strip:AskWardrobe(bond)) end end)
     f.ask:SetPoint("TOPRIGHT", -14, -44)
 
-    f.all = UI:Button(f, "Put back on what you stripped", 412, 30, function()
+    f.all = UI:Button(f, "Put back everything you stripped", 412, 30, function()
         if bond then ns.MasterActions.Try(ns.Strip:Dress(bond)) end
     end, "good")
     f.all:SetPoint("TOPLEFT", 14, -76)
-    f.all.tip = "Everything Collared took off them (Strip and Pants down) goes back on, from their bags."
+    f.all.tip = "This includes gear taken off with Strip and with Pants down."
 
     f.head = UI:Label(f, "Or any gear from their bags:", 11); f.head:SetPoint("TOPLEFT", 14, -118)
     f.list = UI:List(f, 30, function(list)
@@ -79,7 +79,7 @@ local function Build()
     f.list:SetPoint("TOPLEFT", 14, -136); f.list:SetSize(412, 270)
     f.empty = UI:Text(f, 12, C.muted, "CENTER"); f.empty:SetPoint("TOP", f.list, "TOP", 0, -40); f.empty:SetWidth(380)
 
-    f.note = UI:Label(f, "Click a piece to have them put it on. Rings, trinkets and one-handed weapons ask which slot.", 10)
+    f.note = UI:Label(f, "Click a piece to have them put it on.", 10)
     f.note:SetPoint("BOTTOMLEFT", 14, 14); f.note:SetWidth(412)
 end
 
@@ -93,7 +93,7 @@ function D:Open(b)
     if not ok then
         -- nothing was asked (collar off, too fast...): don't hang on "Asking..."
         f.list:SetItems({})
-        f.empty:SetText("|cfff2a898Not asked: " .. (why or "not now") .. "|r")
+        f.empty:SetText("|cfff2a898Their bags can't be checked: " .. (why or "not now") .. "|r")
         f.empty:Show()
     end
 end
@@ -105,7 +105,7 @@ function D:Refresh()
     local d = Data()
     local active = ns.Bonds:Active(bond)
     local n = d and d.stripped and ns.len(d.stripped) or 0
-    f.all:SetLabel(n > 0 and ("Put back on what you stripped (" .. n .. ")") or "Put back on what you stripped")
+    f.all:SetLabel(n > 0 and ("Put back everything you stripped (" .. n .. ")") or "Put back everything you stripped")
     if active and n > 0 then f.all:Enable() else f.all:Disable() end
     if active then f.ask:Enable() else f.ask:Disable() end
     if not d then

@@ -32,12 +32,12 @@ Scripts.TRIGGERS = {
     { id = "WT_JUMP",    label = "Holding: lands a jump", weight = true },
     { id = "WT_HURT",    label = "Holding: takes a blow", weight = true },
     { id = "WT_SIT",     label = "Holding: sits down", weight = true },
-    { id = "WT_RUN",     label = "Holding: now and then running", weight = true },
+    { id = "WT_RUN",     label = "Holding: while running", weight = true },
     { id = "WT_TAKE",    label = "Holding: takes it up", weight = true },
     { id = "WT_SETDOWN", label = "Holding: sets it down", weight = true },
     { id = "WT_DROP",    label = "Holding: drops it (gives up)", weight = true },
-    { id = "WT_LETGO",   label = "Holding: lets go without leave", weight = true },
-    { id = "WT_TIMER",   label = "Holding: every so often", weight = true, timer = "s" },
+    { id = "WT_LETGO",   label = "Holding: lets go without permission", weight = true },
+    { id = "WT_TIMER",   label = "Holding: on a timer", weight = true, timer = "s" },
     -- spank scripts: at a sting level (Spank.lua)
     { id = "SP_HIT",     label = "Spanked: reacts", spank = true },
     { id = "SP_TIER",    label = "Spanked: sting reaches a level", spank = true },
@@ -90,9 +90,9 @@ end
 -- tooltip and its level ids; nil when it has none.
 function Scripts:FilterFor(trig)
     local f = trig and trig.filter
-    if f == "weight" then return self.TIER_FILTER, "Only at this tier of tiredness", ns.Weights and ns.Weights.TIERS end
-    if f == "sting" then return self:StingFilter(), "Only at this sting level", ns.Spank and ns.Spank.TIERS end
-    if f == "favor" then return self:FavorFilter(), "Only at this favor level", ns.Rules and ns.Rules.TIERS end
+    if f == "weight" then return self.TIER_FILTER, "Only run at this level of tiredness.", ns.Weights and ns.Weights.TIERS end
+    if f == "sting" then return self:StingFilter(), "Only run at this sting level.", ns.Spank and ns.Spank.TIERS end
+    if f == "favor" then return self:FavorFilter(), "Only run at this favor level.", ns.Rules and ns.Rules.TIERS end
     return nil
 end
 Scripts.BY_ID = {}
