@@ -48,7 +48,7 @@ function S.ScriptList(parent, list, refresh, game)
         r.coolL = UI:Label(r, "s", 11); r.coolL:SetPoint("LEFT", r.cool, "RIGHT", 2, 0)
         r.del = UI:Button(r, "X", 22, 22); r.del:SetPoint("TOPRIGHT", 0, 0)
         r.tier = UI:Button(r, "", 76, 22, nil, "chip"); r.tier:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
-        r.tier.tip = "Only at this tier of tiredness"
+        r.tier.tip = "Only run at this level of tiredness."
         r.text = UI:Edit(r, 400, 22); r.text:SetPoint("TOPLEFT", 0, -26); r.text:SetPoint("RIGHT", r, "RIGHT", 0, 0)
         r.text:SetTextColor(1, 0.6, 0.38)
         return r
@@ -211,7 +211,7 @@ local function Build()
     -- Gag
     local g = UI:Section(right, "Gag")
     g:SetPoint("TOPLEFT"); g:SetPoint("RIGHT", right, "RIGHT"); g:SetHeight(200)
-    UI:Label(g, "Channels it garbles", 11):SetPoint("TOPLEFT", 10, -26)
+    UI:Label(g, "Garbles speech in", 11):SetPoint("TOPLEFT", 10, -26)
     f.gagChannels = {}
     for i, ch in ipairs(ns.Gag.CHANNELS) do local ch = ch
         local cb = UI:Check(g, ch.label, function() return work.gag.channels[ch.id] end, function(v) work.gag.channels[ch.id] = v or nil end)
@@ -226,7 +226,7 @@ local function Build()
         grp:SetPoint("TOPLEFT", 12, -112 - (i - 1) * 20)
         f.gagStyle[i] = grp
     end
-    UI:Label(g, "((, )), (( )) and OOC: always pass through.", 11):SetPoint("TOPLEFT", 10, -178)
+    UI:Label(g, "Text with ((, )) or OOC: is never garbled.", 11):SetPoint("TOPLEFT", 10, -178)
 
     -- Scripts, one game at a time: the collar's, spanking's, the weights',
     -- ambient flavor's, the rules'
@@ -240,12 +240,12 @@ local function Build()
         b:SetPoint("TOPLEFT", 10 + (i - 1) * 82, -24)
         f.scriptTabs[id] = b
     end
-    f.scriptHint = UI:Label(sc, "Follows the slave's name. Tokens: {slave} {master} {slavehis}... (Options > Tokens)", 10)
+    f.scriptHint = UI:Label(sc, "The text comes after the slave's name. Options > Tokens lists every {token}.", 10)
     f.scriptHint:SetPoint("TOPLEFT", 10, -52)
     -- ambient: on, and how often (a random wait between the two)
-    f.amOn = UI:Check(sc, "Now and then, every", function() return work.ambient.on end, function(v) work.ambient.on = v end)
+    f.amOn = UI:Check(sc, "Post one every", function() return work.ambient.on end, function(v) work.ambient.on = v end)
     f.amOn:SetPoint("TOPLEFT", 8, -46)
-    f.amOn.tip = "The slave's Collared posts one of these that fits how they are, at a random moment between these many minutes."
+    f.amOn.tip = "The slave posts one of these at random when it fits what's happening, waiting this many minutes in between."
     f.amMin = UI:Edit(sc, 40, 20, function(v) work.ambient.min = tonumber(v) or work.ambient.min end, true)
     f.amMin:SetPoint("TOPLEFT", 180, -46)
     f.amTo = UI:Label(sc, "to", 11); f.amTo:SetPoint("LEFT", f.amMin, "RIGHT", 6, 0)
@@ -296,7 +296,7 @@ local function Build()
     f.sceneName = UI:Edit(f, 150, 24)
     f.sceneName:SetPoint("LEFT", f.endBond, "RIGHT", 16, 0)
     f.sceneName:SetMaxLetters(ns.Scenes.NAME_MAX)
-    f.sceneName.tip = "A name for these settings as a scene: the gag, leash, every script, your commands, ambient flavor and the rules."
+    f.sceneName.tip = "A scene saves the gag, leash, scripts, commands, ambient settings and rules under a name, so you can load them on any bond."
     f.sceneHint = UI:Label(f.sceneName, "Scene name...", 11)
     f.sceneHint:SetPoint("LEFT", 8, 0)
     f.sceneName:HookScript("OnTextChanged", function(self) f.sceneHint:SetShown(self:GetText() == "") end)
@@ -304,7 +304,7 @@ local function Build()
         local name = f.sceneName:GetText()
         local function Do()
             local ok, res = ns.Scenes:Save(name, work)
-            if ok then ns:Print("Saved the scene \"" .. res .. "\".") else ns:Print("Can't: " .. res .. ".") end
+            if ok then ns:Print("Saved the scene \"" .. res .. "\".") else ns:Print("The scene wasn't saved: " .. res .. ".") end
         end
         if ns.Scenes:Get(ns.Scenes.CleanName(name)) then
             ns:Confirm("Replace the scene \"" .. ns.Scenes.CleanName(name) .. "\"?", Do)
@@ -318,7 +318,7 @@ local function Build()
                 ns.Scenes:Apply(name, work)
                 f.sceneName:SetText(name); f.sceneHint:Hide()
                 S:Refresh()
-                ns:Print("Loaded \"" .. name .. "\". Save to send it to " .. ns.Tokens:Name(bond.partner) .. ".")
+                ns:Print("Loaded \"" .. name .. "\". Click Save to send it to " .. ns.Tokens:Name(bond.partner) .. ".")
             end })
         end
         for _, name in ipairs(ns.Scenes:List()) do local name = name
@@ -330,7 +330,7 @@ local function Build()
         UI:Menu(self, items)
     end, "chip")
     f.scenes:SetPoint("LEFT", saveScene, "RIGHT", 6, 0)
-    f.scenes.tip = "Load a saved scene into these settings (Save sends it), or delete one."
+    f.scenes.tip = "Load or delete a saved scene. A loaded scene isn't sent until you click Save."
     f.save = UI:Button(f, "Save", 110, 28, function() S:Save() end, "good")
     f.save:SetPoint("BOTTOMRIGHT", -12, 12)
     local cancel = UI:Button(f, "Cancel", 100, 28, function() f:Hide() end)
@@ -373,10 +373,10 @@ function S:Refresh()
     end
     local word = { spank = sn.spank, weights = n.weight, ambient = "ambient", rules = rn.rule }
     if word[f.scriptGame] then
-        f.addSet:SetLabel("Add my " .. word[f.scriptGame] .. " set")
+        f.addSet:SetLabel("Add my " .. word[f.scriptGame] .. " scripts")
         f.addSet.tip = "Adds your default " .. word[f.scriptGame] .. " scripts from Options > Scripts."
     else
-        f.addSet:SetLabel("Add the bell set"); f.addSet.tip = "Adds Collared's default collar bell scripts."
+        f.addSet:SetLabel("Add bell scripts"); f.addSet.tip = "Adds Collared's default collar bell scripts."
     end
 end
 
