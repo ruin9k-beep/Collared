@@ -1,0 +1,187 @@
+# pair.py - two clients (one Lua each) that hear each other's addon messages:
+# mutual bonds, from offer to end. Usage: python dev/test/pair.py [112|mainline]
+import sys, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+for cand in (os.path.join(ROOT, "libs"), os.path.join(os.path.dirname(ROOT), "libs")):
+    if os.path.isdir(cand):
+        sys.path.insert(0, cand)
+        break
+from lupa.lua51 import LuaRuntime  # noqa: E402
+
+dialect = (sys.argv[1] if len(sys.argv) > 1 else "112").lower()
+toc = "Collared_Mainline.toc" if dialect == "mainline" else "Collared.toc"
+read = lambda p: open(p, encoding="utf-8", errors="replace").read()
+
+BOOT = """
+local me, other = ...
+MOCK.Fire("ADDON_LOADED", "Collared"); MOCK.Fire("PLAYER_LOGIN")
+local ns = Collared
+ns.USE_C_TIMER = false
+ns.db.me = { key = me, addr = me }
+function ns.Net:Whisper(addr, msg) if addr == other then __send(ns.Serialize(msg)) end end
+function ns.Net:Group() end
+function ns.Net:InGroup(key) return key == other end
+function ns.Net:Online(key) return key == other end
+ns.Net.dir[other] = { addr = other, seen = 0 }
+emotes, notices, asked, spot = {}, {}, nil, { 0, 0 }
+function ns.Emotes:Spread(msg) table.insert(emotes, msg.line) end
+function ns.Bonds:Notice(t) table.insert(notices, t) end
+function ns.Net:MyPosition() return "1", spot[1], spot[2] end
+function StaticPopup_Show(which, text, _, data) asked = { which = which, text = text, data = data } end
+function hear(body) ns.Net:Dispatch(body, other, "WHISPER") end
+function tick(t)
+    MOCK.Now(MOCK.clock + t)
+    for _, f in ipairs(MOCK.frames) do
+        this, arg1 = f, t   -- (how 1.12 tells a handler)
+        local s = f._scripts.OnUpdate
+        if s then pcall(s, f, t) end
+    end
+end
+function has(list, text) for _, l in ipairs(list) do if l:find(text, 1, true) then return true end end return false end
+function role(r) return ns.Mutual:With(other, r) end
+function bonds() local n = 0 for _ in pairs(ns.db.bonds) do n = n + 1 end return n end
+function clear() emotes, notices, asked = {}, {}, nil end
+ns.MainWindow:Open("mutual")
+"""
+
+class Client:
+    def __init__(self, me, other):
+        self.lua, self.out = LuaRuntime(), []
+        self.lua.execute(read(os.path.join(HERE, "wowmock.lua")))
+        self.lua.execute("MOCK.modern = " + ("true" if dialect == "mainline" else "false"))
+        for line in read(os.path.join(ROOT, toc)).splitlines():
+            line = line.strip()
+            if line.lower().endswith(".lua") and not line.startswith("#"):
+                self.lua.execute(read(os.path.join(ROOT, line)))
+        self.lua.globals()["__send"] = self.out.append
+        self.lua.execute(BOOT, me, other)
+
+    def do(self, code): return self.lua.execute(code)
+    def ok(self, expr): return bool(self.lua.execute("return " + expr))
+
+fails = 0
+def check(name, c, expr):
+    global fails
+    if not c.ok(expr):
+        fails += 1
+        print("FAIL ", name, "::", expr)
+
+def run(a, b, seconds=0):
+    """Delivers what each said until both are quiet, then lets time pass."""
+    for _ in range(200):
+        if a.out or b.out:
+            for x, y in ((a, b), (b, a)):
+                got, x.out[:] = list(x.out), []
+                for body in got: y.lua.globals().hear(body)
+        elif seconds > 0:
+            a.do("tick(1)"); b.do("tick(1)"); seconds -= 1
+        else: break
+
+def new(): return Client("Anna Ash", "Bea Birch"), Client("Bea Birch", "Anna Ash")
+OFFER = 'Collared.Bonds:Offer({ { key = "Bea Birch", addr = "Bea Birch" } }, Collared.Bonds:NewSettings(), { mutual = %s })'
+ACCEPT = 'local id = next(Collared.Bonds.pending); Collared.Bonds:AcceptOffer(id)'
+
+def pair(a, b, mutual):
+    a.do(OFFER % ("true" if mutual else "false")); run(a, b); b.do(ACCEPT); run(a, b)
+
+def is_mutual(name, a, b):
+    for c in (a, b):
+        check(name, c, 'bonds() == 2 and Collared.Mutual:Pair(role("master")) == role("slave")')
+        check(name, c, '#Collared.Mutual:List() == 1 and #Collared.Mutual:OneWay("master") == 0 and #Collared.Mutual:OneWay("slave") == 0')
+
+# one step
+a, b = new()
+pair(a, b, True)
+is_mutual("offer", a, b)
+check("offer", a, 'role("master").askBack == nil and next(Collared.Bonds.pending) == nil')
+check("offer", a, 'has(notices, "You and Bea Birch now have a mutual bond.") and has(emotes, "and @[Bea Birch] now wear each other")')
+check("offer", b, 'has(notices, "You and Anna Ash now have a mutual bond.")')
+check("offer: said once", b, 'not has(emotes, "now wear each other")')
+
+# both command, order and leash each other at the same time
+WEAR = 'for _, b in pairs(Collared.db.bonds) do b.worn = true end'
+for c in (a, b): c.do(WEAR); c.do("clear() tick(5)")
+for c in (a, b):
+    c.do('assert(Collared.Control:Command(role("master"), "Come"))')
+    c.do('tick(2) assert(Collared.Orders:Pace(role("master"), "walk"))')
+run(a, b)
+for c in (a, b):
+    check("both order", c, 'Collared.Obey:Top().kind == "follow" and Collared.Obey:Top().bond == role("slave")')
+    check("both order", c, 'Collared.Orders:Standing() == role("slave") and role("master").pace.mode == "walk"')
+    c.do('Collared.Obey:Cancel()')
+for c in (a, b): c.do('Collared.Leash:SetClipped(role("master"), true)')
+run(a, b, 15)
+for c in (a, b):
+    check("one leash line", c, 'Collared.HUD.SharedLine(role("master")) ~= Collared.HUD.SharedLine(role("slave"))')
+    c.do("clear()")
+b.do("spot = { 40, 0 }"); run(a, b, 4)
+for c in (a, b):
+    check("both taut", c, 'Collared.Leash.taut[role("master").id] and Collared.Leash.taut[role("slave").id]')
+    check("both taut", c, 'Collared.Obey:Top().kind == "follow"')
+if sum(c.ok('has(emotes, "goes taut")') for c in (a, b)) != 1:
+    fails += 1; print("FAIL  taut: one emote for the pair")
+for c in (a, b):
+    n = c.do('local n = 0 for _, t in ipairs(notices) do if t:find("taut", 1, true) then n = n + 1 end end return n')
+    if n != 1: fails += 1; print("FAIL  taut: told once, not", n)
+b.do("spot = { 0, 0 }"); run(a, b, 3)
+for c in (a, b): check("slack again", c, 'not Collared.Leash.taut[role("master").id] and not Collared.Leash.taut[role("slave").id]')
+for c in (a, b): check("slack again", c, 'not (Collared.Obey:Top() and Collared.Obey:Top().kind == "follow")'); c.do("clear()")
+
+# one side ends, then it's made mutual again from the bond that's left
+a.do('Collared.Bonds:End(role("slave"))'); run(a, b)
+for c in (a, b): check("one side ends", c, 'bonds() == 1 and #Collared.Mutual:List() == 0')
+check("one side ends", b, 'has(notices, "the other collar stays on")')
+for c in (a, b): c.do("clear()")
+a.do('assert(Collared.Mutual:Make(role("master")))'); run(a, b)
+check("asked", b, 'asked and asked.which == "COLLARED_MUTUAL" and asked.text:find("Give them your collar?", 1, true)')
+b.do("asked.data.no()"); run(a, b)
+check("no", a, 'has(notices, "want a mutual bond") and role("master").askBack == nil and bonds() == 1')
+a.do('assert(Collared.Mutual:Make(role("master")))'); run(a, b)
+b.do("asked.data.yes()"); run(a, b)
+is_mutual("asked", a, b)
+
+# both sides end at once, told once
+for c in (a, b): c.do("clear()")
+b.do('Collared.Mutual:EndBoth(role("slave"))'); run(a, b)
+for c in (a, b):
+    check("both end", c, 'bonds() == 0 and #notices == 1 and has(notices, "Both collars are off")')
+
+# two collars given one at a time (or by an older version) are one mutual bond too
+a, b = new()
+pair(a, b, False)
+check("one way", a, 'bonds() == 1 and #Collared.Mutual:List() == 0 and #Collared.Mutual:OneWay("master") == 1')
+b.do('Collared.Bonds:Offer({ { key = "Anna Ash", addr = "Anna Ash" } }, Collared.Bonds:NewSettings())'); run(a, b)
+check("a plain offer still asks", a, 'next(Collared.Bonds.pending) and bonds() == 1')
+a.do(ACCEPT); run(a, b)
+is_mutual("one at a time", a, b)
+
+# a collar nobody asked for isn't put on, whatever it says
+a, b = new()
+pair(a, b, False)
+b.do('Collared.Bonds:Offer({ { key = "Anna Ash", addr = "Anna Ash" } }, Collared.Bonds:NewSettings(), { re = role("slave").id })'); run(a, b)
+check("unasked", a, 'next(Collared.Bonds.pending) and role("slave") == nil')
+
+# an older Collared accepts the collar but gives none back
+a, b = new()
+a.do(OFFER % "true"); run(a, b)
+b.do('local _, o = next(Collared.Bonds.pending); o.mu = nil'); b.do(ACCEPT); run(a, b)
+check("older", a, 'bonds() == 1 and role("master").askBack == nil and has(notices, "too old")')
+
+# the window follows a bond that turns mutual, and shows either half
+a, b = new()
+pair(a, b, False)
+a.do('Collared.MainWindow:Select(role("master").id); assert(Collared.MainWindow.Bond() == role("master"))')
+a.do('Collared.Mutual:Make(role("master"))'); run(a, b); b.do("asked.data.yes()"); run(a, b)
+check("window", a, 'Collared.MainWindow.Bond() == role("master")')
+a.do('Collared.MainWindow:Select(role("slave").id)')
+check("window", a, 'Collared.MainWindow.Bond() == role("slave")')
+b.do('Collared.Bonds:End(role("slave"))'); run(a, b)
+a.do("Collared.MainWindow:Refresh()")
+check("window: the half that's left", a, 'Collared.MainWindow.Bond() == role("slave") and bonds() == 1')
+
+for c in (a, b):
+    check("no errors", c, 'not has(MOCK.chat, "error in")')
+print("ALL PAIR TESTS PASSED" if not fails else "%d PAIR CHECK(S) FAILED" % fails)
+sys.exit(1 if fails else 0)

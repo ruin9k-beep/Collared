@@ -34,7 +34,7 @@ local function Plain(s) return (string.gsub(tostring(s or ""), "|", "||")) end
 
 -- Emote events by what they're about (the id says).
 local EMOTE_GROUPS = {
-    { "collar", "Collar: emotes", { accept = 1, equip = 1, remove = 1, release = 1, unbond = 1 } },
+    { "collar", "Collar: emotes", { accept = 1, equip = 1, remove = 1, release = 1, unbond = 1, mutual = 1, mutualend = 1 } },
     { "leash", "Collar: leash emotes", { leashon = 1, leashoff = 1, tug = 1, tugtaut = 1, follow = 1, taut = 1 } },
     { "orders", "Collar: commands, gag", { command = 1, obey = 1, gagon = 1, gagoff = 1, gagmumble = 1 } },
     { "dress", "Collar: strip, dress", { striporder = 1, strip = 1, dressorder = 1, dress = 1, pantsdown = 1, pantsup = 1, bared = 1, covered = 1 } },
@@ -81,11 +81,12 @@ local function Groups()
     end
     table.insert(out, { id = "oremotes", title = "Pace and buffs: emotes" })
     table.insert(out, { id = "or.words", title = "Pace and buffs: words" })
+    if ns.Mutual then table.insert(out, { id = "mu.words", title = ns.Mutual.Cap(ns.Mutual:Names().mutuals) .. ": words" }) end
     return out
 end
 
--- One game's words (Weights, Spank, Rules or Orders), from its NAME_ROWS.
-local OPT = { wt = "weights", sp = "spank", ru = "rules", ["or"] = "orders" }
+-- One game's words (Weights, Spank, Rules, Orders or Mutual), from its NAME_ROWS.
+local OPT = { wt = "weights", sp = "spank", ru = "rules", ["or"] = "orders", mu = "mutual" }
 local function GameEntries(out, game, prefix, lowerToken)
     local o = ns.db.options[OPT[prefix]]
     if not (o and game and game.NAME_ROWS) then return end
@@ -145,6 +146,7 @@ local function Entries()
     GameEntries(out, ns.Weights, "wt", true)
     GameEntries(out, ns.Rules, "ru", true)
     GameEntries(out, ns.Orders, "or", false)
+    GameEntries(out, ns.Mutual, "mu", false)
     return out
 end
 
@@ -161,6 +163,7 @@ local function Context()
     if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(nil, ctx) end
     if ns.Rules then ns.Rules:Tokens(nil, ctx) end
     if ns.Orders then ns.Orders:Tokens(nil, ctx) end
+    if ns.Mutual then ns.Mutual:Tokens(nil, ctx) end
     return ctx
 end
 
