@@ -614,6 +614,51 @@ T("mutual: their words are tokens, and none hides another game's", function()
     assert_eq(ns.Tokens:Render("{otherhis} {otheris}", { otherPr = ns.Tokens.PRESETS.she }), "her is", "other's pronouns")
 end)
 
+T("messages: words are tokens, saved ones, refusals and the window", function()
+    local P = ns.Popups
+    for k in pairs(P.TOKEN) do
+        for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders, ns.Mutual }) do assert_true(not g.TOKEN[k], "clash: " .. k) end
+    end
+    local listed = {}
+    for _, row in ipairs(P.NAME_ROWS) do listed[row[2]] = true end
+    for k in pairs(P.NAMES) do assert_true(listed[k], "not in Options > Words: " .. k) end
+    assert_eq(P.CleanCfg({ show = 0, wait = 9999 }).show, 1, "show"); assert_eq(P.CleanCfg({ wait = 9999 }).wait, 600, "wait")
+    assert_true(P:Save("Heel", "Come to heel.", false), "saved"); assert_true(P:Save("heel", "Heel, {slave}.", false), "saved over")
+    assert_eq(#P:Saved(), 1, "one"); assert_true(not P:Save("", " ", true), "empty")
+    withParty({ "Testslave" }, function()
+        hear("Testslave", "PARTY", { op = "B", guid = "g-Testslave" })
+        for id in pairs(ns.db.bonds) do ns.db.bonds[id] = nil end
+        local bond = makeBond("t-msg", "master")
+        bond.log = {}
+        bond.rules = ns.Rules:New(); bond.rules.on = true; bond.favor = 0
+        replies(function(out)
+            MOCK.Now(MOCK.clock + 10)
+            assert_true(P:Slash("HEEL", true), "by name")
+            assert_eq(out.PUP.text, "Heel, @[Testslave].", "text"); assert_eq(out.PUP.label, nil, "saved without Obey")
+            MOCK.Now(MOCK.clock + 10)
+            assert_true(P:Slash("Kneel.", true), "by text"); assert_true(out.PUP.hint and out.PUP.wait == 60, "asks")
+            local n = out.PUP.n
+            if not ns.USE_C_TIMER or not C_Timer then
+                hear("Testslave", "WHISPER", { op = "PUR", id = bond.id, n = n, ok = true })
+                assert_eq(bond.favor, ns.Rules:Cfg(bond).obey, "favor")
+                hear("Testslave", "WHISPER", { op = "PUR", id = bond.id, n = n, ok = true })
+                assert_eq(bond.favor, ns.Rules:Cfg(bond).obey, "counted once")
+            end
+            ns.Bonds.peerVersion.Testslave = "0.8.2"
+            assert_true(not P:Send(bond, "Hi", true), "too old")
+            ns.Bonds.peerVersion.Testslave = nil
+        end)
+        ns.MasterActions.Message(bond)
+        assert_true(shows("heel") and shows("Message - Testslave"), "window")
+        ns.ControlBar:Refresh(); ns.MainWindow:Select(bond.id)
+        ns.db.bonds["t-msg"] = nil
+    end)
+    P:Delete(P:Saved()[1]); assert_eq(#P:Saved(), 0, "deleted")
+    -- a long one wraps
+    ns.HUD:Banner(string.rep("word ", 50), "")
+    ns.HUD:HideBanner(string.rep("word ", 50))
+end)
+
 T("mutual: test mode, windows and menus", function()
     local printed = #MOCK.chat
     local realTimer2, realPopup = ns.USE_C_TIMER, StaticPopup_Show

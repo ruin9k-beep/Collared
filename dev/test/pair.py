@@ -181,6 +181,25 @@ b.do('Collared.Bonds:End(role("slave"))'); run(a, b)
 a.do("Collared.MainWindow:Refresh()")
 check("window: the half that's left", a, 'Collared.MainWindow.Bond() == role("slave") and bonds() == 1')
 
+# pop-up messages, in both directions of a mutual bond
+a, b = new()
+pair(a, b, True)
+for c in (a, b): c.do('role("master").mode, role("slave").mode = "plain", "plain"')
+for x, y, them in ((a, b, "Bea Birch"), (b, a, "Anna Ash")):
+    for c in (x, y): c.do("tick(5) clear() Collared.Obey.queue = {}")
+    x.do('SlashCmdList.COLLAREDPOPUP("Kneel, {slave}.")'); run(a, b)
+    check("message", y, 'Collared.Obey:Top().kind == "popup" and Collared.Obey:Top().label:find("Kneel, %s.", 1, true)' % them)
+    y.do('local q = table.remove(Collared.Obey.queue, 1); q.run()'); run(a, b)
+    check("message obeyed", x, 'has(notices, "%s obeyed your message: \\"Kneel, %s.\\"") and #notices == 1' % (them, them))
+    x.do('clear() tick(5) SlashCmdList.COLLAREDPOPUP("Sit.")'); run(a, b, 70)
+    check("message ignored", y, 'Collared.Obey:Top() == nil')
+    check("message ignored", x, 'has(notices, "ignored your message") and #notices == 1')
+    x.do('clear() tick(5) SlashCmdList.COLLAREDNOTE("Hello.")'); run(a, b)
+    check("message without Obey", y, 'Collared.Obey:Top() == nil and has(role("slave").log and { role("slave").log[#role("slave").log].s }, "Hello.")')
+    # nobody there to answer
+    x.do('clear() tick(5) SlashCmdList.COLLAREDPOPUP("Stay.")'); x.out[:] = []; run(a, b, 80)
+    check("message lost", x, 'has(notices, "ignored your message") and #notices == 1')
+
 for c in (a, b):
     check("no errors", c, 'not has(MOCK.chat, "error in")')
 print("ALL PAIR TESTS PASSED" if not fails else "%d PAIR CHECK(S) FAILED" % fails)

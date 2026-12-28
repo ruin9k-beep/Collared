@@ -82,11 +82,12 @@ local function Groups()
     table.insert(out, { id = "oremotes", title = "Pace and buffs: emotes" })
     table.insert(out, { id = "or.words", title = "Pace and buffs: words" })
     if ns.Mutual then table.insert(out, { id = "mu.words", title = ns.Mutual.Cap(ns.Mutual:Names().mutuals) .. ": words" }) end
+    table.insert(out, { id = "pu.words", title = "Pop-up messages: words" })
     return out
 end
 
--- One game's words (Weights, Spank, Rules, Orders or Mutual), from its NAME_ROWS.
-local OPT = { wt = "weights", sp = "spank", ru = "rules", ["or"] = "orders", mu = "mutual" }
+-- One game's words (Weights, Spank, Rules, Orders, Mutual or Popups), from its NAME_ROWS.
+local OPT = { wt = "weights", sp = "spank", ru = "rules", ["or"] = "orders", mu = "mutual", pu = "popups" }
 local function GameEntries(out, game, prefix, lowerToken)
     local o = ns.db.options[OPT[prefix]]
     if not (o and game and game.NAME_ROWS) then return end
@@ -147,6 +148,7 @@ local function Entries()
     GameEntries(out, ns.Rules, "ru", true)
     GameEntries(out, ns.Orders, "or", false)
     GameEntries(out, ns.Mutual, "mu", false)
+    GameEntries(out, ns.Popups, "pu", false)
     return out
 end
 
@@ -158,12 +160,13 @@ local function Context()
     local t = ns.db.titles or {}
     local ctx = { master = ns:Me(), slave = SLAVE, mastertitle = t.master, slavetitle = t.slave,
         masterPr = ns.Tokens:MyPronouns(), slavePr = ns.Tokens.PRESETS.they,
-        command = "Kneel", gear = "boots", emote = "bows", ruleword = "no", buff = "Arcane Intellect" }
+        command = "Kneel", gear = "boots", emote = "bows", ruleword = "no", buff = "Arcane Intellect", popuptext = "Kneel." }
     if ns.Weights then ns.Weights:Tokens(nil, ctx) end
     if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(nil, ctx) end
     if ns.Rules then ns.Rules:Tokens(nil, ctx) end
     if ns.Orders then ns.Orders:Tokens(nil, ctx) end
     if ns.Mutual then ns.Mutual:Tokens(nil, ctx) end
+    if ns.Popups then ns.Popups:Tokens(nil, ctx) end
     return ctx
 end
 
