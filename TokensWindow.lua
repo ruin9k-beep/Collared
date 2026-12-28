@@ -29,20 +29,20 @@ local function Rows()
     local function H(text) table.insert(out, { header = text }) end
     local function T(tok, help, sample) table.insert(out, { tok = tok, help = help, sample = sample }) end
 
-    H("Names (roleplay names where TRP3 / TurtleRP knows them)")
+    H("Names (roleplay names are used if TRP3 or TurtleRP has them)")
     T("master", "The master's name")
     T("slave", "The slave's name")
-    T("other", "Whoever the event is about: the player who emoted at the slave. In /ce, your target", "another player")
+    T("other", "The player who emoted at the slave. In /ce, this is your target", "another player")
 
     H("Titles and the collar")
     T("mastertitle", "The master's title in this bond")
     T("slavetitle", "The slave's title in this bond")
-    T("tag", "The words on the collar's tag")
+    T("tag", "The text on the collar's tag")
 
-    H("Filled in by the event (an example is shown)")
-    T("command", "The command given (Command and Obeys emotes)", "Kneel")
-    T("emote", "The emote someone aimed at the slave (\"Someone emotes at them\" scripts)", "hug")
-    T("gear", "What Strip takes off or Dress puts on: one piece's word, or \"gear\" for several", "gloves")
+    H("Filled in when something happens (these are examples)")
+    T("command", "The command that was given. Works in the Command and Obeys emotes", "Kneel")
+    T("emote", "The emote someone used on the slave. Works in \"Someone emotes at them\" scripts", "hug")
+    T("gear", "The piece being taken off or put on, or \"gear\" if there are several", "gloves")
 
     for _, who in ipairs({ "master", "slave" }) do
         H((who == "master" and "The master's" or "The slave's") .. " pronouns")
@@ -53,49 +53,49 @@ local function Rows()
 
     if ns.Weights then
         local W = ns.Weights
-        H("Weights: what's held right now")
-        T("weightsize", "The size held, in a phrase (\"a heavy weight\"); \"a weight\" when nothing is held")
-        T("weightname", "The size held, by name (\"Large\")")
-        T("tier", "How tired they are, as the tier word, lowercase")
-        T("place", "Where it's held, in a phrase (\"between her teeth\"); the master's words for the place")
-        T("placename", "Where it's held, by name (\"Teeth\")")
+        H("Weights: current values")
+        T("weightsize", "The size they're holding, as a phrase like \"a heavy weight\". It's \"a weight\" if they aren't holding one")
+        T("weightname", "The name of the size they're holding, like \"Large\"")
+        T("tier", "How tired they are, in lowercase, like \"straining\"")
+        T("place", "Where they're holding it, as a phrase like \"between her teeth\"")
+        T("placename", "The name of the place they're holding it, like \"Teeth\"")
         H("Weights: the master's words (Options > Words)")
         for _, row in ipairs(W.NAME_ROWS) do
             for j = 2, 6 do
                 local key = row[j]
                 if key then
-                    T(string.lower(key), ns.Trim(row[1]) .. " - Collared's own: \"" .. tostring(W.NAMES[key]) .. "\"")
+                    T(string.lower(key), ns.Trim(row[1]) .. ". The default is \"" .. tostring(W.NAMES[key]) .. "\"")
                 end
             end
         end
     end
     if ns.Spank and ns.Spank.NAMES then
         local S = ns.Spank
-        H("Spanking: right now")
-        T("power", "The spank's power, lowercase (\"light\"); the last one when none is landing")
-        T("stingword", "How much it stings now, as the sting word, lowercase")
+        H("Spanking: current values")
+        T("power", "The power of the latest spank, in lowercase, like \"light\"")
+        T("stingword", "How much it stings now, in lowercase, like \"burning\"")
         H("Spanking: the master's words (Options > Words)")
         for _, row in ipairs(S.NAME_ROWS) do
             for j = 2, 6 do
                 local key = row[j]
                 if key then
-                    T(key, ns.Trim(row[1]) .. " - Collared's own: \"" .. tostring(S.NAMES[key]) .. "\"")
+                    T(key, ns.Trim(row[1]) .. ". The default is \"" .. tostring(S.NAMES[key]) .. "\"")
                 end
             end
         end
     end
     if ns.Rules then
         local R = ns.Rules
-        H("Rules: right now")
-        T("favorword", "The slave's favor level, lowercase (\"in good standing\")")
-        T("favorlevel", "The slave's favor level, as written (\"In good standing\")")
-        T("ruleword", "The forbidden word that was said, or the honorific that was missing (\"breaks a rule\" scripts and emotes)", "no")
+        H("Rules: current values")
+        T("favorword", "The slave's favor level in lowercase, like \"in good standing\"")
+        T("favorlevel", "The slave's favor level with its normal capitals, like \"In good standing\"")
+        T("ruleword", "The forbidden word they said or the honorific they forgot. Works in scripts and emotes for breaking a rule", "no")
         H("Rules: the master's words (Options > Words)")
         for _, row in ipairs(R.NAME_ROWS) do
             for j = 2, 6 do
                 local key = row[j]
                 if key then
-                    T(key, ns.Trim(row[1]) .. " - Collared's own: \"" .. tostring(R.NAMES[key]) .. "\"")
+                    T(key, ns.Trim(row[1]) .. ". The default is \"" .. tostring(R.NAMES[key]) .. "\"")
                 end
             end
         end
@@ -119,7 +119,7 @@ local function Value(item, ctx, bond)
         c[item.tok] = item.sample
     end
     local raw = ns.Tokens:Render("{" .. item.tok .. "}", c)
-    if raw == "{" .. item.tok .. "}" then return "|cff8a8070(left as written)|r" end
+    if raw == "{" .. item.tok .. "}" then return "|cff8a8070(stays as typed)|r" end
     if raw == "" then return "|cff8a8070(empty)|r" end
     local shown = ns.Tokens:Names((string.gsub(raw, "|", "||")))
     if item.sample then return "|cff8a8070e.g.|r " .. shown end
@@ -190,11 +190,11 @@ local function Build()
         UI:Menu(self, items)
     end, "chip")
     f.pick:SetPoint("TOPLEFT", 80, -50)
-    f.pick.tip = "Whose names, titles, pronouns and weight words to show."
+    f.pick.tip = "Shows the names, titles, pronouns and words for this bond."
 
-    local intro = UI:Label(f, "Write a token in braces in any emote text, script (collar, weights, spanking, ambient, rules), word, rule or /ce: " ..
-        "\"tugs on {slave}'s leash.\" Case doesn't matter ({Slave} is {slave}); a sentence that starts with one is capitalized; " ..
-        "an unknown token stays as written. Hover a row to read it whole and see where it's used.", 10)
+    local intro = UI:Label(f, "You can use tokens in emotes, scripts, words, rules and /ce. For example, \"tugs on {slave}'s leash.\" puts in the slave's name. " ..
+        "Capital letters in a token don't matter. If Collared doesn't recognize a token, it leaves it as you typed it. " ..
+        "Hover over a row to see its full description and where it's used.", 10)
     intro:SetPoint("TOPLEFT", 14, -80)
     intro:SetWidth(730)
 
@@ -206,7 +206,7 @@ local function Build()
         t:SetText(string.upper(text))
         t:SetWordWrap(false)
     end
-    Head("Token", 8); Head("Gives now", 190); Head("What it is", 430)
+    Head("Token", 8); Head("Current value", 190); Head("Description", 430)
 
     f.list = UI:List(f, 22, function(list)
         local r = ns.CreateFrame("Frame", nil, list)
@@ -267,7 +267,7 @@ function TW:Refresh()
     for _, it in ipairs(rows) do
         if not it.header then
             local ok, v = pcall(Value, it, ctx, bond)
-            it.value = ok and v or "|cfff2a898(couldn't fill it in)|r"
+            it.value = ok and v or "|cfff2a898(no value)|r"
         end
     end
     f.list:SetItems(rows)

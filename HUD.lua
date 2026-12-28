@@ -50,13 +50,13 @@ function HUD:UpdateObey()
     local key = ns.Obey:Key()
     if top then
         obey:SetAlpha(1)
-        nextLine:SetText("Next: " .. (top.label or top.kind) .. (key and (" - key " .. key) or ""))
+        nextLine:SetText("Next: " .. (top.label or top.kind) .. (key and (" (key: " .. key .. ")") or ""))
     elseif ns.Obey.idle then
         obey:SetAlpha(0.8)
-        nextLine:SetText("Follow " .. ns.Tokens:Name(ns.Obey.idle.partner) .. (key and (" - key " .. key) or ""))
+        nextLine:SetText("Follow " .. ns.Tokens:Name(ns.Obey.idle.partner) .. (key and (" (key: " .. key .. ")") or ""))
     else
         obey:SetAlpha(0.55)
-        nextLine:SetText(key and ("Nothing to obey - key " .. key) or "Nothing to obey")
+        nextLine:SetText("Nothing to obey" .. (key and (" (key: " .. key .. ")") or ""))
     end
     local n = ns.len(ns.Obey.queue) - 1
     if n > 0 then
