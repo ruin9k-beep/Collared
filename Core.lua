@@ -167,9 +167,9 @@ function ns:CheckSuspended()
     local was = ns.suspended
     ns.suspended = why
     if why then
-        ns:Print("off in this " .. why .. ". It comes back on when you leave.")
+        ns:Print("Collared is off in this " .. why .. ". It turns back on when you leave.")
     elseif was then
-        ns:Print("back on.")
+        ns:Print("Collared is back on.")
     end
     ns:Fire("SUSPEND_CHANGED", why, was)
 end
@@ -379,7 +379,7 @@ SlashCmdList["COLLARED"] = function(msg)
         local m = ns.db.options.minimap
         m.hide = not m.hide
         ns.MinimapRefresh()
-        ns:Print("minimap button " .. (m.hide and "hidden" or "shown"))
+        ns:Print("The minimap button is " .. (m.hide and "hidden." or "shown."))
     elseif msg == "uicheck" then
         -- what the game says about the main window's button labels (for fixing display problems)
         local w = CollaredMainWindow
@@ -403,7 +403,7 @@ SlashCmdList["COLLARED"] = function(msg)
     elseif msg == "net" then
         if ns.Net then ns.Net:Report() end
     elseif msg == "help" then
-        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net; /ce <text> - a Collared emote in your own words")
+        ns:Print("/collared - open the window; /collared options; /collared test - test mode; /collared packs - share or import; /collared minimap - hide or show the minimap button; /collared net - show connection details; /ce <text> - send your own Collared emote")
     else
         if ns.MainWindow then ns.MainWindow:Toggle() end
     end

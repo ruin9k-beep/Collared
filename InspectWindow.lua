@@ -114,7 +114,7 @@ local function Build()
     f.t3empty = UI:Text(f, 12, C.muted, "CENTER"); f.t3empty:SetPoint("TOP", f.t3, "TOP", 0, -40); f.t3empty:SetWidth(560)
 
     f.summary = UI:Text(f, 12, { 0.72, 0.68, 0.60 }); f.summary:SetPoint("BOTTOMLEFT", 14, 40); f.summary:SetWidth(460)
-    f.sub = UI:Label(f, "Items and gold: a trade opens (stand close); it finishes when your slave presses Obey (6 items per trade). TRP3 items come straight across.", 10)
+    f.sub = UI:Label(f, "Taking items or gold opens a trade (6 items at a time), so stand close. Your slave presses Obey to finish it. TRP3 items don't need a trade.", 10)
     f.sub:SetPoint("BOTTOMLEFT", 14, 10); f.sub:SetWidth(470)
     f.take = UI:Button(f, "Take", 100, 30, function() I:DoTake() end, "good")
     f.take:SetPoint("BOTTOMRIGHT", -14, 12)
@@ -128,11 +128,11 @@ function I:Summary()
     if n > 0 then table.insert(parts, n .. " items") end
     if g > 0 then table.insert(parts, g .. "g") end
     if t > 0 then table.insert(parts, t .. " TRP3 items") end
-    f.summary:SetText(parts[1] and (table.concat(parts, " + ") .. " marked for Take") or "Click items to mark them for Take.")
+    f.summary:SetText(parts[1] and (table.concat(parts, " + ") .. " selected") or "Click items to select them.")
     local can = bond and ns.Bonds:Active(bond)
     -- gold or TRP3 items alone are enough: gold opens a trade, TRP3 comes straight across
     if can and ns.getn(parts) > 0 then f.take:Enable() else f.take:Disable() end
-    f.take.tip = (not can) and "The collar is off." or (ns.getn(parts) == 0 and "Mark items, TRP3 items or an amount of gold first." or nil)
+    f.take.tip = (not can) and "The collar is off." or (ns.getn(parts) == 0 and "Select some items or enter an amount of gold first." or nil)
 end
 
 function I:Refresh()
@@ -211,7 +211,7 @@ function I:DoTake()
     for k in pairs(markedT3) do table.insert(t3, k) end
     local gold = (tonumber(f.takeGold:GetText()) or 0) * 10000
     local ok, why = ns.Control:Take(bond, { items = items, gold = gold, trp3 = t3 })
-    if not ok then ns:Print("Can't take: " .. tostring(why) .. ".") return end
+    if not ok then ns:Print("You can't take that: " .. tostring(why) .. ".") return end
     marked, markedT3 = {}, {}
     f.takeGold:SetText("")
     self:Refresh()
