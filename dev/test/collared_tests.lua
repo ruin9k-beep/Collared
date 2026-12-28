@@ -301,6 +301,172 @@ T("the old CollaredNet channel is left at login", function()
     assert_eq(left, "CollaredNet", "left")
 end)
 
+---------------------------------------------------------------------------
+-- Walk / run and buff orders
+---------------------------------------------------------------------------
+-- What the slave's side sent back while fn ran, by op.
+local function replies(fn)
+    local out, real = {}, ns.Bonds.Send
+    ns.Bonds.Send = function(_, _, msg) out[msg.op] = msg end
+    local ok, err = pcall(fn, out)
+    ns.Bonds.Send = real
+    assert_true(ok, err)
+end
+local function tick(n)
+    for _ = 1, n or 1 do MOCK.Now(MOCK.clock + 0.25); ns.Orders:CheckPace() end
+end
+
+T("orders: the master's order reaches the bond, and clean settings keep it", function()
+    withParty({ "Testslave" }, function()
+        hear("Testslave", "PARTY", { op = "B", guid = "g-Testslave" })
+        local bond = makeBond("t-pace-m", "master")
+        MOCK.Now(MOCK.clock + 10)
+        assert_true(ns.Orders:Pace(bond, "walk"), "ordered")
+        local first = bond.pace.at
+        assert_true(ns.Orders:Pace(bond, "run"), "ordered again")
+        assert_eq(bond.pace.mode, "run", "mode")
+        assert_true(bond.pace.at > first, "a new order, even in the same second")
+        local clean = ns.Bonds.CleanSettings({ pace = bond.pace, orcfg = { grace = 9999 } })
+        assert_eq(clean.pace.mode, "run", "kept"); assert_eq(clean.orcfg.grace, 600, "grace")
+        assert_eq(ns.Bonds.CleanSettings({ pace = { mode = "crawl", at = 1 } }).pace, nil, "unknown pace")
+        MOCK.Now(MOCK.clock + 10)
+        ns.MasterActions.CommandMenu(UIParent, bond)
+        ns.MasterActions.BuffMenu(UIParent, bond)
+        hear("Testslave", "WHISPER", { op = "BL", id = bond.id, b = { "Thorns" } })
+        assert_eq(CollaredMenu and CollaredMenu.items[2].label or ns.Orders.buffs[bond.id][1], "Thorns", "buff list")
+    end)
+end)
+
+T("orders: walk is obeyed, held, and freed", function()
+    withParty({ "Testmaster" }, function()
+        local bond = makeBond("t-pace", "slave")
+        local realKey = GetBindingKey
+        GetBindingKey = function(c) return c == "TOGGLERUN" and "NUMPADDIVIDE" or "F" end
+        MOCK.speed = 0
+        bond.pace = { mode = "walk", at = 5 }
+        replies(function(out)
+            tick()
+            if ns.IS112 then
+                assert_true(MOCK.walking, "switched for them")
+            else
+                assert_true(out.PCR and out.PCR.wait, "waiting")
+                assert_eq(MOCK.override.F, "TOGGLERUN", "Obey's key switches pace")
+                assert_true(not MOCK.walking, "nothing forced")
+                assert_eq(ns.Obey:ClickTop(), nil, "a click skips it")
+                assert_eq(ns.Obey:Key(), "F", "key shown")
+                MOCK.speed = 7
+                tick(19); assert_true(not out.PCR.broke, "within grace")
+                tick(3); assert_true(out.PCR.broke, "told after grace")
+                MOCK.speed = 0
+                ToggleRun()
+            end
+            tick()
+            assert_true(out.PCR and out.PCR.ok, "obeyed")
+            assert_eq(MOCK.override.F, nil, "key given back")
+            assert_eq(ns.Obey:Top(), nil, "nothing waiting")
+            -- they change it back
+            ToggleRun(); tick()
+            if ns.IS112 then assert_true(MOCK.walking, "held") else assert_true(ns.Obey:Top(), "asked again") end
+            -- a fight: left alone
+            local real = UnitAffectingCombat
+            UnitAffectingCombat = function() return true end
+            if MOCK.walking then ToggleRun() end
+            tick(2)
+            assert_true(not MOCK.walking and not ns.Obey:Top(), "combat")
+            UnitAffectingCombat = real
+            bond.pace = { mode = "free", at = 6 }
+            tick(2)
+            assert_true(not MOCK.walking and not ns.Obey:Top(), "free")
+            bond.orcfg = { hold = false, grace = 5 }
+            bond.pace, bond.paceDone = { mode = "walk", at = 7 }, 7
+            tick(2)
+            assert_true(not MOCK.walking and not ns.Obey:Top(), "done once obeyed")
+        end)
+        GetBindingKey = realKey
+    end)
+end)
+
+T("orders: pace is read from the speed", function()
+    if ns.IS112 then
+        local real, sw, x = UnitPosition, ns.EXT.superwow, 0
+        ns.EXT.superwow = true
+        UnitPosition = function() return x, 0 end
+        local function at(speed, n) local r; for _ = 1, n do MOCK.Now(MOCK.clock + 0.25); x = x + speed * 0.25; r = ns.SeenPace() end return r end
+        assert_eq(at(2.5, 6), "walk", "walking"); assert_eq(at(7, 4), "run", "running")
+        assert_eq(at(4.5, 4), "run", "backwards"); assert_eq(at(0, 6), nil, "still")
+        UnitPosition, ns.EXT.superwow = real, sw
+    else
+        MOCK.speed = 2.5; assert_eq(ns.SeenPace(), "walk", "walking")
+        MOCK.speed = 4.5; assert_eq(ns.SeenPace(), "run", "backwards")
+        MOCK.speed = 0; assert_eq(ns.SeenPace(), nil, "still")
+    end
+end)
+
+T("orders: dismissing one buff, all, and one that won't go", function()
+    withParty({ "Testmaster" }, function()
+        local bond = makeBond("t-buff", "slave")
+        local function order(name, out)
+            MOCK.Now(MOCK.clock + 5)
+            out.BR = nil
+            ns.Net:Dispatch(ns.Serialize({ op = "BX", id = bond.id, n = name, v = 1 }), "Testmaster", "WHISPER")
+            MOCK.Now(MOCK.clock + 2); MOCK.Advance(0.01)
+            return out.BR
+        end
+        replies(function(out)
+            MOCK.buffs, MOCK.sticky = { "Thorns", "Arcane Intellect", "Blessing" }, {}
+            local r = order("Arcane Intellect", out)
+            assert_eq(table.concat(r.done, ","), "Arcane Intellect", "one"); assert_eq(#MOCK.buffs, 2, "others stay")
+            MOCK.sticky.Blessing = true
+            r = order(nil, out)
+            assert_eq(table.concat(r.done, ","), "Thorns", "all"); assert_eq(r.left[1].n, "Blessing", "stayed")
+            local top = ns.Obey:Top()
+            if ns.IS112 then assert_eq(top, nil, "nothing for Obey")
+            else
+                assert_eq(ns.Obey.button:GetAttribute("macrotext"), "/cancelaura Blessing", "macro")
+                local b = ns.Obey.button
+                b._scripts.PreClick(b, "LeftButton", false)
+                assert_eq(b:GetAttribute("type"), "macro", "the press runs it")
+                b._scripts.PostClick(b, "LeftButton", false)
+                assert_eq(ns.Obey:Top(), nil, "used up")
+            end
+            local real = UnitAffectingCombat
+            UnitAffectingCombat = function() return true end
+            assert_eq(order(nil, out), nil, "not in combat")
+            UnitAffectingCombat = real
+            assert_eq(out.NO.why, "in combat", "why")
+            MOCK.buffs, MOCK.sticky = {}, {}
+        end)
+    end)
+end)
+
+T("orders: their words are tokens, and none hides another game's", function()
+    local bond = makeBond("t-words", "slave")
+    bond.ornames = { walk = "Stroll" }
+    bond.pace = { mode = "walk", at = 1 }
+    assert_eq(ns.Orders:Say(bond, "pacebanner"), "Testmaster orders you to stroll", "banner")
+    for k in pairs(ns.Orders.TOKEN) do
+        for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules }) do assert_true(not g.TOKEN[k], "clash: " .. k) end
+    end
+    local listed = {}
+    for _, row in ipairs(ns.Orders.NAME_ROWS) do for j = 2, 6 do if row[j] then listed[row[j]] = true end end end
+    for k in pairs(ns.Orders.NAMES) do assert_true(listed[k], "not in Options > Words: " .. k) end
+end)
+
+T("orders: windows and test mode", function()
+    local printed = #MOCK.chat
+    ns.Options:Toggle(); ns.TokensWindow:Toggle()
+    ns.TestMode:Toggle()
+    local pet = ns.db.bonds.testpet
+    MOCK.Now(MOCK.clock + 10)
+    assert_true(ns.Orders:Pace(pet, "walk"), "pace")
+    MOCK.Now(MOCK.clock + 10); assert_true(ns.Orders:Dismiss(pet), "dismiss")
+    for _ = 1, 4 do MOCK.Now(MOCK.clock + 1); MOCK.Advance(0.01) end
+    assert_eq(#ns.Orders.buffs.testpet, 0, "pet's buffs gone")
+    ns.MainWindow:Select("testpet"); ns.MainWindow:Select("testmistress")
+    ns.TestMode:Toggle()
+    for i = printed + 1, #MOCK.chat do assert_true(not MOCK.chat[i]:find("error in", 1, true), MOCK.chat[i]) end
+end)
+
 print(string.rep("-", 46))
 if MOCK.failures and MOCK.failures > 0 then
     print(MOCK.failures .. " TEST(S) FAILED")

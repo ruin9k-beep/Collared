@@ -37,6 +37,14 @@ Emotes.EVENTS = {
     { id = "strip",      actor = "slave",  label = "Strips",           text = "strips off {slavehis} {gear}." },
     { id = "dressorder", actor = "master", label = "Dress order",      text = "orders {slave} to put {slavehis} {gear} on." },
     { id = "dress",      actor = "slave",  label = "Dresses",          text = "puts {slavehis} {gear} on." },
+    -- walking, running and buffs (Orders.lua)
+    { id = "paceorderwalk", actor = "master", label = "Order to walk",  text = "orders {slave} to walk." },
+    { id = "paceorderrun",  actor = "master", label = "Order to run",   text = "orders {slave} to run." },
+    { id = "paceorderfree", actor = "master", label = "Lets them choose their pace", text = "lets {slave} choose {slavehis} own pace again." },
+    { id = "pacewalks",  actor = "slave",  label = "Starts to walk",   text = "slows to an obedient walk." },
+    { id = "paceruns",   actor = "slave",  label = "Starts to run",    text = "picks up {slavehis} feet and runs." },
+    { id = "bufforder",  actor = "master", label = "Order to dismiss a buff", text = "orders {slave} to give up {buff}." },
+    { id = "buffdrop",   actor = "slave",  label = "Dismisses a buff", text = "lets {buff} fade from {slavehim}." },
     -- spanking: the master's four spanks, and the slave's reactions (three a power, picked at random)
     { id = "spanklight",  actor = "master", label = "Light spank",   text = "gives {slave} a playful swat on the {rear}." },
     { id = "spankmedium", actor = "master", label = "Medium spank",  text = "lands a firm smack on {slave}'s {backside}." },
