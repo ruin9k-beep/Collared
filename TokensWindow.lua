@@ -32,7 +32,7 @@ local function Rows()
     H("Names (roleplay names where TRP3 / TurtleRP knows them)")
     T("master", "The master's name")
     T("slave", "The slave's name")
-    T("other", "Whoever the event is about: the player who emoted at the slave", "another player")
+    T("other", "Whoever the event is about: the player who emoted at the slave. In /ce, your target", "another player")
 
     H("Titles and the collar")
     T("mastertitle", "The master's title in this bond")
@@ -103,18 +103,10 @@ local function Rows()
     return out
 end
 
--- The token context for the chosen bond, or for no bond (my own names,
--- titles and pronouns; the slave's side unknown).
+-- The token context for the chosen bond, or for no bond.
 local function Context()
     local bond = bondID and ns.Bonds:Get(bondID)
-    if bond then return ns.Tokens:Context(bond), bond end
-    local t = ns.db.titles or {}
-    local ctx = { master = ns:Me(), mastertitle = t.master, slavetitle = t.slave,
-        masterPr = ns.Tokens:MyPronouns(), slavePr = ns.Tokens.PRESETS.they }
-    if ns.Weights then ns.Weights:Tokens(nil, ctx) end
-    if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(nil, ctx) end
-    if ns.Rules then ns.Rules:Tokens(nil, ctx) end
-    return ctx, nil
+    return ns.Tokens:Context(bond), bond
 end
 
 -- What "{tok}" turns into, as it would show in chat.
@@ -200,7 +192,7 @@ local function Build()
     f.pick:SetPoint("TOPLEFT", 80, -50)
     f.pick.tip = "Whose names, titles, pronouns and weight words to show."
 
-    local intro = UI:Label(f, "Write a token in braces in any emote text, script (collar, weights, spanking, ambient, rules), word or rule: " ..
+    local intro = UI:Label(f, "Write a token in braces in any emote text, script (collar, weights, spanking, ambient, rules), word, rule or /ce: " ..
         "\"tugs on {slave}'s leash.\" Case doesn't matter ({Slave} is {slave}); a sentence that starts with one is capitalized; " ..
         "an unknown token stays as written. Hover a row to read it whole and see where it's used.", 10)
     intro:SetPoint("TOPLEFT", 14, -80)

@@ -144,6 +144,30 @@ T("emote anti-spam: same bond+id twice in 0.8s sends once", function()
     assert_eq(b, false, "second send suppressed")
 end)
 
+T("/ce fills in tokens", function()
+    local bonds, pick, units, spread = ns.db.bonds, ns.db.options.controlBarSlave, MOCK.units.target, ns.Emotes.Spread
+    local line
+    ns.Emotes.Spread = function(_, msg) line = msg.line end
+    local now = 5000
+    local function ce(text) now = now + 5; MOCK.Now(now); line = nil; SlashCmdList.COLLAREDEMOTE(text); return line end
+    local ok, err = pcall(function()
+        ns.db.bonds = {}
+        MOCK.units.target = nil
+        assert_eq(ce("sighs... and waits."), "@[Tester] sighs... and waits.", "no tokens: as typed")
+        assert_eq(ce("looks for {slave}, {nosuch}."), "@[Tester] looks for @[someone], {nosuch}.", "no bond")
+        local m = makeBond("t-ce-m", "slave")
+        assert_eq(ce("kneels at {Master}'s feet, {slavetitle}."), "@[Tester] kneels at @[Testmaster]'s feet, Slave.", "my master")
+        makeBond("t-ce-s", "master")
+        assert_eq(ce("hands {slave} the {weight}."), "@[Tester] hands @[Testslave] the totem.", "control bar's slave first")
+        MOCK.units.target = { name = "Testmaster", guid = "g-ce-m" }
+        assert_eq(ce("kneels to {master}."), "@[Tester] kneels to @[Testmaster].", "targeted partner wins")
+        MOCK.units.target = { name = "Stranger", guid = "g-ce-x" }
+        assert_eq(ce("shows {slave} to {other}."), "@[Tester] shows @[Testslave] to @[Stranger].", "other is my target")
+    end)
+    ns.db.bonds, ns.db.options.controlBarSlave, MOCK.units.target, ns.Emotes.Spread = bonds, pick, units, spread
+    assert_true(ok, err)
+end)
+
 T("Bonds:Master/Slave resolve from the bond regardless of role", function()
     local asMaster = makeBond("t-rolem", "master")
     local asSlave  = makeBond("t-roles", "slave")
