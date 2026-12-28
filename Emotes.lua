@@ -157,11 +157,11 @@ local lastCustom
 function Emotes:Custom(text)
     text = ns.Trim(string.gsub(text or "", "[\r\n]+", " "))
     if text == "" then
-        ns:Print("/ce <text> - a Collared emote in your own words, e.g. /ce kneels at {master}'s feet.")
+        ns:Print("Type /ce and some text to send your own Collared emote. For example: /ce kneels at {master}'s feet.")
         return false
     end
     local now = GetTime()
-    if lastCustom and now - lastCustom < 1 then ns:Print("Can't: one /ce a second.") return false end
+    if lastCustom and now - lastCustom < 1 then ns:Print("You can only use /ce once per second.") return false end
     lastCustom = now
     if string.len(text) > self.CUSTOM_MAX then text = string.sub(text, 1, self.CUSTOM_MAX) end
     if string.find(text, "{%w+}") then
