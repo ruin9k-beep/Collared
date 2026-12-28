@@ -67,6 +67,39 @@ function ns.CanDualWield()
 end
 
 ---------------------------------------------------------------------------
+-- Pace and buffs
+---------------------------------------------------------------------------
+-- "walk" or "run", as my character moves right now; nil when that says
+-- nothing (standing still, swimming, on a flight, a hidden speed). Walking is
+-- about a third of running speed; running backwards is about two thirds.
+function ns.SeenPace()
+    if not GetUnitSpeed or (IsSwimming and IsSwimming()) or (IsFlying and IsFlying())
+        or (IsFalling and IsFalling()) or (UnitOnTaxi and UnitOnTaxi("player")) then return nil end
+    local now, run = GetUnitSpeed("player")
+    now, run = ns.Plain(now), ns.Plain(run)
+    if not now or not run or now <= 0 or run <= 0 then return nil end
+    return now / run < 0.5 and "walk" or "run"
+end
+
+-- My buffs that can be dropped: { { n = name, i = index, form = the game
+-- won't let an addon drop it (a shapeshift, a stance, stealth) } }
+local BUFFS = "HELPFUL|CANCELABLE"
+function ns.MyBuffs()
+    local out = {}
+    if not (C_UnitAuras and C_UnitAuras.GetBuffDataByIndex) then return out end
+    local form = GetShapeshiftForm and ns.Plain(GetShapeshiftForm()) or 0
+    local formSpell = form > 0 and GetShapeshiftFormInfo and ns.Plain((select(4, GetShapeshiftFormInfo(form)))) or nil
+    for i = 1, 80 do
+        local a = C_UnitAuras.GetBuffDataByIndex("player", i, BUFFS)
+        if not a then break end
+        local name, spell = ns.Plain(a.name), ns.Plain(a.spellId)
+        if name then table.insert(out, { n = name, i = i, form = (formSpell and spell == formSpell) or nil }) end
+    end
+    return out
+end
+function ns.CancelBuff(b) if CancelUnitBuff then CancelUnitBuff("player", b.i, BUFFS) end end
+
+---------------------------------------------------------------------------
 -- Items, bags and gear
 ---------------------------------------------------------------------------
 function ns.LinkID(link) return link and tonumber(string.match(link, "item:(%d+)")) or nil end

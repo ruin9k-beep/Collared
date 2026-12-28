@@ -154,6 +154,7 @@ local function Build()
         { "emote", "Force emote " .. UI.ICON.down, On(function(b, self) A.EmoteMenu(self, b) end), A.EMOTE_TIP },
         { "gag", "Gag", On(A.ToggleGag) },
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
+        { "buffs", "Buffs", On(function(b, self) A.BuffMenu(self, b) end), "Make them dismiss one buff, or all of them." },
         { "spank", "Spank", On(A.Spank) },
         { "weights", "Weights", On(A.Weights) },
         { "rules", "Rules", On(A.Rules), "Their rules and favor: praise, scold, forbidden words, honorifics." },
@@ -302,8 +303,9 @@ local function RefreshDetail(bond)
             local c = cmds[i]
             if c then q.cmd = c.name; q:SetLabel(c.name); q:SetWidth(UI:TextWidth(q.label) + 20); q:Show() else q:Hide() end
         end
-        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
+        A.UpdateButtons(bond, { bt.clip, bt.command, bt.emote, bt.gag, bt.strip, bt.buffs, bt.spank, bt.weights, bt.inspect, bt.take }, bt.tug)
         bt.weights:SetLabel(ns.Weights.Cap(ns.Weights:Names(bond).weights))
+        bt.buffs:SetLabel(ns.Orders:Names(bond).buffs .. " " .. UI.ICON.down)
         bt.rules:SetLabel(ns.Rules.Cap(ns.Rules:Names(bond).rules))
     else
         d.master:Hide(); d.slave:Show()
@@ -311,6 +313,8 @@ local function RefreshDetail(bond)
         local lines = {}
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
+        local pace = bond.pace and bond.pace.mode
+        if pace == "walk" or pace == "run" then table.insert(lines, ns.Orders:Say(bond, pace .. "note")) end
         if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on: " ..
             (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
         -- the master's rules, and where the slave stands

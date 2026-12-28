@@ -75,6 +75,8 @@ local PET_NAMES = { [25] = "Worn Shortsword", [6098] = "Neophyte's Robe", [6096]
 -- gear in their bags that was never worn: { id, slots it fits }
 local PET_SPARE = { { id = 2504, f = { 18 } }, { id = 4560, f = { 16, 17 } } }
 local petGear, petOff, petSpare
+local PET_BUFFS = { "Arcane Intellect", "Power Word: Fortitude", "Mark of the Wild" }
+local petBuffs = PET_BUFFS
 
 ---------------------------------------------------------------------------
 -- The pretend slave answers your orders
@@ -123,6 +125,24 @@ local function PetAnswers(msg)
         end
     elseif op == "TUG" then
         PetFollows(nil)
+    elseif op == "SET" then
+        -- they walk or run as ordered
+        local p = msg.s and msg.s.pace
+        if p and p.mode ~= "free" and p.at ~= T.petPace then
+            T.petPace = p.at
+            ns:After(1, function() if T.on then Emote(PET, PET_BOND, p.mode == "walk" and "pacewalks" or "paceruns") end end)
+            From(PET, { op = "PCR", id = id, mode = p.mode, ok = true }, 1)
+        end
+    elseif op == "BQ" then
+        From(PET, { op = "BL", id = id, b = ns.Copy(petBuffs) }, 0.3)
+    elseif op == "BX" then
+        local done, kept = {}, {}
+        for _, n in ipairs(petBuffs) do table.insert((not msg.n or msg.n == n) and done or kept, n) end
+        petBuffs = kept
+        if done[1] then
+            ns:After(1, function() if T.on then Emote(PET, PET_BOND, "buffdrop", { buff = msg.n }) end end)
+        end
+        From(PET, { op = "BR", id = id, done = done, left = {}, b = ns.Copy(petBuffs) }, 1)
     elseif op == "FE" then
         From(PET, { op = "FR", id = id, tok = msg.tok, ok = true }, 0.8)
     elseif op == "IQ" then
@@ -326,6 +346,11 @@ local function MistressHears(msg)
         for _, s in ipairs(msg.done or {}) do table.insert(on, ns.Strip:SlotWord(s)) end
         for _, l in ipairs(msg.left or {}) do table.insert(not_, ns.Strip:SlotWord(l.s) .. " (" .. tostring(l.why) .. ")") end
         Told("dress - on: " .. (on[1] and table.concat(on, ", ") or "nothing") .. (not_[1] and ("; didn't: " .. table.concat(not_, ", ")) or ""))
+    elseif op == "PCR" then Told("ordered to " .. tostring(msg.mode) .. ": " .. (msg.ok and "you obeyed" or msg.broke and "you aren't obeying" or "waiting for your key press"))
+    elseif op == "BR" then
+        local kept = {}
+        for _, l in ipairs(msg.left or {}) do table.insert(kept, tostring(l.n) .. " (" .. tostring(l.why) .. ")") end
+        Told("buffs dismissed: " .. (msg.done and msg.done[1] and table.concat(msg.done, ", ") or "none") .. (kept[1] and ("; kept: " .. table.concat(kept, ", ")) or ""))
     elseif op == "ST" then Told(msg.worn and "your collar is on" or "your collar is off")
     elseif op == "TT" then Told(msg.taut and "the leash pulled taut" or "the leash is slack again")
     elseif op == "SPR" then Told("sting: " .. ns.Spank:Word(msg.over or msg.sting))
@@ -370,6 +395,7 @@ local function MakeBonds()
     m.leash = { on = true, length = 15 }
     ns.db.bonds[m.id] = m
     petGear, petOff, petSpare = ns.Copy(PET_GEAR), {}, ns.Copy(PET_SPARE)
+    petBuffs = ns.Copy(PET_BUFFS)
 end
 
 -- pretend bonds (and any collar accepted from a pretend player) never
@@ -440,6 +466,14 @@ local MISTRESS_ACTS = {
                 From(MISTRESS, { op = "CMD", id = MISTRESS_BOND, name = c.name, follow = c.follow, emote = c.emote }, 0.1)
             end })
         end
+        for _, mode in ipairs(ns.Orders.MODES) do local mode = mode
+            local n = ns.Orders:Names(ns.Bonds:Get(MISTRESS_BOND))
+            table.insert(list, { n[mode == "free" and "pacefree" or mode], function()
+                local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
+                Emote(MISTRESS, MISTRESS_BOND, "paceorder" .. mode)
+                MistressSets({ pace = { mode = mode, at = math.max(time(), (b.pace and b.pace.at or 0) + 1) } }, ns.Orders:Say(b, mode .. "note"))
+            end })
+        end
         Menu(self, list)
     end, true },
     { "Force emote", function(self)
@@ -478,6 +512,15 @@ local MISTRESS_ACTS = {
             end
             if ns.len(list) >= 16 then break end
         end
+        Menu(self, list)
+    end, true },
+    { "Dismiss my buffs", function(self)
+        local function Order(name)
+            Emote(MISTRESS, MISTRESS_BOND, "bufforder", { buff = name })
+            From(MISTRESS, { op = "BX", id = MISTRESS_BOND, n = name }, 0.1)
+        end
+        local list = { { ns.Orders:Say(ns.Bonds:Get(MISTRESS_BOND), "buffsall"), function() Order() end } }
+        for _, n in ipairs(ns.Orders:MyBuffs()) do local n = n table.insert(list, { n, function() Order(n) end }) end
         Menu(self, list)
     end, true },
     { "Spank me", function(self)
@@ -608,8 +651,8 @@ function T:Panel()
             UI:Label(p, title, 13, UI.C.gold):SetPoint("TOPLEFT", x, -48)
             local s = UI:Label(p, sub, 10); s:SetPoint("TOPLEFT", x, -66); s:SetWidth(236)
             for i, a in ipairs(acts) do
-                local b = UI:Button(p, a[1] .. (a[3] and (" " .. UI.ICON.down) or ""), 236, 28, a[2])
-                b:SetPoint("TOPLEFT", x, -94 - (i - 1) * 32)
+                local b = UI:Button(p, a[1] .. (a[3] and (" " .. UI.ICON.down) or ""), 236, 26, a[2])
+                b:SetPoint("TOPLEFT", x, -94 - (i - 1) * 30)
             end
         end
         Column(14, "Test Mistress", "Her collar on you: what a master can do to you.", MISTRESS_ACTS)
