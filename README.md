@@ -37,14 +37,14 @@ Open it with `/collared` or the minimap button. Both players need Collared and m
 
 - **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, out of the group, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
 - **Commands**: Come, Sit, Kneel, Bow, Sleep, Lay down, Dance, and your own.
-- **Walk and Run** (in the Command menu): the order stands until the master changes it. On 1.12 Collared switches the slave's pace. On WoW Forever the slave has to press a key, and the master is told if they don't keep to it. Pace is left alone in combat.
+- **Walk and Run** (in the Command menu): the order stands until the master changes it. On 1.12 Collared switches the slave's pace. On WoW Forever the slave has to press a key, and the master is told if they don't keep to it. The slave list shows the pace ordered, in red while it's being broken, and the slave has a badge on screen. Pace is left alone in combat.
 - **Forced emotes**: `/dance`, `/beg`, `/cry` and so on, optionally aimed at the master.
 - **Gag**: muffled, "mmph" or blocked, on the channels the master picks. Text marked `((`, `))` or `OOC:` gets through.
 - **Strip and Dress**: take off one piece or everything visible, put it back on, or dress the slave from their bags. Strip only removes what fits in the slave's bags. Neither works in combat, while dead or on a flight.
 - **Buffs**: make the slave dismiss one buff or all of them, out of combat. On WoW Forever, shapeshifts and stances stay, and a buff the game won't drop by itself waits for Obey.
 - **Spank**: four strengths. Sting builds with each one, changes the slave's reactions, and fades after you stop. Pants can come down first.
 - **Weights**: the slave holds a weight in one of four sizes, in their hands, teeth, tail or elsewhere. Tiredness builds until they drop it. The master can freeze it or set it.
-- **Rules and favor**: forbid words or require honorifics. Breaking a rule costs favor and can block the message. Obeying earns favor, and the master can praise or scold.
+- **Rules and favor**: forbid words or require honorifics. Breaking a rule costs favor and can block the message. Breaking an order to walk or run costs favor too. Obeying earns favor, and the master can praise or scold.
 - **Inspect**: see the slave's gold, bags, TRP3 inventory, gear, tiredness and soreness.
 - **Take**: items and gold through a trade the slave accepts with Obey. TRP3 items transfer directly.
 - **Scripts**: emotes the slave's Collared posts when something happens, such as landing, entering an inn, dropping to low health or getting tired. Each has a chance and a cooldown. Ambient scripts play at random while nothing else is going on.
