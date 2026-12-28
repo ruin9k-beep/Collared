@@ -27,7 +27,7 @@ local function BuildComposer()
     cf = UI:Window("CollaredOfferComposer", 560, 640, "Offer a Collar")
     local who = UI:Section(cf, "Who")
     who:SetPoint("TOPLEFT", 12, -48); who:SetPoint("TOPRIGHT", -12, -48); who:SetHeight(170)
-    cf.hint = UI:Label(who, "Collared players near you. Tick everyone who should be offered this collar.", 11)
+    cf.hint = UI:Label(who, "Collared players in your party or raid. Tick everyone who should be offered this collar.", 11)
     cf.hint:SetPoint("TOPLEFT", 10, -26); cf.hint:SetWidth(500)
     cf.people = UI:List(who, 24, function(list)
         local r = ns.CreateFrame("Frame", nil, list)
@@ -44,7 +44,7 @@ local function BuildComposer()
     cf.people:SetSize(520, 96)
     cf.addTarget = UI:Button(who, "Add my target", 120, 22, function()
         local key = ns.Net:KeyForUnit("target")
-        if not key then ns:Print("Your target doesn't have Collared (or hasn't been seen yet).") return end
+        if not key then ns:Print("Your target isn't in your party or raid, or doesn't have Collared.") return end
         if ns:IsMe(key) then ns:Print("That's you.") return end
         chosen[key] = true
         Composer:Refresh()
@@ -108,14 +108,14 @@ end
 
 function Composer:Refresh()
     if not cf then return end
-    local near = ns.Net:Nearby(ns.db.options.range or 60)
+    local near = ns.Net:Others()
     local items, have = {}, {}
     for _, n in ipairs(near) do table.insert(items, n); have[n.key] = true end
     for key in pairs(chosen) do if not have[key] then table.insert(items, { key = key }) end end
     for _, k in ipairs(ns.TestMode:FakeKeys()) do if not have[k] and not chosen[k] then table.insert(items, { key = k }) end end
     cf.people:SetItems(items)
-    cf.hint:SetText(items[1] and "Collared players near you. Tick everyone who should be offered this collar."
-        or "No Collared players seen near you yet. Target someone with Collared and press \"Add my target\".")
+    cf.hint:SetText(items[1] and "Collared players in your party or raid. Tick everyone who should be offered this collar."
+        or "Nobody else in your party or raid has Collared.")
     cf.myTitle:SetText(settings.titles.master or "")
     cf.theirTitle:SetText(settings.titles.slave or "")
     cf.tag:SetText(settings.tag or "")

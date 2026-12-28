@@ -347,7 +347,7 @@ function ns.HookChatFrames()
 end
 
 ---------------------------------------------------------------------------
--- Groups, friends, units
+-- Groups and units
 ---------------------------------------------------------------------------
 function ns.InRaid() return (GetNumRaidMembers() or 0) > 0 end
 function ns.InGroup() return ns.InRaid() or (GetNumPartyMembers() or 0) > 0 end
@@ -360,14 +360,6 @@ function ns.UnitGUID(unit)
     return nil
 end
 function ns.GroupRosterEvents() return { "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE" } end
-
-function ns.IsFriend(key)
-    for i = 1, GetNumFriends() or 0 do
-        local name = GetFriendInfo(i)
-        if name and ns.SameName(name, key) then return true end
-    end
-    return false
-end
 
 -- Plays an emote the way Forever's PerformEmote does.
 function ns.Emote(token, unit)
@@ -545,16 +537,9 @@ end
 ---------------------------------------------------------------------------
 -- Messages to other players
 ---------------------------------------------------------------------------
-ns.CHANNEL_NAME = "CollaredNet"
--- the game's own SendChatMessage, taken before anything wraps it (Gag.lua
--- garbles a gagged slave's chat; Collared's hidden lines must go out as they are)
-local SendChat = SendChatMessage
-local MARK = "~C"          -- starts every hidden channel line
-local LINE = 230           -- encoded characters of message per line
-
--- Chat lines only carry plain characters, and a drunk character's "s"
--- turns into "sh". So "s" travels as "`", a space as "_", and anything
--- else that isn't a letter, digit or a few signs as "~" and two hex digits.
+-- A name travels in plain characters: "s" as "`", a space as "_", and
+-- anything else that isn't a letter, digit or a few signs as "~" and two
+-- hex digits (what 0.6.7 and older read too).
 local SAFE = {}
 do
     local ok = "ABCDEFGHIJKLMNOPQRTUVWXYZabcdefghijklmnopqrtuvwxyz0123456789!#$&()*+,-./:;<=>?@[]{}"
@@ -573,61 +558,6 @@ local function Decode(s)
     s = string.gsub(s, "_", " ")
     return (string.gsub(s, "~(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
 end
-ns.EncodeLine, ns.DecodeLine = Encode, Decode
-
-local function ChannelIndex()
-    local id = GetChannelName(ns.CHANNEL_NAME)
-    if id and id > 0 then return id end
-    return nil
-end
-
--- Is this player in my party or raid?
-local function GroupHas(name)
-    local raid = ns.InRaid()
-    for i = 1, raid and 40 or 4 do
-        local u = (raid and "raid" or "party") .. i
-        if UnitExists(u) and ns.SameName(UnitName(u), name) then return raid and "RAID" or "PARTY" end
-    end
-    return nil
-end
-
--- Hidden channel lines: a few a second at most, so the server never
--- mutes the character for spam.
-local BURST, PER_SECOND = 12, 5
-local budget, budgetAt = BURST, 0
-local function Spend(n)
-    local now = GetTime()
-    budget = math.min(BURST, budget + (now - budgetAt) * PER_SECOND)
-    budgetAt = now
-    if budget < n then return false end
-    budget = budget - n
-    return true
-end
-
-local function ChannelLines(text, to)
-    local idx = ChannelIndex()
-    if not idx then return false end
-    local data = Encode(text)
-    local head = MARK .. (to and "1" or "0")
-    local addr = to and Encode(ns.FirstName(to) or to) or ""
-    -- lines of up to LINE characters, never cutting a ~xx escape in two
-    local parts, pos, len = {}, 1, string.len(data)
-    while pos <= len do
-        local stop = pos + LINE - 1
-        if stop < len then
-            local t = string.find(string.sub(data, stop - 1, stop), "~", 1, true)
-            if t then stop = stop + t - 3 end
-        end
-        table.insert(parts, string.sub(data, pos, stop))
-        pos = stop + 1
-    end
-    if not parts[1] then parts[1] = "" end
-    local lines, n = {}, table.getn(parts)
-    for i = 1, n do table.insert(lines, head .. (i < n and "+" or ".") .. addr .. "^" .. parts[i]) end
-    if not Spend(table.getn(lines)) then return false end
-    for i = 1, table.getn(lines) do SendChat(lines[i], "CHANNEL", nil, idx) end
-    return true
-end
 
 -- Sends one addon message (Net.lua's pieces). True if it went (or was
 -- dropped for good); false to try again a moment later.
@@ -637,60 +567,26 @@ function ns.AddonSend(prefix, text, chatType, target)
             SendAddonMessage(prefix, text, "WHISPER", target)
             return true
         end
-        local group = GroupHas(target)
+        -- no addon whispers here: the group hears it, and only the one it's
+        -- addressed to reads it
+        local group = ns.Net:GroupChannel()
         if group then
             SendAddonMessage("CollaredTo", Encode(ns.FirstName(target) or target) .. "^" .. text, group)
-            return true
         end
-        return ChannelLines(text, target)
-    elseif chatType == "CHANNEL" then
-        return ChannelLines(text, nil)
+        return true
     end
     SendAddonMessage(prefix, text, chatType)
     return true
 end
 function ns.RegisterPrefix() end
 
--- Hidden channel lines in (by sender), put back together. A line that
--- never got its end is let go after 30 seconds.
-local partial = {}   -- [sender .. kind] = { data, at }
-local function FromChannel(text, sender)
-    if not text or string.sub(text, 1, 2) ~= MARK then return end
-    -- a drunk character's line ends in " ...hic!"
-    if SLURRED_SPEECH then
-        local hic = ns.match(SLURRED_SPEECH, "%%s(.+)$")
-        if hic then
-            local at = string.find(text, hic, 1, true)
-            if at then text = string.sub(text, 1, at - 1) end
-        end
-    end
-    local kind, more, addr, data = ns.match(text, "^~C([01])([%+%.])([^%^]*)%^(.*)$")
-    if not kind then return end
-    if kind == "1" and not ns.SameName(Decode(addr), ns:Me()) then return end
-    local k = sender .. kind
-    local now = GetTime()
-    local p = partial[k]
-    if not p or now - p.at > 30 then p = { data = "" }; partial[k] = p end
-    p.at = now
-    p.data = p.data .. data
-    if more == "+" then return end
-    local whole = p.data
-    partial[k] = nil
-    if ns.Net then ns.Net:Receive("Collared", Decode(whole), kind == "1" and "WHISPER" or "CHANNEL", sender) end
-end
-
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("CHAT_MSG_CHANNEL")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 local probeAt
 frame:SetScript("OnEvent", function()
-    if event == "CHAT_MSG_CHANNEL" then
-        if string.lower(arg9 or "") == string.lower(ns.CHANNEL_NAME) then
-            FromChannel(arg1, arg2)
-        end
-    elseif event == "CHAT_MSG_ADDON" then
+    if event == "CHAT_MSG_ADDON" then
         if arg1 == "CollaredProbe" and arg3 == "WHISPER" then
             ns.EXT.addonWhisper = true
         elseif arg1 == "CollaredTo" then
@@ -716,23 +612,3 @@ frame:SetScript("OnEvent", function()
         end
     end
 end)
-
--- Hidden lines never show: the channel's lines and notices, and "CollaredTo"
--- has no chat line to begin with.
-local function OurChannel(_, _, a1, a2, a3, a4, a5, a6, a7, a8, a9)
-    local name = string.lower(ns.CHANNEL_NAME)
-    if a9 and string.lower(a9) == name then return true end
-    if a4 and string.find(string.lower(a4), name, 1, true) then return true end
-    return false
-end
-ns.AddChatFilter("CHAT_MSG_CHANNEL", OurChannel)
-ns.AddChatFilter("CHAT_MSG_CHANNEL_NOTICE", OurChannel)
-ns.AddChatFilter("CHAT_MSG_CHANNEL_NOTICE_USER", OurChannel)
-ns.AddChatFilter("CHAT_MSG_CHANNEL_JOIN", OurChannel)
-ns.AddChatFilter("CHAT_MSG_CHANNEL_LEAVE", OurChannel)
-
-function ns.JoinHiddenChannel()
-    if ChannelIndex() then return true end
-    JoinChannelByName(ns.CHANNEL_NAME)
-    return false
-end

@@ -26,7 +26,7 @@ end
 
 local function Place(bond)
     if ns.TestMode:IsFake(bond.partner) then return "Test player" end
-    if not ns.Net:Online(bond.partner) then return "Offline" end
+    if not ns.Net:Online(bond.partner) then return ns.Net:InGroup(bond.partner) and "Offline" or "Not in your group" end
     local d = ns.Leash:Distance(bond)
     local e = ns.Net:Seen(bond.partner)
     local zone = e and e.zone
