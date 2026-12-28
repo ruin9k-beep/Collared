@@ -2,7 +2,7 @@
 
 A roleplay addon for WoW Forever and 1.12 (Octo / Turtle WoW). A master offers a collar. A slave who accepts it can be leashed, commanded, gagged, stripped, dressed, spanked and made to hold weights.
 
-Open it with `/collared` or the minimap button. Both players need Collared, and only other Collared users see its emotes.
+Open it with `/collared` or the minimap button. Both players need Collared and must be in the same party or raid. Only Collared users in your group see its emotes.
 
 ## Installing
 
@@ -28,13 +28,14 @@ Open it with `/collared` or the minimap button. Both players need Collared, and 
 - Accepting a collar lets the master use every feature below. The offer has no separate permissions.
 - The slave can remove the collar, and either side can end the bond.
 - You can have several masters and slaves, and wear several collars.
-- Offers expire after three minutes. Options can decline offers from strangers automatically, and has a block list.
+- Offers expire after three minutes. Options has a block list.
+- A bond stays when one of you leaves the group. Commands, the leash and emotes don't reach the other person until you're grouped again; changes to the bond's settings are sent then.
 - A TRP3 collar goes into the slave's TRP3 inventory. The master chooses whether it has to be equipped or can be carried. If the slave takes it off, the master's orders stop working.
 - The master can change titles, collar, leash, gag, commands and scripts later in Bond settings.
 
 ## What the master can do
 
-- **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
+- **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, out of the group, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
 - **Commands**: Come, Sit, Kneel, Bow, Sleep, Lay down, Dance, and your own.
 - **Forced emotes**: `/dance`, `/beg`, `/cry` and so on, optionally aimed at the master.
 - **Gag**: muffled, "mmph" or blocked, on the channels the master picks. Text marked `((`, `))` or `OOC:` gets through.
@@ -91,4 +92,4 @@ Collared turns itself off in battlegrounds and arenas because the game blocks ad
 - `/collared net`: network status
 - `/collared debug`: debug messages
 - `/collared help`: list the commands in chat
-- `/ce <text>`: send your own emote to nearby Collared users and all your partners, such as `/ce kneels at {master}'s feet.` Tokens use your bond with the partner you're targeting, or else the slave on your control bar, or else your master. `{other}` is your target.
+- `/ce <text>`: send your own emote to Collared users in your party or raid, such as `/ce kneels at {master}'s feet.` Tokens use your bond with the partner you're targeting, or else the slave on your control bar, or else your master. `{other}` is your target.
