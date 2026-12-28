@@ -42,7 +42,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 - Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Each player controls the settings of the collar they gave.
 - If you're leashed to each other, one line on screen shows both leashes. When they pull taut, both players' Obey keys follow the other.
 - You can end one side and keep the other, or end both.
-- Both players need 0.9.0 or later to start one in a single step.
+- Both players need 0.8.2 or later to start one in a single step.
 
 ## What the master can do
 
