@@ -22,6 +22,7 @@ function A.MakeMutual(b) A.Try(ns.Mutual:Make(b)) end
 function A.Settings(b) ns.BondSettings:Open(b) end
 function A.Spank(b) ns.SpankWindow:Open(b) end
 function A.Weights(b) ns.WeightsWindow:Open(b) end
+function A.Message(b) ns.PopupWindow:Open(b) end
 function A.Dress(b) ns.DressWindow:Open(b) end
 function A.Rules(b) ns.RulesWindow:Open(b) end
 -- Praise, Scold, or the Rules panel (the control bar's Rules button)
