@@ -32,7 +32,7 @@ local function Build()
 
     local grip = ns.CreateFrame("Frame", nil, f)
     grip:SetSize(16, 30)
-    grip:SetPoint("LEFT", 2, 0)
+    grip:SetPoint("TOPLEFT", 2, -2)
     grip.tex = grip:CreateTexture(nil, "ARTWORK")
     grip.tex:SetTexture("Interface\\Cursor\\UI-Cursor-Move")
     grip.tex:SetSize(14, 14)
@@ -97,7 +97,8 @@ function Bar:Refresh()
     local status = (b.leash and b.leash.on) and ns.Leash:Status(b) or (ns.Bonds:Active(b) and "collar on" or "collar off")
     local many = ns.len(Slaves()) > 1
     btn.who:SetLabel(ns.Tokens:Name(b.partner) .. " - " .. status .. (many and " " .. UI.ICON.down or ""))
-    btn.who.tip = ns.Tokens:Name(b.partner) .. " - " .. status .. (many and "\nClick to pick another slave." or "")
+    local pace = ns.Orders:PaceLine(b)
+    btn.who.tip = ns.Tokens:Name(b.partner) .. " - " .. status .. (pace and ("\nPace: " .. pace) or "") .. (many and "\nClick to pick another slave." or "")
     btn.leash:SetLabel(A.LeashLabel(b, "Unleash", "Leash"))
     btn.gag:SetLabel(A.GagLabel(b))
     A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.buffs, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
@@ -111,12 +112,19 @@ function Bar:Refresh()
     local rn = ns.Rules:Names(b)
     btn.rules.tip = ns.Rules.Cap(rn.praise) .. " or " .. string.lower(rn.scold) .. " them, or open their " .. rn.rules .. " (forbidden words, honorifics, " .. rn.favor .. ")"
     btn.weights.tip = "Make them " .. n.hold .. " " .. n.lightFlavor .. ", " .. n.mediumFlavor .. ", " .. n.heavyFlavor .. " or " .. n.massiveFlavor
-    -- width follows the buttons
-    local w = 22
+    -- width follows the buttons; what doesn't fit on the screen goes on a second row
+    local screen = UIParent:GetWidth() or 0
+    if screen < 400 then screen = 100000 end
+    local x, w, row = 22, 22, 0
     for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
-        w = w + btn[k]:GetWidth() + 4
+        local bw = btn[k]:GetWidth()
+        if x > 22 and x + bw + 4 > screen then x, row = 22, row + 1 end
+        btn[k]:ClearAllPoints()
+        btn[k]:SetPoint("TOPLEFT", f, "TOPLEFT", x, -4 - row * 30)
+        x = x + bw + 4
+        w = math.max(w, x)
     end
-    f:SetWidth(w)
+    f:SetSize(w, 34 + row * 30)
     f:Show()
 end
 

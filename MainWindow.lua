@@ -53,7 +53,7 @@ end
 ---------------------------------------------------------------------------
 local function MakeRow(list)
     local r = ns.CreateFrame("Button", nil, list, "BackdropTemplate")
-    r:SetHeight(58)
+    r:SetHeight(64)
     UI:Backdrop(r, { 0.114, 0.094, 0.075, 1 }, C.panelBorder)
     r.portrait = ns.Portraits:Create(r, 44, 44)
     r.portrait:SetPoint("LEFT", 6, 0)
@@ -66,9 +66,11 @@ local function MakeRow(list)
     r.where = UI:Text(r, 10, C.muted)
     r.where:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -1)
     r.where:SetWidth(180); r.where:SetWordWrap(false)
-    r.c1 = UI:Chip(r, "", UI.CHIP.on); r.c1:SetPoint("TOPRIGHT", -6, -6)
-    r.c2 = UI:Chip(r, "", UI.CHIP.leash); r.c2:SetPoint("TOPRIGHT", r.c1, "BOTTOMRIGHT", 0, -2)
-    r.c3 = UI:Chip(r, "", UI.CHIP.gag); r.c3:SetPoint("TOPRIGHT", r.c2, "BOTTOMRIGHT", 0, -2)
+    r.c1 = UI:Chip(r, "", UI.CHIP.on); r.c1:SetPoint("TOPRIGHT", -6, -2)
+    r.c2 = UI:Chip(r, "", UI.CHIP.leash); r.c2:SetPoint("TOPRIGHT", r.c1, "BOTTOMRIGHT", 0, -1)
+    r.c3 = UI:Chip(r, "", UI.CHIP.gag); r.c3:SetPoint("TOPRIGHT", r.c2, "BOTTOMRIGHT", 0, -1)
+    r.c4 = UI:Chip(r, "", UI.CHIP.leash); r.c4:SetPoint("TOPRIGHT", r.c3, "BOTTOMRIGHT", 0, -1)
+    for _, c in ipairs({ r.c1, r.c2, r.c3, r.c4 }) do c:SetHeight(14) end
     -- the log tab lists every bond, and picks the log to show
     r:SetScript("OnClick", function(self)
         selected[tab] = self.bond.id
@@ -93,7 +95,14 @@ local function FillRow(r, bond)
         table.insert(chips, { label, ns.Leash.taut[bond.id] and UI.CHIP.taut or (paused and UI.CHIP.off or UI.CHIP.leash) })
     end
     if bond.gag and bond.gag.on then table.insert(chips, { "Gagged", UI.CHIP.gag }) end
-    for i, c in ipairs({ r.c2, r.c3 }) do
+    -- the pace ordered: gray until it's obeyed, red while it's broken
+    local mode = ns.Orders:InForce(bond)
+    if mode then
+        local state = ns.Orders:PaceState(bond)
+        table.insert(chips, { ns.Orders.Cap(ns.Orders:Names(bond)[mode == "walk" and "walking" or "running"]),
+            state == "broke" and UI.CHIP.bad or state == "wait" and UI.CHIP.off or UI.CHIP.leash })
+    end
+    for i, c in ipairs({ r.c2, r.c3, r.c4 }) do
         if chips[i] then c:SetLabel(chips[i][1]); c:SetBackdropColor(chips[i][2][1], chips[i][2][2], chips[i][2][3], 1); c:Show() else c:Hide() end
     end
     local sel = selected[tab] == bond.id
@@ -118,7 +127,7 @@ local function Build()
     line:SetPoint("TOPLEFT", 4, -74); line:SetPoint("TOPRIGHT", -4, -74); line:SetHeight(1)
 
     -- left list
-    f.list = UI:List(f, 62, MakeRow, FillRow)
+    f.list = UI:List(f, 67, MakeRow, FillRow)
     f.list:SetPoint("TOPLEFT", 12, -84)
     f.list:SetSize(330, 470)
     f.empty = UI:Text(f, 12, C.muted, "CENTER")
@@ -137,7 +146,8 @@ local function Build()
     d.l2 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l2:SetPoint("TOPLEFT", d.l1, "BOTTOMLEFT", 0, -5)
     d.l3 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l3:SetPoint("TOPLEFT", d.l2, "BOTTOMLEFT", 0, -5)
     d.l4 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l4:SetPoint("TOPLEFT", d.l3, "BOTTOMLEFT", 0, -5)
-    for _, l in ipairs({ d.l1, d.l2, d.l3, d.l4 }) do l:SetWidth(380) end
+    d.l5 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l5:SetPoint("TOPLEFT", d.l4, "BOTTOMLEFT", 0, -5)
+    for _, l in ipairs({ d.l1, d.l2, d.l3, d.l4, d.l5 }) do l:SetWidth(380) end
 
     -- master actions
     local m = ns.CreateFrame("Frame", nil, d)
@@ -190,7 +200,7 @@ local function Build()
     d.slave = s
     s.info = UI:Text(s, 12, C.text)
     s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
-    s.note = UI:Label(s, "Most commands happen on their own, but you have to press Obey to follow.", 11)
+    s.note = UI:Label(s, "Most commands happen on their own. When the game needs a key press from you, such as to follow, press Obey.", 11)
     s.note:SetPoint("TOPLEFT", s.info, "BOTTOMLEFT", 0, -8)
     s.remove = UI:Button(s, "Remove collar...", 150, 28, function()
         local b = W.Bond()
@@ -281,6 +291,9 @@ local function RefreshDetail(bond)
         local status = ns.Leash:Status(bond)
         leashText = ns.Leash:LengthWord(bond.leash.length) .. " - " .. status
     end
+    local pace = ns.Orders:PaceLine(bond)
+    if pace and ns.Orders:PaceState(bond) == "broke" then pace = "|cfff2a898" .. pace .. "|r" end
+    d.l5:SetText(pace and ("Pace: |cffece5d6" .. pace .. "|r") or "")
     local offered = bond.status == "offered"
     d.offer:SetShown(offered); d.log:SetShown(not offered)
     if offered then
@@ -313,8 +326,8 @@ local function RefreshDetail(bond)
         local lines = {}
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
-        local pace = bond.pace and bond.pace.mode
-        if pace == "walk" or pace == "run" then table.insert(lines, ns.Orders:Say(bond, pace .. "note")) end
+        local mode = ns.Orders:InForce(bond)
+        if mode then table.insert(lines, ns.Orders:PaceNote(bond, mode)) end
         if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on. To wear it, " ..
             (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
         -- the master's rules, and where the slave stands

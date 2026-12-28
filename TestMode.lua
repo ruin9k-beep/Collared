@@ -346,7 +346,7 @@ local function MistressHears(msg)
         for _, s in ipairs(msg.done or {}) do table.insert(on, ns.Strip:SlotWord(s)) end
         for _, l in ipairs(msg.left or {}) do table.insert(not_, ns.Strip:SlotWord(l.s) .. " (" .. tostring(l.why) .. ")") end
         Told("dress - on: " .. (on[1] and table.concat(on, ", ") or "nothing") .. (not_[1] and ("; didn't: " .. table.concat(not_, ", ")) or ""))
-    elseif op == "PCR" then Told("ordered to " .. tostring(msg.mode) .. ": " .. (msg.ok and "you obeyed" or msg.broke and "you aren't obeying" or "waiting for your key press"))
+    elseif op == "PCR" then Told("ordered to " .. tostring(msg.mode) .. ": " .. (msg.ok and "you obeyed" or msg.broke and "you aren't obeying" or msg.back and "you are obeying again" or "waiting for your key press"))
     elseif op == "BR" then
         local kept = {}
         for _, l in ipairs(msg.left or {}) do table.insert(kept, tostring(l.n) .. " (" .. tostring(l.why) .. ")") end
@@ -471,7 +471,7 @@ local MISTRESS_ACTS = {
             table.insert(list, { n[mode == "free" and "pacefree" or mode], function()
                 local b = ns.Bonds:Get(MISTRESS_BOND); if not b then return end
                 Emote(MISTRESS, MISTRESS_BOND, "paceorder" .. mode)
-                MistressSets({ pace = { mode = mode, at = math.max(time(), (b.pace and b.pace.at or 0) + 1) } }, ns.Orders:Say(b, mode .. "note"))
+                MistressSets({ pace = { mode = mode, at = math.max(time(), (b.pace and b.pace.at or 0) + 1) } }, ns.Orders:PaceNote(b, mode))
             end })
         end
         Menu(self, list)
@@ -602,6 +602,13 @@ local PET_ACTS = {
         Keep()
         if far then Emote(PET, PET_BOND, "taut") end
         From(PET, { op = "TT", id = PET_BOND, taut = far, d = far and 36 or nil }, 0.1)
+    end },
+    { "Break the pace order / obey again", function()
+        local b = ns.Bonds:Get(PET_BOND)
+        local mode = b and ns.Orders:InForce(b)
+        if not mode then ns:Print("Order Test Pet to walk or run first.") return end
+        local broke = ns.Orders:PaceState(b) ~= "broke"
+        From(PET, { op = "PCR", id = PET_BOND, mode = mode, broke = broke or nil, back = not broke or nil }, 0.1)
     end },
     { "Take the collar off / put it on", function()
         local off = Toggle(T, "petCollarOff")

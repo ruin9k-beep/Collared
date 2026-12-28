@@ -452,6 +452,137 @@ T("orders: their words are tokens, and none hides another game's", function()
     for k in pairs(ns.Orders.NAMES) do assert_true(listed[k], "not in Options > Words: " .. k) end
 end)
 
+-- A frame by name, and the open menu's lines.
+local function named(n) for _, f in ipairs(MOCK.frames) do if f._name == n then return f end end end
+local function menuLines()
+    local t = {}
+    for _, i in ipairs(named("CollaredMenu").items) do t[#t + 1] = i.label end
+    return table.concat(t, "/")
+end
+local function shows(text)
+    for _, f in ipairs(MOCK.frames) do
+        if f._kind == "FontString" and type(f._text) == "string" and f._text:find(text, 1, true) then return true end
+    end
+    return false
+end
+-- (the mock's C_Timer runs at once: these tests use Collared's own timers)
+local realTimer = ns.USE_C_TIMER
+ns.USE_C_TIMER = false
+local function run(seconds) for _ = 1, seconds * 4 do MOCK.Advance(0.25) end end
+
+T("orders: a one-time order says so, and is over once obeyed", function()
+    withParty({ "Testmaster" }, function()
+        local bond = makeBond("t-once", "slave")
+        bond.orcfg = { hold = false, grace = 5 }
+        bond.pace = { mode = "walk", at = 5 }
+        assert_eq(ns.Orders:InForce(bond), "walk", "in force")
+        assert_true(ns.Orders:PaceNote(bond, "walk"):find("afterwards", 1, true), "note")
+        bond.paceDone = 5
+        assert_eq(ns.Orders:InForce(bond), nil, "over")
+        bond.orcfg.hold = true
+        assert_true(ns.Orders:PaceNote(bond, "walk"):find("until", 1, true), "standing note")
+        ns.db.bonds["t-once"] = nil
+    end)
+end)
+
+T("orders: the master sees a pace order broken and kept, and favor follows", function()
+    withParty({ "Testslave" }, function()
+        hear("Testslave", "PARTY", { op = "B", guid = "g-Testslave" })
+        local bond = makeBond("t-state", "master")
+        bond.log = {}
+        bond.rules = ns.Rules:New(); bond.rules.on = true; bond.favor = 0
+        run(3)
+        assert_true(ns.Orders:Pace(bond, "walk"), "ordered")
+        assert_eq(ns.Orders:PaceState(bond), "wait", "waiting")
+        local cfg = ns.Rules:Cfg(bond)
+        hear("Testslave", "WHISPER", { op = "PCR", id = bond.id, mode = "walk", ok = true })
+        assert_eq(ns.Orders:PaceState(bond), "ok", "obeyed"); assert_eq(bond.favor, cfg.obey, "earned")
+        hear("Testslave", "WHISPER", { op = "PCR", id = bond.id, mode = "walk", broke = true })
+        assert_eq(ns.Orders:PaceState(bond), "broke", "broken"); assert_eq(bond.favor, cfg.obey - cfg.pace, "lost")
+        ns.MainWindow:Select(bond.id)
+        assert_true(shows("Walk - not obeying"), "main window")
+        hear("Testslave", "WHISPER", { op = "PCR", id = bond.id, mode = "walk", back = true })
+        assert_eq(ns.Orders:PaceState(bond), "ok", "again"); assert_eq(bond.favor, cfg.obey - cfg.pace, "not earned twice")
+        -- buffs earn once nothing waits
+        bond.favor = 0
+        hear("Testslave", "WHISPER", { op = "BR", id = bond.id, done = { "A" }, left = { { n = "B", why = ns.Orders.WAITING } }, b = { "B" } })
+        assert_eq(bond.favor, 0, "still waiting")
+        hear("Testslave", "WHISPER", { op = "BR", id = bond.id, done = { "B" }, left = {}, b = {} })
+        assert_eq(bond.favor, cfg.obey, "buffs earned")
+        -- the Buffs menu
+        run(3)
+        ns.MasterActions.BuffMenu(UIParent, bond)
+        assert_true(menuLines():find("Asking", 1, true) and not menuLines():find("Dismiss", 1, true), "asking")
+        hear("Testslave", "WHISPER", { op = "BL", id = bond.id, b = {} })
+        assert_true(menuLines():find("no buffs", 1, true), "none")
+        run(3); ns.MasterActions.BuffMenu(UIParent, bond)
+        hear("Testslave", "WHISPER", { op = "NO", id = bond.id, what = "buffs", why = "in combat" })
+        assert_true(menuLines():find("in combat", 1, true), "refused")
+        run(3); ns.MasterActions.BuffMenu(UIParent, bond); run(8)
+        assert_true(menuLines():find("answer", 1, true), "no answer")
+        ns.db.bonds["t-state"] = nil
+    end)
+end)
+
+T("control bar: wraps when the screen is narrow", function()
+    makeBond("t-bar", "master")
+    ns.ControlBar:Refresh()
+    local bar = named("CollaredControlBar")
+    assert_eq(bar:GetHeight(), 34, "one row")
+    UIParent:SetWidth(600); ns.ControlBar:Refresh(); UIParent:SetWidth(0)
+    assert_true(bar:GetHeight() > 34 and bar:GetWidth() <= 600, "wrapped")
+    ns.db.bonds["t-bar"] = nil
+end)
+
+T("orders: slave side of a broken order, clicks and buffs left waiting", function()
+    withParty({ "Testmaster" }, function()
+        hear("Testmaster", "PARTY", { op = "B", guid = "g-Testmaster" })
+        for id in pairs(ns.db.bonds) do ns.db.bonds[id] = nil end
+        local bond = makeBond("t-slave", "slave")
+        bond.log = {}
+        local realKey, realEmote, said = GetBindingKey, ns.Emotes.Send, {}
+        GetBindingKey = function(c) return c == "TOGGLERUN" and "NUMPADDIVIDE" or "F" end
+        ns.Emotes.Send = function(_, _, id, x) said[id] = x or {} end
+        MOCK.walking = false; MOCK.speed = 0
+        if not ns.IS112 then
+            replies(function(out)
+                bond.pace = { mode = "walk", at = 50 }
+                run(3)
+                assert_eq(ns.Obey:Top() and ns.Obey:Top().kind, "pace", "waiting")
+                assert_eq(ns.Obey.button:GetAttribute("type"), nil, "a click doesn't follow")
+                MOCK.speed = 7; run(7)
+                assert_true(out.PCR.broke, "broken"); assert_eq(ns.Orders:PaceState(bond), "broke", "state")
+                assert_true(ns.HUD.paceBadge:IsShown(), "badge")
+                MOCK.speed = 2.5; run(1)
+                assert_true(out.PCR.ok, "obeyed")
+                MOCK.speed = 7; run(7); assert_true(out.PCR.broke, "broken again")
+                MOCK.speed = 2.5; run(1); assert_true(out.PCR.back and not out.PCR.ok, "back")
+                bond.pace = nil; MOCK.speed = 0; run(3)
+            end)
+        end
+        replies(function(out)
+            MOCK.buffs, MOCK.sticky = { "A", "B", "C", "D", "Sticky" }, { Sticky = true }
+            local function order() ns.Net:Dispatch(ns.Serialize({ op = "BX", id = bond.id, v = 1 }), "Testmaster", "WHISPER"); run(2) end
+            order()
+            assert_eq(said.buffdrop.buff, "several enchantments", "not every one")
+            if ns.IS112 then return end
+            order()
+            local n = 0
+            for _, q in ipairs(ns.Obey.queue) do if q.kind == "buffs" then n = n + 1 end end
+            assert_eq(n, 1, "one waits, not two")
+            assert_eq(ns.Obey.button:GetAttribute("macrotext"), "/cancelaura Sticky", "asked once")
+            out.BR = nil; run(125)
+            assert_eq(ns.Obey:Top(), nil, "expired")
+            assert_eq(out.BR.left[1].why, "Obey wasn't pressed in time", "the master is told")
+        end)
+        GetBindingKey, ns.Emotes.Send = realKey, realEmote
+        MOCK.buffs, MOCK.sticky = {}, {}
+        ns.db.bonds["t-slave"] = nil
+    end)
+end)
+
+ns.USE_C_TIMER = realTimer
+
 T("orders: windows and test mode", function()
     local printed = #MOCK.chat
     ns.Options:Toggle(); ns.TokensWindow:Toggle()
