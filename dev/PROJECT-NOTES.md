@@ -31,6 +31,10 @@ dispatch, or handlers silently receive nils.
   Options > Words and in the Tokens window by itself.
 - `ns:On/Listen/Fire/Every/After` is the internal event bus; `ns.Net` is the
   wire layer (op codes dispatched through `Net:On`).
+- Collared only talks to the player's party or raid: `Net:Group` for everyone in it,
+  `Net:Whisper` for one of them (dropped, both ways, for anyone else; `Net:InGroup`).
+  Someone leaving the group leaves `Net.dir` too and fires `PLAYER_LEFT`. Up to 0.6.7
+  there was also a hidden chat channel, `CollaredNet`; Net.lua leaves it at login.
 
 ## Headless test rig (dev/test/)
 Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
