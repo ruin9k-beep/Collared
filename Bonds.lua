@@ -8,6 +8,7 @@
 --   status "offered" (master, waiting) or "active"
 --   worn (slave: is the collar on, by the worn rule; reported to the master)
 --   log  { {t = time, s = text}, ... } (each side keeps its own)
+--   askBack (master: waiting for the slave's collar in return, Mutual.lua)
 -- and the master's settings (Bonds.SHARED):
 --   titles {master, slave}, mode "item"/"plain", item {class, name, icon,
 --   custom}, wornRule "equipped"/"carried", tag, color, style, leash {on, length},
@@ -317,8 +318,11 @@ local OFFER_REACH = 30     -- seconds for the slave's Collared to say the offer 
 local OFFER_OPEN = 180     -- seconds the slave has to answer
 local OFFER_LATE = 10      -- seconds past that before the master's side asks what became of it
 local OFFER_ASK = 30       -- seconds it waits for that answer before giving the offer up
--- targets: { {key=, addr=}, ... }; settings from NewSettings (edited)
-function Bonds:Offer(targets, settings)
+-- targets: { {key=, addr=}, ... }; settings from NewSettings (edited);
+-- o.mutual: ask for their collar in return; o.re: this is the collar they
+-- asked for along with that bond or offer (Mutual.lua)
+function Bonds:Offer(targets, settings, o)
+    o = o or {}
     local group = ns.NewID()
     local keys = {}
     for _, t in ipairs(targets) do table.insert(keys, t.key) end
@@ -331,9 +335,11 @@ function Bonds:Offer(targets, settings)
         bond.group = group
         bond.created = time()
         bond.log = {}
+        bond.askBack = o.mutual and true or nil
         ns.db.bonds[bond.id] = bond
         ns.Net:Whisper(t.addr, { op = "OF", id = bond.id, s = Shared(bond), others = keys,
-            pr = ns.Tokens:MyPronouns(), guid = ns.UnitGUID("player") })
+            pr = ns.Tokens:MyPronouns(), guid = ns.UnitGUID("player"),
+            mu = o.mutual and true or nil, re = o.re })
         -- the slave's Collared says when the offer arrives (OR), and answers
         -- or lets it lapse itself; this is only for an offer that never got there
         local id = bond.id
@@ -391,8 +397,15 @@ ns.Net:On("OF", function(msg, key, addr)
         return
     end
     Bonds.pending[msg.id] = { id = msg.id, from = key, addr = addr, s = msg.s,
-        others = CleanOthers(msg.others), pr = ns.Tokens.Clean(msg.pr), at = GetTime() }
+        others = CleanOthers(msg.others), pr = ns.Tokens.Clean(msg.pr), at = GetTime(), mu = msg.mu and true or nil }
     ns.Net:Whisper(addr, { op = "OR", id = msg.id })
+    -- the collar I asked for in return: I've already said yes
+    local asked = ns.Mutual:Asked(msg, key)
+    if asked then
+        asked.askBack = nil
+        Bonds:AcceptOffer(msg.id)
+        return
+    end
     ns:After(OFFER_OPEN, function()
         if Bonds.pending[msg.id] then Bonds:DeclineOffer(msg.id, "no answer") end
     end)
@@ -410,12 +423,15 @@ function Bonds:AcceptOffer(id)
     if bond.mode == "item" and not (ns.Collar and ns.Collar:Available()) then
         bond.noTRP3 = true
     end
-    ns.Net:Whisper(o.addr, { op = "OA", id = id, pr = ns.Tokens:MyPronouns(), trp3 = (ns.Collar and ns.Collar:Available()) or false })
+    ns.Net:Whisper(o.addr, { op = "OA", id = id, pr = ns.Tokens:MyPronouns(), trp3 = (ns.Collar and ns.Collar:Available()) or false,
+        mu = o.mu })
     self:Log(bond, "You accepted the collar.")
     if ns.Collar then ns.Collar:OnAccepted(bond) end
     ns.Emotes:Send(bond, "accept")
+    ns.Mutual:Formed(bond, true)
     self:Changed(bond)
     ns.Net:Beacon()
+    if o.mu then ns.Mutual:GiveBack(o.from, o.addr, id) end
 end
 
 function Bonds:DeclineOffer(id, why)
@@ -437,6 +453,7 @@ local function Accepted(bond, msg, key)
     Bonds:Log(bond, ns.Tokens:Name(key) .. " accepted your collar.")
     Bonds:Notice(ns.Tokens:Name(key) .. " accepted your collar.")
     if ns.Collar and msg.trp3 ~= nil then ns.Collar:OnPartnerAccepted(bond, msg.trp3) end
+    ns.Mutual:Formed(bond)
     Bonds:Changed(bond)
 end
 
@@ -444,6 +461,10 @@ ns.Net:On("OA", function(msg, key, addr)
     local bond = Bonds:Get(msg.id)
     if bond and bond.partner == key and bond.role == "master" then
         Accepted(bond, msg, key)
+        if bond.askBack and not msg.mu then
+            bond.askBack = nil
+            Bonds:Notice(ns.Tokens:Name(key) .. "'s Collared is too old to give you a collar in return. Ask them to update, or to offer you one.")
+        end
     elseif not bond and msg.id then
         ns.Net:Whisper(addr, { op = "UNK", id = msg.id })   -- too late: the offer's gone
     end
@@ -581,12 +602,13 @@ end)
 ---------------------------------------------------------------------------
 -- Ending a bond
 ---------------------------------------------------------------------------
-function Bonds:End(bond, silent)
+-- pair: the id of the other half of a mutual bond that's ending with it
+function Bonds:End(bond, silent, pair)
     if not bond then return end
     if not silent then
         ns.Emotes:Send(bond, bond.role == "slave" and "release" or "unbond")
     end
-    self:Send(bond, { op = "REL" })
+    self:Send(bond, { op = "REL", pair = pair })
     ns.db.bonds[bond.id] = nil
     if ns.Leash then ns.Leash:Forget(bond.id) end
     self:Changed(nil)
@@ -594,13 +616,23 @@ function Bonds:End(bond, silent)
 end
 
 Bonds:OnPartner("REL", nil, function(bond, msg, key, addr)
+    local other = ns.Mutual:Pair(bond)
     ns.db.bonds[msg.id] = nil
     if ns.Leash then ns.Leash:Forget(msg.id) end
+    if other and msg.pair == other.id then
+        ns.db.bonds[other.id] = nil
+        if ns.Leash then ns.Leash:Forget(other.id) end
+        Bonds:Notice(ns.Mutual:Text("mutualover", key))
+        Bonds:Changed(nil)
+        ns.Net:Beacon()
+        return
+    end
     if bond.role == "master" then
         Bonds:Notice(ns.Tokens:Name(key) .. " removed your collar.")
     else
         Bonds:Notice(ns.Tokens:Name(key) .. " ended your bond and took back the collar.")
     end
+    if other then Bonds:Notice(ns.Mutual:Text("mutualhalf", key)) end
     Bonds:Changed(nil)
     ns.Net:Beacon()
 end)

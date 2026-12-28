@@ -33,6 +33,17 @@ Open it with `/collared` or the minimap button. Both players need Collared and m
 - A TRP3 collar goes into the slave's TRP3 inventory. The master chooses whether it has to be equipped or can be carried. If the slave takes it off, the master's orders stop working.
 - The master can change titles, collar, leash, gag, commands and scripts later in Bond settings.
 
+## Mutual bonds
+
+In a mutual bond, two players wear each other's collars, and each is the other's master. Everything below works in both directions at once.
+
+- **Starting one**: tick "Offer a mutual bond" when you offer a collar. Accepting puts both collars on. On a bond that goes one way, "Make mutual" asks for the collar that's missing.
+- Two players who collared each other separately have a mutual bond already.
+- Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Each player controls the settings of the collar they gave.
+- If you're leashed to each other, one line on screen shows both leashes. When they pull taut, both players' Obey keys follow the other.
+- You can end one side and keep the other, or end both.
+- Both players need 0.9.0 or later to start one in a single step.
+
 ## What the master can do
 
 - **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, out of the group, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
@@ -69,8 +80,9 @@ Emotes and scripts can use tokens like these. The Tokens window in Options lists
 | --- | --- |
 | `{master}` `{slave}` `{other}` | names |
 | `{mastertitle}` `{slavetitle}` | titles |
-| `{slavehe}` `{slavehim}` `{slavehis}` `{slavehers}` `{slavehimself}` | pronouns (`{masterhe}` and so on for the master) |
+| `{slavehe}` `{slavehim}` `{slavehis}` `{slavehers}` `{slavehimself}` | pronouns (`{masterhe}` and so on for the master, `{otherhe}` for `{other}`) |
 | `{slaveis}` `{slavehas}` `{slaves}` | verbs that match the pronoun; `{slaves}` is an ending, as in `land{slaves}` |
+| `{mutual}` | your name for a mutual bond |
 | `{tag}` | the collar's inscription |
 | `{weight}` `{place}` `{tier}` | the weight, where it's held, how tired the slave is |
 | `{power}` `{stingword}` | the spank's strength, how much it stings |
