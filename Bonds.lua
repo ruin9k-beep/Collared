@@ -236,7 +236,7 @@ end
 function Bonds:Why(bond, way)
     if not self:Active(bond) then return "the collar is off" end
     if way == "out" and not ns.Net:InGroup(bond.partner) then return "they're not in your party or raid" end
-    if way and not self:Allow(bond, way) then return "slow down (two actions a second)" end
+    if way and not self:Allow(bond, way) then return "only two actions per second are allowed" end
     return nil
 end
 
@@ -333,7 +333,7 @@ function Bonds:Offer(targets, settings)
             local b = ns.db.bonds[id]
             if b and b.status == "offered" and not b.offerSeen then
                 ns.db.bonds[id] = nil
-                Bonds:Notice(ns.Tokens:Name(t.key) .. " never got your collar offer (offline, or no Collared?).")
+                Bonds:Notice(ns.Tokens:Name(t.key) .. " never got your collar offer. They may be offline or not have Collared.")
                 Bonds:Changed(nil)
             end
         end)
@@ -468,7 +468,7 @@ Bonds:OnPartner("OD", "master", function(bond, msg, key, addr)
     if msg.why == "lapsed" then
         if time() - (bond.created or 0) < 15 then return end   -- (it may still be on its way)
         ns.db.bonds[msg.id] = nil
-        Bonds:Notice("Your collar offer to " .. ns.Tokens:Name(key) .. " was lost (one of you reloaded or disconnected). Offer it again.")
+        Bonds:Notice("Your collar offer to " .. ns.Tokens:Name(key) .. " was lost because one of you reloaded or disconnected. You'll need to offer it again.")
         Bonds:Changed(nil)
         return
     end
@@ -551,7 +551,7 @@ end)
 Bonds:OnPartner("UNK", nil, function(bond, msg, key, addr)
     if bond.status ~= "active" then return end
     ns.db.bonds[msg.id] = nil
-    Bonds:Notice(ns.Tokens:Name(key) .. " no longer has your collar bond; it's been removed.")
+    Bonds:Notice(ns.Tokens:Name(key) .. " no longer has a bond with you, so it was removed here too.")
     Bonds:Changed(nil)
 end)
 
@@ -749,9 +749,9 @@ ns:Listen("PEER_VERSION", function(key, version)
     local name = ns.Tokens:Name(key)
     if c < 0 then
         Bonds:Notice(name .. " has Collared " .. version .. " and you have " .. ns.VERSION ..
-            ": some things won't work between you until they update.")
+            ". Some things won't work between you until they update.")
     else
-        Bonds:Notice(name .. " has a newer Collared (" .. version .. "); update yours (you have " .. ns.VERSION .. ").")
+        Bonds:Notice(name .. " has Collared " .. version .. ", which is newer than yours (" .. ns.VERSION .. "). You should update.")
     end
     Bonds:Changed(nil)
 end)

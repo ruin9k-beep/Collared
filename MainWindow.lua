@@ -156,7 +156,7 @@ local function Build()
         { "strip", "Strip " .. UI.ICON.down, On(function(b, self) A.StripMenu(self, b) end) },
         { "spank", "Spank", On(A.Spank) },
         { "weights", "Weights", On(A.Weights) },
-        { "rules", "Rules", On(A.Rules), "Their rules and favor: praise, scold, forbidden words, honorifics." },
+        { "rules", "Rules", On(A.Rules), "Praise or scold them, and set forbidden words and honorifics." },
         { "inspect", "Inspect", On(A.Inspect) },
         { "take", "Take", On(A.Take) },
         { "settings", "Bond settings", On(A.Settings) },
@@ -189,7 +189,7 @@ local function Build()
     d.slave = s
     s.info = UI:Text(s, 12, C.text)
     s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
-    s.note = UI:Label(s, "Commands are obeyed at once; following waits for your Obey press.", 11)
+    s.note = UI:Label(s, "Most commands happen on their own, but you have to press Obey to follow.", 11)
     s.note:SetPoint("TOPLEFT", s.info, "BOTTOMLEFT", 0, -8)
     s.remove = UI:Button(s, "Remove collar...", 150, 28, function()
         local b = W.Bond()
@@ -290,7 +290,7 @@ local function RefreshDetail(bond)
         return
     end
     d.l4:SetText("Leash: |cffece5d6" .. leashText ..
-        "|r  -  Worn rule: |cffece5d6" .. (bond.wornRule == "carried" and "equipped or carried" or "equipped only") .. "|r")
+        "|r  -  Works when: |cffece5d6" .. (bond.wornRule == "carried" and "equipped or carried" or "equipped only") .. "|r")
     if bond.role == "master" then
         d.master:Show(); d.slave:Hide()
         local m = d.master
@@ -311,7 +311,7 @@ local function RefreshDetail(bond)
         local lines = {}
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
-        if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on: " ..
+        if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on. To wear it, " ..
             (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
         -- the master's rules, and where the slave stands
         local r = bond.rules
@@ -325,7 +325,7 @@ local function RefreshDetail(bond)
             local hs = {}
             for _, h in ipairs(R:Honorifics(bond, r)) do table.insert(hs, h.text) end
             if hs[1] and (r.honorWhisper or r.honorName) then table.insert(parts, "address " .. ns.Bonds:Title(bond, "master") .. " as " .. table.concat(hs, " / ")) end
-            table.insert(lines, R.Cap(rn.rules) .. ": " .. (parts[1] and table.concat(parts, "; ") or rn.rulesnone) .. (r.block and " |cffa89f8d(broken ones aren't sent)|r" or ""))
+            table.insert(lines, R.Cap(rn.rules) .. ": " .. (parts[1] and table.concat(parts, "; ") or rn.rulesnone) .. (r.block and " |cffa89f8d(messages that break one aren't sent)|r" or ""))
             table.insert(lines, R.Cap(rn.favor) .. ": |cffece5d6" .. R:Word(R:Favor(bond), bond) .. "|r")
         end
         s.info:SetText(table.concat(lines, "\n"))
@@ -342,7 +342,7 @@ function W:Refresh()
     f.tabs.masters:SetLabel("My " .. ns.db.titles.masters .. " (" .. ns.len(masters) .. ")")
     f.tabs.log:SetLabel("Command log")
     for id, b in pairs(f.tabs) do UI:StyleButton(b, id == tab and "tabOn" or "tab") end
-    f.foot:SetText("Your default titles: " .. ns.db.titles.master .. " / " .. ns.db.titles.slave .. " - each bond has its own titles")
+    f.foot:SetText("Your default titles are " .. ns.db.titles.master .. " and " .. ns.db.titles.slave .. ". Each bond can have its own.")
     if tab == "log" then
         f.list:SetItems(ns.Bonds:List())
         f.empty:SetText("")
@@ -370,7 +370,7 @@ end
 
 function W:Open(which)
     if ns.suspended then
-        ns:Print("off in this " .. ns.suspended .. ". Options still open with /collared options.")
+        ns:Print("Collared is off in this " .. ns.suspended .. ". You can still use /collared options.")
         return
     end
     if not f then Build() end

@@ -63,7 +63,7 @@ local function Build()
             end })
         end
         if items[1] then UI:Menu(self, items) end
-    end, "Pick which slave this bar controls")
+    end, "Pick which slave this bar controls.")
     -- each acts on the slave the bar shows
     local function On(fn) return function(self) local b = Selected(); if b then fn(b, self) end end end
     Add("tug", "Tug", 46, On(A.Tug))
@@ -71,8 +71,8 @@ local function Build()
     Add("command", "Command " .. UI.ICON.down, 94, On(function(b, self) A.CommandMenu(self, b) end))
     Add("emote", "Emote " .. UI.ICON.down, 70, On(function(b, self) A.EmoteMenu(self, b) end), "Force an emote. " .. A.EMOTE_TIP)
     Add("gag", "Gag", 50, On(A.ToggleGag))
-    Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Strip everything visible or one piece; or dress them again")
-    Add("spank", "Spank", 56, On(A.Spank), "Spank: light, medium, hard or brutal")
+    Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Take off one piece or everything visible, or dress them again.")
+    Add("spank", "Spank", 56, On(A.Spank))
     Add("weights", "Weights", 64, On(A.Weights), "Make them hold something heavy")
     Add("rules", "Rules", 64, On(function(b, self) A.RulesMenu(self, b) end))
     Add("inspect", "Inspect", 62, On(A.Inspect))
