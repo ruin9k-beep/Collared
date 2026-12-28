@@ -54,10 +54,11 @@ local function Keep()
         e.taxi = T.flying[key] or nil
         e.pr = key == PET and ns.Tokens.PRESETS.they or ns.Tokens.PRESETS.she
         e.zone = GetRealZoneText and GetRealZoneText() or "Test"
-        local b = ns.Bonds:Get(key == PET and PET_BOND or MISTRESS_BOND)
-        if b and b.leash and b.leash.on and not T.away[key] then
-            ns.Net:Dispatch(ns.Serialize({ op = "P", id = b.id, v = ns.PROTOCOL, map = e.map, x = e.x, y = e.y,
-                taxi = e.taxi }), key, "WHISPER")
+        for id, b in pairs(ns.db.bonds) do
+            if b.partner == key and b.leash and b.leash.on and not T.away[key] then
+                ns.Net:Dispatch(ns.Serialize({ op = "P", id = id, v = ns.PROTOCOL, map = e.map, x = e.x, y = e.y,
+                    taxi = e.taxi }), key, "WHISPER")
+            end
         end
     end
 end
@@ -112,11 +113,22 @@ local function PetWears(slot, id)
     table.insert(petGear, { s = slot, id = id })
 end
 
+-- They take a collar, and give one in return when it's asked for.
+local function TakesCollar(key, msg, pr, titles)
+    From(key, { op = "OR", id = msg.id }, 0.3)
+    From(key, { op = "OA", id = msg.id, pr = pr, trp3 = false, mu = msg.mu }, 1.5)
+    From(key, { op = "ST", id = msg.id, worn = true }, 1.7)
+    if msg.mu then
+        local s = ns.Bonds:NewSettings()
+        s.mode, s.tag, s.titles = "plain", "Property of " .. key, titles
+        From(key, { op = "OF", id = "test" .. ns.NewID(), s = s, others = { ns:Me() }, pr = pr, re = msg.id }, 2)
+    end
+end
+
 local function PetAnswers(msg)
     local op, id = msg.op, msg.id
     if op == "OF" then
-        From(PET, { op = "OR", id = id }, 0.3)
-        From(PET, { op = "OA", id = id, pr = ns.Tokens.PRESETS.they, trp3 = false }, 1.5)
+        TakesCollar(PET, msg, ns.Tokens.PRESETS.they, { master = "Keeper", slave = "Pet" })
     elseif op == "CMD" then
         if msg.follow then PetFollows(msg.name)
         else
@@ -323,7 +335,34 @@ end)
 ---------------------------------------------------------------------------
 local function Told(text) ns:Print("|cffa89f8d[test] Test Mistress's Collared hears:|r " .. text) end
 
+-- Your collar on Test Mistress (a mutual bond): she follows, obeys commands
+-- and plays emotes; the rest of what a slave does is Test Pet's.
+local function MistressAnswers(msg)
+    local op, id = msg.op, msg.id
+    if op == "TUG" or (op == "CMD" and msg.follow) then
+        ns:After(2, function() if T.on then Emote(MISTRESS, id, "follow") end end)
+        From(MISTRESS, { op = "FOL", id = id }, 2)
+        if op == "CMD" then From(MISTRESS, { op = "CR", id = id, name = msg.name, result = "obeyed" }, 2) end
+    elseif op == "CMD" then
+        ns:After(1.5, function() if T.on then Emote(MISTRESS, id, "obey", { command = msg.name }) end end)
+        From(MISTRESS, { op = "CR", id = id, name = msg.name, result = "obeyed", tok = msg.emote }, 1.5)
+    elseif op == "FE" then
+        From(MISTRESS, { op = "FR", id = id, tok = msg.tok, ok = true }, 0.8)
+    elseif op == "SY" then
+        From(MISTRESS, { op = "ST", id = id, worn = true }, 0.5)
+    else
+        local what = ({ BQ = "buffs", BX = "buffs", IQ = "inspect", TK = "take", WQ = "wardrobe" })[op]
+        if what then From(MISTRESS, { op = "NO", id = id, what = what, why = "only Test Pet can do that in test mode" }, 0.5) end
+    end
+end
+
 local function MistressHears(msg)
+    if msg.op == "OF" then
+        TakesCollar(MISTRESS, msg, ns.Tokens.PRESETS.she, { master = "Mistress", slave = ns.db.titles.slave })
+        return
+    end
+    local b = ns.Bonds:Get(msg.id)
+    if b and b.role == "master" then return MistressAnswers(msg) end
     local op = msg.op
     if op == "CR" then Told(tostring(msg.name) .. " - " .. tostring(msg.result))
     elseif op == "FR" then Told("/" .. string.lower(tostring(msg.tok)) .. (msg.ok and " played" or (" failed: " .. tostring(msg.why))))
@@ -589,6 +628,7 @@ local MISTRESS_ACTS = {
         T.offerID = "test" .. ns.NewID()
         From(MISTRESS, { op = "OF", id = T.offerID, s = s, others = { ns:Me(), PET }, pr = ns.Tokens.PRESETS.she }, 0.1)
     end },
+    { "Ask for my collar too", function() From(MISTRESS, { op = "MQ", id = MISTRESS_BOND }, 0.1) end },
     { "Take that offer back", function()
         if T.offerID then From(MISTRESS, { op = "OC", id = T.offerID }, 0.1) end
     end },
@@ -653,7 +693,7 @@ T.ACTS = { mistress = MISTRESS_ACTS, pet = PET_ACTS }
 
 function T:Panel()
     if not self.panel then
-        local p = UI:Window("CollaredTestPanel", 520, 730, "Test mode")
+        local p = UI:Window("CollaredTestPanel", 520, 760, "Test mode")
         local function Column(x, title, sub, acts)
             UI:Label(p, title, 13, UI.C.gold):SetPoint("TOPLEFT", x, -48)
             local s = UI:Label(p, sub, 10); s:SetPoint("TOPLEFT", x, -66); s:SetWidth(236)

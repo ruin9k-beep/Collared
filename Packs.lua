@@ -21,7 +21,7 @@ Packs.TEXT_MAX = 255
 Packs.SCENES_MAX = 20
 
 -- The games whose words travel, and where mine are kept.
-local GAMES = { { "weights", "Weights" }, { "spank", "Spank" }, { "rules", "Rules" }, { "orders", "Orders" } }
+local GAMES = { { "weights", "Weights" }, { "spank", "Spank" }, { "rules", "Rules" }, { "orders", "Orders" }, { "mutual", "Mutual" } }
 -- The kinds of default scripts, and where mine are kept.
 local DEFAULTS = { "weights", "spank", "ambient", "rules" }
 

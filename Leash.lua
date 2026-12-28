@@ -205,9 +205,12 @@ function Leash:CheckTaut()
             if taut and not self.taut[b.id] then
                 self.taut[b.id] = true
                 local master = ns.Tokens:Name(b.partner)
-                ns.Bonds:Notice("The leash pulls taut: " .. master .. " is " .. math.floor(d) .. " yards away.")
+                -- (both leashed, and theirs is taut already: said once is enough)
+                local other = ns.Mutual:Pair(b)
+                local said = other and self.taut[other.id]
+                if not said then ns.Bonds:Notice("The leash pulls taut: " .. master .. " is " .. math.floor(d) .. " yards away.") end
                 ns.Bonds:Send(b, { op = "TT", taut = true, d = math.floor(d) })
-                if not self.lastTaut[b.id] or GetTime() - self.lastTaut[b.id] > TAUT_EMOTE_EVERY then
+                if not said and (not self.lastTaut[b.id] or GetTime() - self.lastTaut[b.id] > TAUT_EMOTE_EVERY) then
                     self.lastTaut[b.id] = GetTime()
                     ns.Emotes:Send(b, "taut")
                 end
@@ -228,7 +231,8 @@ end
 
 ns.Bonds:OnPartner("TT", "master", function(bond, msg, key, addr)
     Leash.taut[bond.id] = msg.taut and true or nil
-    if msg.taut then
+    local other = ns.Mutual:Pair(bond)
+    if msg.taut and not (other and Leash.taut[other.id]) then
         ns.Bonds:Notice("Your leash on " .. ns.Tokens:Name(key) .. " pulls taut (" .. tostring(msg.d or "?") .. " yards).")
     end
     ns.Bonds:Changed(bond)
