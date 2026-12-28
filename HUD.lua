@@ -87,12 +87,26 @@ banner.sub = UI:Text(banner, 11, C.muted, "CENTER")
 banner.sub:SetPoint("TOP", banner.title, "BOTTOM", 0, -3)
 banner:Hide()
 
-function HUD:Banner(title, sub)
+-- seconds: how long it stays (6 unless said). Long texts wrap.
+local BANNER_MAX = 520
+function HUD:Banner(title, sub, seconds)
     banner.title:SetText(title or "")
     banner.sub:SetText(sub or "")
-    banner:SetWidth(math.max(260, banner.title:GetStringWidth() + 40, banner.sub:GetStringWidth() + 40))
+    local tw, sw = UI:TextWidth(banner.title), UI:TextWidth(banner.sub)
+    local w = math.max(260, math.min(BANNER_MAX, math.max(tw, sw) + 44))
+    local inner = w - 36
+    banner.title:SetWidth(inner)
+    banner.sub:SetWidth(inner)
+    -- (lines break at words, so a wrapped line isn't quite full; 1.12 can't
+    -- say how tall a wrapped text is)
+    local function Extra(width) return width <= inner and 0 or math.ceil(width / (inner * 0.9)) - 1 end
+    banner:SetSize(w, 46 + Extra(tw) * 16 + Extra(sw) * 13)
     banner:Show()
-    banner.until_ = GetTime() + 6
+    banner.until_ = GetTime() + (seconds or 6)
+end
+-- Takes the banner down early, if it still shows this title.
+function HUD:HideBanner(title)
+    if banner:IsShown() and banner.title:GetText() == title then banner:Hide() end
 end
 ns:Every(0.5, function() if banner:IsShown() and GetTime() > (banner.until_ or 0) then banner:Hide() end end)
 

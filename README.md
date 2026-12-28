@@ -49,6 +49,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 - **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, out of the group, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
 - **Commands**: Come, Sit, Kneel, Bow, Sleep, Lay down, Dance, and your own.
 - **Walk and Run** (in the Command menu): the order stands until the master changes it. On 1.12 Collared switches the slave's pace. On WoW Forever the slave has to press a key, and the master is told if they don't keep to it. The slave list shows the pace ordered, in red while it's being broken, and the slave has a badge on screen. Pace is left alone in combat.
+- **Messages**: show the slave a message in your own words, like the one for a leash tug. It can ask them to press Obey, and you're told whether they obeyed or ignored it. Tokens work, and you can save messages to reuse. The Message window sets how long a message stays up and how long they have to answer. Both players need 0.8.3 or later.
 - **Forced emotes**: `/dance`, `/beg`, `/cry` and so on, optionally aimed at the master.
 - **Gag**: muffled, "mmph" or blocked, on the channels the master picks. Text marked `((`, `))` or `OOC:` gets through.
 - **Strip and Dress**: take off one piece or everything visible, put it back on, or dress the slave from their bags. Strip only removes what fits in the slave's bags. Neither works in combat, while dead or on a flight.
@@ -62,7 +63,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 
 ## Obey
 
-WoW doesn't let an addon follow a player or accept a trade without a keypress, and on WoW Forever it can't switch between walking and running. When one is waiting, a banner appears and the slave presses **Obey**, either the on-screen button or a key set in Options. Walking and running need the key: while that order waits, the Obey key works as the game's own Toggle Run/Walk key. If nothing is waiting, Obey follows the nearest master holding the slave's leash, or the nearest master if nobody is.
+WoW doesn't let an addon follow a player or accept a trade without a keypress, and on WoW Forever it can't switch between walking and running. A master's message can ask for one too. When one is waiting, a banner appears and the slave presses **Obey**, either the on-screen button or a key set in Options. Walking and running need the key: while that order waits, the Obey key works as the game's own Toggle Run/Walk key. If nothing is waiting, Obey follows the nearest master holding the slave's leash, or the nearest master if nobody is.
 
 ## Customizing
 
@@ -87,6 +88,7 @@ Emotes and scripts can use tokens like these. The Tokens window in Options lists
 | `{weight}` `{place}` `{tier}` | the weight, where it's held, how tired the slave is |
 | `{power}` `{stingword}` | the spank's strength, how much it stings |
 | `{pace}` `{buff}` | the pace ordered, the buff to give up |
+| `{popuptext}` | what a pop-up message says |
 | `{favorword}` `{ruleword}` | the slave's favor level, the word that broke a rule |
 
 ## Battlegrounds, arenas and raids
@@ -108,3 +110,7 @@ Collared turns itself off in battlegrounds and arenas because the game blocks ad
 - `/collared debug`: debug messages
 - `/collared help`: list the commands in chat
 - `/ce <text>`: send your own emote to Collared users in your party or raid, such as `/ce kneels at {master}'s feet.` Tokens use your bond with the partner you're targeting, or else the slave on your control bar, or else your master. `{other}` is your target.
+- `/cpop <text>`: show a message on your slave's screen and ask for Obey, such as `/cpop Kneel, {slave}.` It goes to the slave you're targeting, or else the one on your control bar. Use the name of a saved message in place of the text to send that one.
+- `/cnote <text>`: the same, without asking for Obey.
+
+Both work in macros.
