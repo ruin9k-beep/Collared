@@ -236,6 +236,30 @@ function HUD:UpdateGag()
 end
 
 ---------------------------------------------------------------------------
+-- Pace badge: the order to walk or run I'm under (red while I break it)
+---------------------------------------------------------------------------
+local pace = UI:Frame(UIParent, 180, 26, { 0.09, 0.075, 0.06, 0.92 }, C.border)
+pace:SetFrameStrata("MEDIUM")
+pace.text = UI:Text(pace, 11, C.text, "CENTER")
+pace.text:SetPoint("CENTER")
+pace:Hide()
+UI:Movable(pace, { key = "pace", point = { "TOP", "TOP", 210, -60 }, tip = "Pace order",
+    hide = "paceBadge", hidden = "Pace badge hidden. Turn it back on in Options (Rules tab)." })
+HUD.paceBadge = pace
+
+function HUD:UpdatePace()
+    if not ns.db then return end
+    local bond = ns.Orders:Standing()
+    if not bond or ns.db.options.paceBadge == false or ns.suspended then pace:Hide() return end
+    pace:Place()
+    pace.text:SetText(ns.Orders:Say(bond, "pacelabel"))
+    pace:SetWidth(pace.text:GetStringWidth() + 24)
+    pace:SetBackdropBorderColor(unpack(ns.Orders:PaceState(bond) == "broke" and C.badBorder or C.border))
+    pace:Show()
+end
+for _, ev in ipairs({ "BOND_CHANGED", "LOGIN", "SUSPEND_CHANGED" }) do ns:Listen(ev, function() HUD:UpdatePace() end) end
+
+---------------------------------------------------------------------------
 -- Sting meter: how much a spanking stings (shown while it does)
 ---------------------------------------------------------------------------
 local sting = UI:Frame(UIParent, 200, 22, { 0.08, 0.06, 0.05, 0.92 }, C.badBorder)

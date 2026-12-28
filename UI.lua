@@ -343,7 +343,7 @@ function UI:Menu(anchor, items)
         r:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 23)
         r:SetLabel(it.label)
         w = math.max(w, self:TextWidth(r.label) + 32)
-        r:SetScript("OnClick", function() menu:Hide(); if it.fn then it.fn() end end)
+        r:SetScript("OnClick", function() if it.note then return end menu:Hide(); if it.fn then it.fn() end end)   -- (note: a line to read, not to pick)
         r:Show()
     end
     for i = 1, ns.len(items) do menu.rows[i]:SetWidth(w - 8) end
@@ -489,7 +489,7 @@ end
 
 UI.CHIP = {
     on = { 0.176, 0.29, 0.165 }, off = { 0.29, 0.235, 0.157 }, leash = { 0.29, 0.227, 0.118 },
-    gag = { 0.29, 0.14, 0.14 }, taut = { 0.45, 0.2, 0.12 },
+    gag = { 0.29, 0.14, 0.14 }, taut = { 0.45, 0.2, 0.12 }, bad = { 0.55, 0.13, 0.11 },
 }
 
 ---------------------------------------------------------------------------
