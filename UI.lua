@@ -350,7 +350,7 @@ function UI:Menu(anchor, items)
     menu:SetSize(w, ns.len(items) * 23 + 8)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-    menu.anchor = anchor
+    menu.anchor, menu.items = anchor, items
     catcher:Show()
     menu:Show()
     return menu
