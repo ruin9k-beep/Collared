@@ -36,7 +36,8 @@ local function Plain(s) return (string.gsub(tostring(s or ""), "|", "||")) end
 local EMOTE_GROUPS = {
     { "collar", "Collar: emotes", { accept = 1, equip = 1, remove = 1, release = 1, unbond = 1 } },
     { "leash", "Collar: leash emotes", { leashon = 1, leashoff = 1, tug = 1, tugtaut = 1, follow = 1, taut = 1 } },
-    { "orders", "Collar: commands, gag", { command = 1, obey = 1, gagon = 1, gagoff = 1, gagmumble = 1 } },
+    { "orders", "Collar: commands, gag", { command = 1, obey = 1, gagon = 1, gagoff = 1, gagmumble = 1,
+        paceorderwalk = 1, paceorderrun = 1, paceorderfree = 1, pacewalks = 1, paceruns = 1, bufforder = 1, buffdrop = 1 } },
     { "dress", "Collar: strip, dress", { striporder = 1, strip = 1, dressorder = 1, dress = 1, pantsdown = 1, pantsup = 1, bared = 1, covered = 1 } },
 }
 local function EmoteGroup(id)
@@ -78,11 +79,12 @@ local function Groups()
         table.insert(out, { id = "ru.favor", title = R .. ": " .. rn.favor .. " levels" })
         table.insert(out, { id = "ru.texts", title = R .. ": messages" })
     end
+    table.insert(out, { id = "or.words", title = "Pace and buffs: words" })
     return out
 end
 
--- One game's words (Weights, Spank or Rules), from its NAME_ROWS.
-local OPT = { wt = "weights", sp = "spank", ru = "rules" }
+-- One game's words (Weights, Spank, Rules or Orders), from its NAME_ROWS.
+local OPT = { wt = "weights", sp = "spank", ru = "rules", ["or"] = "orders" }
 local function GameEntries(out, game, prefix, lowerToken)
     local o = ns.db.options[OPT[prefix]]
     if not (o and game and game.NAME_ROWS) then return end
@@ -141,6 +143,7 @@ local function Entries()
     GameEntries(out, ns.Spank, "sp", false)
     GameEntries(out, ns.Weights, "wt", true)
     GameEntries(out, ns.Rules, "ru", true)
+    GameEntries(out, ns.Orders, "or", false)
     return out
 end
 
@@ -152,10 +155,11 @@ local function Context()
     local t = ns.db.titles or {}
     local ctx = { master = ns:Me(), slave = SLAVE, mastertitle = t.master, slavetitle = t.slave,
         masterPr = ns.Tokens:MyPronouns(), slavePr = ns.Tokens.PRESETS.they,
-        command = "Kneel", gear = "boots", emote = "bows", ruleword = "no" }
+        command = "Kneel", gear = "boots", emote = "bows", ruleword = "no", buff = "Arcane Intellect" }
     if ns.Weights then ns.Weights:Tokens(nil, ctx) end
     if ns.Spank and ns.Spank.Tokens then ns.Spank:Tokens(nil, ctx) end
     if ns.Rules then ns.Rules:Tokens(nil, ctx) end
+    if ns.Orders then ns.Orders:Tokens(nil, ctx) end
     return ctx
 end
 

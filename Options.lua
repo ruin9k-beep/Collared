@@ -445,6 +445,22 @@ local function BuildRules(f, o)
     local resetFavor = UI:Button(fm, "Reset", 50, 20, function() ns.HUD.favorMeter:ResetPlace() end)
     resetFavor:SetPoint("LEFT", f.ruMeter.text, "RIGHT", 6, 0)
     resetFavor.tip = "Put the favor meter back at the top of the screen."
+
+    -- orders to walk or run (Orders.lua)
+    local od = o.orders
+    local pc = UI:Section(pg, "Walking and running (your slaves)")
+    pc:SetPoint("TOPLEFT", 12, -478); pc:SetSize(776, 82)
+    f.orHold = UI:Check(pc, "An order to walk or run stands until you change it", function() return od.cfg.hold end,
+        function(v) od.cfg.hold = v; ns.Orders:SettingsChanged() end)
+    f.orHold:SetPoint("TOPLEFT", 8, -24)
+    f.orHold.tip = "When this is off, they can change their pace again as soon as they have obeyed once."
+    UI:Label(pc, "Seconds they can break the order before you are told", 11):SetPoint("TOPLEFT", 10, -56)
+    f.orGrace = UI:Edit(pc, 54, 22, function(v)
+        local n = tonumber(v)
+        if n then od.cfg.grace = n; ns.Orders:SettingsChanged() end
+    end)
+    f.orGrace:SetPoint("TOPLEFT", 330, -52)
+    f.orGrace.tip = "Enter 1 to 600 seconds. This matters on WoW Forever, where they have to press a key to change pace. On 1.12, Collared changes it for them."
 end
 
 local function RefreshRules(f, o)
@@ -454,6 +470,8 @@ local function RefreshRules(f, o)
     for _, e in ipairs(f.ruNums) do e:SetText(tostring(c[e.key])) end
     for key, l in pairs(f.ruLevelLabels) do l:SetText(n["favor" .. key]) end
     f.ruMeter:Refresh()
+    f.orHold:Refresh()
+    f.orGrace:SetText(tostring(o.orders.cfg.grace))
     f.ruScripts:SetItems(o.rules.scripts or {})
     f.ruScriptsHead:SetText(string.upper("Default " .. n.rule .. " scripts"))
     f.scriptTabs.rules:SetLabel(ns.Rules.Cap(n.rule) .. " scripts")

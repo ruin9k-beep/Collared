@@ -535,6 +535,52 @@ function ns.RPName(key)
 end
 
 ---------------------------------------------------------------------------
+-- Pace and buffs
+---------------------------------------------------------------------------
+-- "walk" or "run", as my character moves right now, or nil when that says
+-- nothing. 1.12 doesn't tell a speed: it's measured from SuperWoW's position
+-- (the zone map's is too rough), over several looks, because a wall or a
+-- turn slows one down too. Walking is 2.5 yards a second, running 7 and
+-- running backwards 4.5.
+local paceX, paceY, paceAt
+local walks, runs = 0, 0
+function ns.SeenPace()
+    if not (ns.EXT.superwow and UnitPosition) then return nil end
+    local x, y = UnitPosition("player")
+    if not x or not y then return nil end
+    local now = GetTime()
+    local dt = paceAt and now - paceAt
+    if dt and dt < 0.15 then return nil end
+    local v = dt and dt < 1 and math.sqrt((x - paceX) * (x - paceX) + (y - paceY) * (y - paceY)) / dt or 0
+    paceX, paceY, paceAt = x, y, now
+    walks = (v > 2 and v < 3) and walks + 1 or 0
+    runs = (v > 4 and v < 40) and runs + 1 or 0
+    if walks >= 5 then return "walk" end
+    if runs >= 3 then return "run" end
+    return nil
+end
+
+-- My buffs: { { n = name, i = the game's number for it } }. 1.12 gives no
+-- names, so each is read off its tooltip.
+local buffTip
+function ns.MyBuffs()
+    if not buffTip then buffTip = CreateFrame("GameTooltip", "CollaredBuffTip", nil, "GameTooltipTemplate") end
+    local out = {}
+    for i = 0, 31 do
+        local b = GetPlayerBuff(i, "HELPFUL")
+        if not b or b < 0 then break end
+        buffTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+        buffTip:ClearLines()
+        buffTip:SetPlayerBuff(b)
+        local line = getglobal("CollaredBuffTipTextLeft1")
+        local name = line and line:GetText()
+        if name and name ~= "" then table.insert(out, { n = name, i = b }) end
+    end
+    return out
+end
+function ns.CancelBuff(b) CancelPlayerBuff(b.i) end
+
+---------------------------------------------------------------------------
 -- Messages to other players
 ---------------------------------------------------------------------------
 -- A name travels in plain characters: "s" as "`", a space as "_", and
