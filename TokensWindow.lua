@@ -127,6 +127,14 @@ local function Rows()
             end
         end
     end
+    if ns.Popups then
+        local P = ns.Popups
+        H("Pop-up messages: your own words (Options > Words)")
+        T("popuptext", "What the message says. Works in the words below", "Kneel.")
+        for _, row in ipairs(P.NAME_ROWS) do
+            T(row[2], ns.Trim(row[1]) .. ". The default is \"" .. tostring(P.NAMES[row[2]]) .. "\"")
+        end
+    end
     return out
 end
 
@@ -168,7 +176,7 @@ local function UsedIn(tok, bond)
         end
     end
     for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id))) end
-    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders, ns.Mutual }) do
+    for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders, ns.Mutual, ns.Popups }) do
         local mine = g:MyNames() or {}
         for _, row in ipairs(g.NAME_ROWS) do
             for j = 2, 6 do

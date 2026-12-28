@@ -47,6 +47,10 @@ dispatch, or handlers silently receive nils.
   takes no bond and nothing is sent). An offer with `re` is put on without asking, but only
   while the bond it names has `askBack` set.
 
+- Popups.lua: messages in the master's own words (`PUP`, answered with `PUR`). Tokens and
+  words are filled in on the master's side and the timings travel with each message, so
+  nothing is on the bond. PopupWindow.lua is the window; `/cpop` and `/cnote` are for macros.
+
 ## Headless test rig (dev/test/)
 Run (from repo root, needs lupa — `pip install lupa` or keep wheels in libs/):
 

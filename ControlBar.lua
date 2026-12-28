@@ -1,6 +1,6 @@
 -- Collared: the master's control bar. A small movable bar to control a
 -- slave without opening the main window:
---   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Emote v] [Gag] [Strip v] [Buffs v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
+--   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Message] [Emote v] [Gag] [Strip v] [Buffs v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
 -- The name button picks which slave (when there are several). Drag the
 -- grip (::) to move the bar; right-click the grip to hide it (Options turns
 -- it back on). Shown only while you have a slave.
@@ -69,6 +69,7 @@ local function Build()
     Add("tug", "Tug", 46, On(A.Tug))
     Add("leash", "Leash", 56, On(A.ToggleLeash))
     Add("command", "Command " .. UI.ICON.down, 94, On(function(b, self) A.CommandMenu(self, b) end))
+    Add("message", "Message", 64, On(A.Message), "Show a message on their screen.")
     Add("emote", "Emote " .. UI.ICON.down, 70, On(function(b, self) A.EmoteMenu(self, b) end), "Force an emote. " .. A.EMOTE_TIP)
     Add("gag", "Gag", 50, On(A.ToggleGag))
     Add("strip", "Strip " .. UI.ICON.down, 64, On(function(b, self) A.StripMenu(self, b) end), "Take off one piece or everything visible, or dress them again.")
@@ -101,10 +102,12 @@ function Bar:Refresh()
     btn.who.tip = ns.Tokens:Name(b.partner) .. " - " .. status .. (pace and ("\nPace: " .. pace) or "") .. (many and "\nClick to pick another slave." or "")
     btn.leash:SetLabel(A.LeashLabel(b, "Unleash", "Leash"))
     btn.gag:SetLabel(A.GagLabel(b))
-    A.UpdateButtons(b, { btn.leash, btn.command, btn.emote, btn.gag, btn.strip, btn.buffs, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
+    A.UpdateButtons(b, { btn.leash, btn.command, btn.message, btn.emote, btn.gag, btn.strip, btn.buffs, btn.spank, btn.weights, btn.inspect, btn.take }, btn.tug)
     local n = ns.Weights:Names(b)
     btn.weights:SetLabel(ns.Weights.Cap(n.weights))
     btn.weights:SetWidth(math.max(56, UI:TextWidth(btn.weights.label) + 18))
+    btn.message:SetLabel(ns.Popups:Names().popup)
+    btn.message:SetWidth(math.max(56, UI:TextWidth(btn.message.label) + 18))
     btn.buffs:SetLabel(ns.Orders:Names(b).buffs .. " " .. UI.ICON.down)
     btn.buffs:SetWidth(math.max(56, UI:TextWidth(btn.buffs.label) + 18))
     btn.rules:SetLabel(A.RulesLabel(b))
@@ -116,7 +119,7 @@ function Bar:Refresh()
     local screen = UIParent:GetWidth() or 0
     if screen < 400 then screen = 100000 end
     local x, w, row = 22, 22, 0
-    for _, k in ipairs({ "who", "tug", "leash", "command", "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
+    for _, k in ipairs({ "who", "tug", "leash", "command", "message", "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
         local bw = btn[k]:GetWidth()
         if x > 22 and x + bw + 4 > screen then x, row = 22, row + 1 end
         btn[k]:ClearAllPoints()

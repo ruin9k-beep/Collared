@@ -207,6 +207,8 @@ local function PetAnswers(msg)
             From(PET, { op = "PNR", id = id, down = msg.down, ok = false,
                 why = msg.down and "not wearing any" or "there's nothing to put back on" }, 0.6)
         end
+    elseif op == "PUP" then
+        if msg.label then From(PET, { op = "PUR", id = id, n = msg.n, ok = true }, 2) end
     elseif op == "WQ" then
         From(PET, { op = "WR", id = id, w = PetWardrobe() }, 0.5)
     elseif op == "DR" then
@@ -348,6 +350,8 @@ local function MistressAnswers(msg)
         From(MISTRESS, { op = "CR", id = id, name = msg.name, result = "obeyed", tok = msg.emote }, 1.5)
     elseif op == "FE" then
         From(MISTRESS, { op = "FR", id = id, tok = msg.tok, ok = true }, 0.8)
+    elseif op == "PUP" then
+        if msg.label then From(MISTRESS, { op = "PUR", id = id, n = msg.n, ok = true }, 2) end
     elseif op == "SY" then
         From(MISTRESS, { op = "ST", id = id, worn = true }, 0.5)
     else
@@ -390,6 +394,7 @@ local function MistressHears(msg)
         local kept = {}
         for _, l in ipairs(msg.left or {}) do table.insert(kept, tostring(l.n) .. " (" .. tostring(l.why) .. ")") end
         Told("buffs dismissed: " .. (msg.done and msg.done[1] and table.concat(msg.done, ", ") or "none") .. (kept[1] and ("; kept: " .. table.concat(kept, ", ")) or ""))
+    elseif op == "PUR" then Told(msg.ok and "you obeyed the message" or ("you didn't obey the message: " .. tostring(msg.why)))
     elseif op == "ST" then Told(msg.worn and "your collar is on" or "your collar is off")
     elseif op == "TT" then Told(msg.taut and "the leash pulled taut" or "the leash is slack again")
     elseif op == "SPR" then Told("sting: " .. ns.Spank:Word(msg.over or msg.sting))
@@ -497,6 +502,17 @@ local MISTRESS_ACTS = {
         Emote(MISTRESS, MISTRESS_BOND, "tug")
         From(MISTRESS, { op = "TUG", id = MISTRESS_BOND }, 0.1)
     end },
+    { "Send me a message", function(self)
+        local function Message(asks)
+            local m = { op = "PUP", id = MISTRESS_BOND, n = ns.NewID(), text = "Come here and stand beside me, " .. ns.Tokens:Mark(ns:Me()) .. "." }
+            if asks then
+                m.hint = "Press Obey to obey " .. ns.Tokens:Mark(MISTRESS) .. "."
+                m.label = "Obey " .. ns.Tokens:Mark(MISTRESS) .. ": \"" .. m.text .. "\""
+            end
+            From(MISTRESS, m, 0.1)
+        end
+        Menu(self, { { "Ask me to press Obey", function() Message(true) end }, { "Only show it", function() Message() end } })
+    end, true },
     { "Command", function(self)
         local list = {}
         for _, c in ipairs(ns.Bonds.COMMANDS) do local c = c
@@ -699,7 +715,7 @@ function T:Panel()
             local s = UI:Label(p, sub, 10); s:SetPoint("TOPLEFT", x, -66); s:SetWidth(236)
             for i, a in ipairs(acts) do
                 local b = UI:Button(p, a[1] .. (a[3] and (" " .. UI.ICON.down) or ""), 236, 26, a[2])
-                b:SetPoint("TOPLEFT", x, -94 - (i - 1) * 30)
+                b:SetPoint("TOPLEFT", x, -94 - (i - 1) * 28)
             end
         end
         Column(14, "Test Mistress", "Test Mistress is your master. These buttons do things to you as her.", MISTRESS_ACTS)

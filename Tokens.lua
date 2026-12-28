@@ -19,6 +19,8 @@
 --   that switches, the buff given up, and the master's words, Orders.NAMES)
 --   {mutual} {mutuals}... (Mutual.lua: my words for two players who wear each
 --   other's collars, Mutual.NAMES)
+--   {popuptext} {popup}... (Popups.lua: what a pop-up message says, and my
+--   words for them, Popups.NAMES)
 -- A token that starts a sentence is capitalized.
 --
 -- Names travel as "@[First Last]" markers and are turned into names by
@@ -140,7 +142,7 @@ function Tokens:Render(template, ctx)
         if t == "gear" then return ctx.gear or "gear" end
         if (WEIGHT_TOKENS[t] or (ns.Weights and ns.Weights.TOKEN[t]) or (ns.Spank and ns.Spank.TOKEN and ns.Spank.TOKEN[t])
             or (ns.Rules and ns.Rules.TOKEN[t]) or (ns.Orders and ns.Orders.TOKEN[t])
-            or (ns.Mutual and ns.Mutual.TOKEN[t]))
+            or (ns.Mutual and ns.Mutual.TOKEN[t]) or (ns.Popups and ns.Popups.TOKEN[t]))
             and ctx[t] ~= nil then return ctx[t] end
         local who, form = ns.match(t, "^(master)(%a+)$")
         if not who then who, form = ns.match(t, "^(slave)(%a+)$") end
@@ -192,5 +194,6 @@ function Tokens:Context(bond, extra)
     if ns.Rules then ns.Rules:Tokens(bond, ctx) end
     if ns.Orders then ns.Orders:Tokens(bond, ctx) end
     if ns.Mutual then ns.Mutual:Tokens(bond, ctx) end
+    if ns.Popups then ns.Popups:Tokens(bond, ctx) end
     return ctx
 end
