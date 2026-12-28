@@ -57,8 +57,35 @@ function A.CommandMenu(anchor, b)
     for _, c in ipairs(ns.Control:CommandList(b)) do local c = c
         table.insert(items, { label = c.name, fn = function() A.Command(b, c.name) end })
     end
+    -- walk, run, or whatever they like (the standing order is checked)
+    local n = ns.Orders:Names(b)
+    for _, mode in ipairs(ns.Orders.MODES) do local mode = mode
+        local on = (b.pace and b.pace.mode or "free") == mode
+        table.insert(items, { label = "|cff9fd98a" .. n[mode == "free" and "pacefree" or mode] .. "|r" .. (on and (" " .. UI.ICON.check) or ""),
+            fn = function() A.Try(ns.Orders:Pace(b, mode)) end })
+    end
     UI:Menu(anchor, items)
 end
+
+-- Buffs: all of them, or one. The list is asked for as the menu opens, and
+-- the menu is filled in when it comes.
+local buffMenu
+local function ShowBuffs(anchor, b)
+    local items = { { label = ns.Orders:Say(b, "buffsall"), fn = function() A.Try(ns.Orders:Dismiss(b)) end } }
+    for i, name in ipairs(ns.Orders.buffs[b.id] or {}) do local name = name
+        if i > 28 then break end
+        table.insert(items, { label = name, fn = function() A.Try(ns.Orders:Dismiss(b, name)) end })
+    end
+    buffMenu = { menu = UI:Menu(anchor, items), items = items, anchor = anchor, bond = b.id }
+end
+function A.BuffMenu(anchor, b)
+    if A.Try(ns.Orders:AskBuffs(b)) then ShowBuffs(anchor, b) end
+end
+ns:Listen("BUFFS", function(id)
+    local m = buffMenu
+    local b = ns.Bonds:Get(id)
+    if m and b and m.bond == id and m.menu:IsShown() and m.menu.items == m.items then ShowBuffs(m.anchor, b) end
+end)
 
 function A.EmoteMenu(anchor, b)
     local items = {}

@@ -19,6 +19,8 @@
 --   ambient {on, min, max} (idle flavor: Ambient.lua)
 --   rules {on, forbidden, honorifics, block, ...} (the slave's rules: Rules.lua)
 --   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
+--   pace {mode, at} (the standing order to walk or run: Orders.lua)
+--   ornames, orcfg (the words and settings of the pace and buff orders)
 
 local ns = Collared
 local Bonds = {}
@@ -26,7 +28,7 @@ ns.Bonds = Bonds
 
 Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
     "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "wtFrozen", "spnames", "spcfg",
-    "ambient", "rules", "runames", "rucfg" }
+    "ambient", "rules", "runames", "rucfg", "pace", "ornames", "orcfg" }
 Bonds.SCRIPT_MAX = 120
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
@@ -84,6 +86,7 @@ function Bonds:NewSettings()
     if ns.Spank and ns.Spank.NewBondSettings then ns.Spank:NewBondSettings(s) end
     if ns.Ambient then ns.Ambient:NewBondSettings(s) end
     if ns.Rules then ns.Rules:NewBondSettings(s) end
+    if ns.Orders then ns.Orders:NewBondSettings(s) end
     return s
 end
 
@@ -185,6 +188,11 @@ local function CleanSettings(s)
         out.rules = ns.Rules.Clean(s.rules)
         out.runames = ns.Rules.CleanNames(s.runames)
         if type(s.rucfg) == "table" then out.rucfg = ns.Rules.CleanCfg(s.rucfg) end
+    end
+    if ns.Orders then
+        out.pace = ns.Orders.CleanPace(s.pace)
+        out.ornames = ns.Orders.CleanNames(s.ornames)
+        if type(s.orcfg) == "table" then out.orcfg = ns.Orders.CleanCfg(s.orcfg) end
     end
     return out
 end

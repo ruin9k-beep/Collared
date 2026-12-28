@@ -6,6 +6,10 @@
 -- on-screen button or its key) does the one at the front.
 --   Obey:ArmFollow(bond, why)  follow the master (a tug, a taut leash, Come)
 --   Obey:Push(item)            anything else: { kind, bond, label, run }
+--       macro = "/cancelaura X"   run as a secure macro on that press
+--       binding = "TOGGLERUN"     something only one of the game's own keys
+--                                 can do: Obey's key becomes that key while
+--                                 the item is first (a mouse click skips it)
 --   Obey:Cancel(bondID, kind, why, reason)
 -- A command that leaves the queue without being done (it expired, the leash
 -- paused, a newer order replaced it) is reported to the master as not done.
@@ -39,6 +43,26 @@ Obey.button = button
 local function InCombat() return ns.InCombatLockdown() end
 
 function Obey:Top() return self.queue[1] end
+-- What a click on the button does: only the key can do a "binding" item.
+function Obey:ClickTop()
+    local top = self.queue[1]
+    return not (top and top.binding) and top or nil
+end
+
+-- Obey's key as one of the game's own (nil: Obey's again). Not in combat.
+local boundTo, boundKey
+local function BindKey(command)
+    if not (SetOverrideBinding and ClearOverrideBindings) then return end
+    local key = command and Obey:Key() or nil
+    if not key then command = nil end
+    if command == boundTo and key == boundKey then return end
+    ClearOverrideBindings(button)
+    boundTo, boundKey = nil, nil
+    if command then
+        SetOverrideBinding(button, true, key, command)
+        boundTo, boundKey = command, key
+    end
+end
 
 -- The macro that follows this bond's master.
 local function FollowMacro(bond)
@@ -72,18 +96,25 @@ end
 function Obey:UpdateButton()
     if InCombat() then pendingAttr = true return end
     pendingAttr = false
-    local top = self:Top()
+    local first = self:Top()
+    BindKey(not ns.suspended and first and first.binding or nil)
+    local top = self:ClickTop()
     self.idle = not top and ns.db and not ns.suspended and self:IdleMaster() or nil
     local follow = not ns.suspended and ((top and top.kind == "follow" and top.bond) or self.idle)
     if follow then
         button:SetAttribute("type", "macro")
         button:SetAttribute("macrotext", FollowMacro(follow))
+    elseif top and top.macro and not ns.suspended then
+        button:SetAttribute("type", "macro")
+        button:SetAttribute("macrotext", top.macro)
     else
         button:SetAttribute("type", nil)
         button:SetAttribute("macrotext", nil)
     end
     ns:Fire("OBEY_CHANGED")
 end
+-- (this comes just before keys are locked for the fight: Obey's key is its own again)
+ns:On("PLAYER_REGEN_DISABLED", function() if boundTo then BindKey(nil); pendingAttr = true end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if pendingAttr then Obey:UpdateButton() end end)
 -- off in a battleground / raid: the button stops following; back on: it picks up again
 ns:Listen("SUSPEND_CHANGED", function() Obey:UpdateButton() end)
@@ -144,10 +175,10 @@ end
 -- Runs the front item (called by the button before its secure action).
 button:SetScript("PreClick", function(self, mouse, down)
     if ns.suspended or not Wanted(down) then return end
-    local top = Obey:Top()
+    local top = Obey:ClickTop()
     if not top then return end
     if top.kind ~= "follow" then
-        if not InCombat() then self:SetAttribute("type", nil) end
+        if not InCombat() and not top.macro then self:SetAttribute("type", nil) end
         table.remove(Obey.queue, 1)
         if top.run then
             local ok, err = pcall(top.run)
@@ -165,7 +196,7 @@ button:SetScript("PostClick", function(self, mouse, down)
         if not InCombat() then Obey:UpdateButton() else pendingAttr = true; ns:Fire("OBEY_CHANGED") end
         return
     end
-    local top = Obey:Top()
+    local top = Obey:ClickTop()
     if button:GetAttribute("type") ~= "macro" then return end
     local bond
     if top and top.kind == "follow" then
@@ -204,12 +235,14 @@ end)
 -- Keybind (Options)
 ---------------------------------------------------------------------------
 function Obey:Key()
+    if boundKey then return boundKey end
     local key = GetBindingKey and GetBindingKey("CLICK CollaredObeyButton:LeftButton")
     return key
 end
 
 function Obey:SetKey(key)
     if InCombat() then ns:Print("Can't change keybinds in combat.") return end
+    BindKey(nil)
     local old = self:Key()
     if old and SetBinding then SetBinding(old, nil) end
     if key and key ~= "" then ns.SetBindingClick(key, "CollaredObeyButton", "LeftButton") end

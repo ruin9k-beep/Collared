@@ -379,6 +379,11 @@ end)
 ns.Bonds:OnPartner("CR", "master", function(bond, msg)
     if Rules:On(bond) and msg.result == "obeyed" then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. tostring(msg.name)) end
 end)
+ns.Bonds:OnPartner("PCR", "master", function(bond, msg)
+    if Rules:On(bond) and msg.ok and ns.Orders.NAMES[msg.mode] then
+        Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. ns.Orders:Names(bond)[msg.mode])
+    end
+end)
 ns.Bonds:OnPartner("FR", "master", function(bond, msg)
     if Rules:On(bond) and msg.ok then Rules:Adjust(bond, Rules:Cfg(bond).emote, "/" .. string.lower(tostring(msg.tok))) end
 end)
