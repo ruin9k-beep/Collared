@@ -391,7 +391,8 @@ local RULE_AMOUNTS = {
     slip = { "Says a forbidden word", "How much favor they lose when they say a forbidden word." },
     honor = { "Forgets an honorific", "How much favor they lose when they forget an honorific." },
     letgo = { "Lets a weight go", "How much favor they lose when they set a weight down without permission." },
-    obey = { "Obeys a command", "How much favor they earn for each command they obey." },
+    pace = { "Breaks a pace order", "How much favor they lose when they walk or run against your order." },
+    obey = { "Obeys a command", "How much favor they earn for each command they obey, including orders to walk, run or dismiss buffs." },
     emote = { "Plays a forced emote", "How much favor they earn for each forced emote." },
     praise = { "Praise", "How much favor the Praise button gives." },
     scold = { "Scold", "How much favor the Scold button takes away." },
@@ -412,7 +413,7 @@ local function BuildRules(f, o)
         return e
     end
     local am = UI:Section(pg, "Favor (your slaves)")
-    am:SetPoint("TOPLEFT", 12, -48); am:SetSize(776, 160)
+    am:SetPoint("TOPLEFT", 12, -48); am:SetSize(776, 186)
     UI:Label(am, "Favor starts at 0 and goes from -100 to 100. Each amount can be 0-100. While a slave's rules are off, only praising and scolding change it.", 10):SetPoint("TOPLEFT", 10, -26)
     for i, key in ipairs(ns.Rules.AMOUNTS) do
         local col, row = ns.mod(i - 1, 2), math.floor((i - 1) / 2)
@@ -421,7 +422,7 @@ local function BuildRules(f, o)
         Num(am, x + 170, y, key, RULE_AMOUNTS[key][2])
     end
     local lv = UI:Section(pg, "Favor levels (your slaves)")
-    lv:SetPoint("TOPLEFT", 12, -220); lv:SetSize(776, 120)
+    lv:SetPoint("TOPLEFT", 12, -246); lv:SetSize(776, 120)
     UI:Label(lv, "The two lowest levels apply at or below their number. The three highest apply at or above theirs. Anything between is the middle level.", 10):SetPoint("TOPLEFT", 10, -26)
     for i, key in ipairs(ns.Rules.LEVELS) do
         local x = 10 + (i - 1) * 152
@@ -429,26 +430,10 @@ local function BuildRules(f, o)
         f.ruLevelLabels[key]:SetWidth(146); f.ruLevelLabels[key]:SetWordWrap(false)
         Num(lv, x, -66, key, "The favor this level starts at (-99 to 99).")
     end
-    local reset = UI:Button(pg, "Reset to defaults", 130, 22, function()
-        ru.cfg = ns.Rules.CleanCfg(nil); Changed(); O:Refresh()
-    end)
-    reset:SetPoint("TOPLEFT", 12, -352)
-    UI:Label(pg, "To set a slave's forbidden words and honorifics, use the Rules button on the control bar or in the main Collared window.", 10):SetPoint("TOPLEFT", 14, -386)
-
-    -- my own meter (as a slave)
-    local fm = UI:Section(pg, "Your favor meter")
-    fm:SetPoint("TOPLEFT", 12, -410); fm:SetSize(776, 56)
-    f.ruMeter = UI:Check(fm, "Show your favor while a master has rules on you (drag it to move)", function() return o.favorMeter ~= false end,
-        function(v) o.favorMeter = v; ns.HUD:UpdateFavor() end)
-    f.ruMeter:SetPoint("TOPLEFT", 8, -24)
-    local resetFavor = UI:Button(fm, "Reset", 50, 20, function() ns.HUD.favorMeter:ResetPlace() end)
-    resetFavor:SetPoint("LEFT", f.ruMeter.text, "RIGHT", 6, 0)
-    resetFavor.tip = "Put the favor meter back at the top of the screen."
-
     -- orders to walk or run (Orders.lua)
     local od = o.orders
     local pc = UI:Section(pg, "Walking and running (your slaves)")
-    pc:SetPoint("TOPLEFT", 12, -478); pc:SetSize(776, 82)
+    pc:SetPoint("TOPLEFT", 12, -378); pc:SetSize(776, 82)
     f.orHold = UI:Check(pc, "An order to walk or run stands until you change it", function() return od.cfg.hold end,
         function(v) od.cfg.hold = v; ns.Orders:SettingsChanged() end)
     f.orHold:SetPoint("TOPLEFT", 8, -24)
@@ -460,6 +445,30 @@ local function BuildRules(f, o)
     end)
     f.orGrace:SetPoint("TOPLEFT", 330, -52)
     f.orGrace.tip = "Enter 1 to 600 seconds. This matters on WoW Forever, where they have to press a key to change pace. On 1.12, Collared changes it for them."
+
+    local reset = UI:Button(pg, "Reset to defaults", 130, 22, function()
+        ru.cfg = ns.Rules.CleanCfg(nil); Changed()
+        od.cfg = ns.Orders.CleanCfg(nil); ns.Orders:SettingsChanged()
+        O:Refresh()
+    end)
+    reset:SetPoint("TOPLEFT", 12, -472)
+    UI:Label(pg, "To set a slave's forbidden words and honorifics, use the Rules button on the control bar or in the main Collared window.", 10):SetPoint("TOPLEFT", 14, -506)
+
+    -- my own meter and badge (as a slave)
+    local fm = UI:Section(pg, "On your screen (when you wear a collar)")
+    fm:SetPoint("TOPLEFT", 12, -530); fm:SetSize(776, 82)
+    f.ruMeter = UI:Check(fm, "Show your favor while a master has rules on you (drag it to move)", function() return o.favorMeter ~= false end,
+        function(v) o.favorMeter = v; ns.HUD:UpdateFavor() end)
+    f.ruMeter:SetPoint("TOPLEFT", 8, -24)
+    local resetFavor = UI:Button(fm, "Reset", 50, 20, function() ns.HUD.favorMeter:ResetPlace() end)
+    resetFavor:SetPoint("LEFT", f.ruMeter.text, "RIGHT", 6, 0)
+    resetFavor.tip = "Put the favor meter back at the top of the screen."
+    f.paceBadge = UI:Check(fm, "Show the order to walk or run you are under (drag it to move)", function() return o.paceBadge ~= false end,
+        function(v) o.paceBadge = v; ns.HUD:UpdatePace() end)
+    f.paceBadge:SetPoint("TOPLEFT", 8, -50)
+    local resetPace = UI:Button(fm, "Reset", 50, 20, function() ns.HUD.paceBadge:ResetPlace() end)
+    resetPace:SetPoint("LEFT", f.paceBadge.text, "RIGHT", 6, 0)
+    resetPace.tip = "Put the pace badge back at the top of the screen."
 end
 
 local function RefreshRules(f, o)
@@ -469,6 +478,7 @@ local function RefreshRules(f, o)
     for _, e in ipairs(f.ruNums) do e:SetText(tostring(c[e.key])) end
     for key, l in pairs(f.ruLevelLabels) do l:SetText(n["favor" .. key]) end
     f.ruMeter:Refresh()
+    f.paceBadge:Refresh()
     f.orHold:Refresh()
     f.orGrace:SetText(tostring(o.orders.cfg.grace))
     f.ruScripts:SetItems(o.rules.scripts or {})

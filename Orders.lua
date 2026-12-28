@@ -6,6 +6,7 @@
 --   slave -> master  PCR { mode, ok }              they keep the pace now
 --                        { mode, wait = true }     waiting for their key press
 --                        { mode, broke = true }    they aren't keeping it
+--                        { mode, back = true }     they keep it again
 -- 1.12 lets an addon switch between walking and running, so the slave's
 -- Collared does it, and switches back if they change it. WoW Forever doesn't
 -- (ToggleRun is protected there): the slave's Obey key becomes the game's own
@@ -66,11 +67,18 @@ Orders.NAMES = {
     walknote = "You must walk until you're told otherwise.",
     runnote = "You must run until you're told otherwise.",
     freenote = "You may walk or run as you like again.",
+    walkonce = "You must walk now. You may change pace again afterwards.",
+    runonce = "You must run now. You may change pace again afterwards.",
+    paceheld = "You were ordered to {pace}, so your pace was changed back.",
+    paceok = "obeying", pacewait = "not obeyed yet", paceoff = "not obeying",
     pacelabel = "{pace} for {master}",
     pacebanner = "{master} orders you to {pace}",
     pacehint = "Press {pacekey} to {pace}.",
     pacebroke = "{slave} is {paceword} against your order.",
-    buffs = "Buffs", buffsall = "Dismiss every buff", allbuffs = "every enchantment",
+    buffs = "Buffs", buffsall = "Dismiss every buff", allbuffs = "every enchantment", somebuffs = "several enchantments",
+    buffslist = "Their buffs:", buffsasking = "Asking for their buffs...",
+    buffsnone = "They have no buffs to dismiss.", buffsnoanswer = "They didn't answer.",
+    buffsrefused = "Their buffs can't be dismissed now",
     bufflabel = "Dismiss {buff} for {master}",
     buffbanner = "{master} orders you to give up {buff}",
     buffhint = "Press Obey to dismiss it.",
@@ -81,13 +89,23 @@ Orders.NAME_ROWS = {
     { "Slave: told to walk", "walknote", wide = true, g = "words" },
     { "Slave: told to run", "runnote", wide = true, g = "words" },
     { "Slave: free to choose a pace", "freenote", wide = true, g = "words" },
-    { "Slave: pace order under the Obey button", "pacelabel", wide = true, g = "words" },
+    { "Slave: told to walk once", "walkonce", wide = true, g = "words" },
+    { "Slave: told to run once", "runonce", wide = true, g = "words" },
+    { "Slave: pace changed back (1.12)", "paceheld", wide = true, g = "words" },
+    { "How a pace order is going", "paceok", "pacewait", "paceoff", g = "words" },
+    { "Slave: pace order on the badge and under the Obey button", "pacelabel", wide = true, g = "words" },
     { "Slave: pace banner", "pacebanner", wide = true, g = "words" },
     { "Slave: which key to press", "pacehint", wide = true, g = "words" },
     { "Master: pace order broken", "pacebroke", wide = true, g = "words" },
     { "Buffs button", "buffs", g = "words" },
     { "Buffs menu: all of them", "buffsall", wide = true, g = "words" },
     { "What {buff} says for every buff", "allbuffs", wide = true, g = "words" },
+    { "What {buff} says for more than three buffs", "somebuffs", wide = true, g = "words" },
+    { "Buffs menu: heading", "buffslist", wide = true, g = "words" },
+    { "Buffs menu: waiting for the list", "buffsasking", wide = true, g = "words" },
+    { "Buffs menu: no buffs", "buffsnone", wide = true, g = "words" },
+    { "Buffs menu: no answer", "buffsnoanswer", wide = true, g = "words" },
+    { "Buffs menu: refused (the reason follows)", "buffsrefused", wide = true, g = "words" },
     { "Slave: buff order under the Obey button", "bufflabel", wide = true, g = "words" },
     { "Slave: buff banner", "buffbanner", wide = true, g = "words" },
     { "Slave: buff banner, second line", "buffhint", wide = true, g = "words" },
@@ -111,12 +129,56 @@ function Orders:Tokens(bond, ctx)
 end
 
 ---------------------------------------------------------------------------
+-- Pace: how the order stands (either side)
+---------------------------------------------------------------------------
+-- bond.paceState: "wait", "ok" or "broke", about the order given at
+-- bond.paceFor. nil when it isn't known.
+function Orders:PaceState(bond)
+    if not bond.pace then return nil end
+    if bond.paceFor == bond.pace.at then return bond.paceState end
+    if bond.role == "slave" then return bond.paceDone == bond.pace.at and "ok" or "wait" end
+    return nil
+end
+
+local function SetPaceState(bond, state)
+    bond.paceState, bond.paceFor = state, bond.pace.at
+end
+
+-- "walk" or "run" while that order is in force, else nil.
+function Orders:InForce(bond)
+    local p = bond.pace
+    if not p or p.mode == "free" or not ns.Bonds:Active(bond) then return nil end
+    if not self:Cfg(bond).hold then
+        -- (one time only: over once it's obeyed)
+        if bond.role == "slave" then if bond.paceDone == p.at then return nil end
+        elseif self:PaceState(bond) == "ok" then return nil end
+    end
+    return p.mode
+end
+
+-- What the slave is told about an order.
+function Orders:PaceNote(bond, mode)
+    if mode == "free" then return self:Say(bond, "freenote") end
+    return self:Say(bond, mode .. (self:Cfg(bond).hold and "note" or "once"))
+end
+
+-- "Walk - obeying", or nil with no order in force.
+function Orders:PaceLine(bond)
+    local mode = self:InForce(bond)
+    if not mode then return nil end
+    local n, state = self:Names(bond), self:PaceState(bond)
+    local word = state == "ok" and n.paceok or state == "wait" and n.pacewait or state == "broke" and n.paceoff
+    return n[mode] .. (word and (" - " .. word) or "")
+end
+
+---------------------------------------------------------------------------
 -- Pace: the slave's side
 ---------------------------------------------------------------------------
 local TICK = 0.25
 local walking = false      -- is my character set to walk?
 local settle = 0           -- (speeds seen until then are from before the last switch)
-local wrongFor, told, armed = 0, nil, nil
+local wrongFor, armed = 0, nil
+local heldAt = nil         -- when they were last told their pace was changed back
 
 -- The key that switches pace: Obey's while the order waits, or the game's own.
 function Orders:PaceKey()
@@ -144,9 +206,7 @@ end)
 function Orders:Standing()
     local best
     for _, b in pairs(ns.db.bonds) do
-        local p = b.pace
-        if b.role == "slave" and p and p.mode ~= "free" and ns.Bonds:Active(b)
-            and (self:Cfg(b).hold or b.paceDone ~= p.at) and (not best or p.at > best.pace.at) then best = b end
+        if b.role == "slave" and self:InForce(b) and (not best or b.pace.at > best.pace.at) then best = b end
     end
     return best
 end
@@ -154,6 +214,14 @@ end
 local function PaceBusy()
     return (UnitAffectingCombat and UnitAffectingCombat("player")) or ns.InCombatLockdown()
         or (UnitOnTaxi and UnitOnTaxi("player")) or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"))
+end
+
+-- Tells the master how the order is going: "wait", "ok", "broke", or "back"
+-- (obeying again after breaking it).
+local function Report(bond, state)
+    SetPaceState(bond, state == "back" and "ok" or state)
+    ns.Bonds:Send(bond, { op = "PCR", mode = bond.pace.mode, [state] = true })
+    ns.Bonds:Changed(bond)
 end
 
 local function PaceItem()
@@ -170,34 +238,38 @@ function Orders:ArmPace(bond)
     local item = PaceItem()
     if item and item.pace == id then return end
     DropPaceItem()
+    wrongFor = 0
     local label = self:Say(bond, "pacelabel")
     if not ns.Obey:Key() then label = label .. " (" .. self:PaceKey() .. ")" end
     -- behind everything else: a mouse click on Obey can't switch pace
-    ns.Obey:Push({ kind = "pace", bond = bond, pace = id, binding = "TOGGLERUN", label = label, expires = GetTime() + 86400 })
+    ns.Obey:Push({ kind = "pace", bond = bond, pace = id, binding = "TOGGLERUN", label = label, expires = GetTime() + 86400,
+        click = function() if ns.HUD then ns.HUD:Banner(self:Say(bond, "pacebanner"), self:Say(bond, "pacehint")) end end })
     if ns.HUD then ns.HUD:Banner(self:Say(bond, "pacebanner"), self:Say(bond, "pacehint")); ns.HUD:Flash() end
     if armed ~= id then
         armed = id
-        if bond.paceDone ~= bond.pace.at then ns.Bonds:Send(bond, { op = "PCR", mode = bond.pace.mode, wait = true }) end
+        if bond.paceDone ~= bond.pace.at then Report(bond, "wait") end
     end
 end
 
 function Orders:CheckPace()
     if not ns.db then return end
     local bond = self:Standing()
-    if not bond then DropPaceItem(); wrongFor, told = 0, nil return end
+    if not bond then DropPaceItem(); wrongFor = 0 return end
     if PaceBusy() then DropPaceItem(); return end
     local seen = ns.SeenPace()
     if GetTime() < settle then seen = nil end
     if seen then walking = seen == "walk" end
     local p = bond.pace
     if walking == (p.mode == "walk") then
-        wrongFor, told = 0, nil
+        wrongFor = 0
         DropPaceItem()
         if bond.paceDone ~= p.at then
             bond.paceDone = p.at
             ns.Emotes:Send(bond, p.mode == "walk" and "pacewalks" or "paceruns")
-            ns.Bonds:Send(bond, { op = "PCR", mode = p.mode, ok = true })
+            Report(bond, "ok")
             ns.Bonds:Log(bond, self:Names(bond)[p.mode] .. " - obeyed")
+        elseif self:PaceState(bond) == "broke" then
+            Report(bond, "back")
         end
         return
     end
@@ -205,14 +277,18 @@ function Orders:CheckPace()
         local was = walking
         ToggleRun()   -- (the hook above notes it; the next check reports it)
         if walking == was then walking = not was; settle = GetTime() + 0.6 end   -- (another addon took the hook's place)
+        -- not the order's first switch: they changed pace themselves
+        if bond.paceDone == p.at and (not heldAt or GetTime() - heldAt > 10) then
+            heldAt = GetTime()
+            ns.Bonds:Notice(self:Say(bond, "paceheld"))
+        end
         return
     end
     self:ArmPace(bond)
     if seen then
         wrongFor = wrongFor + TICK
-        if wrongFor >= self:Cfg(bond).grace and told ~= p.at then
-            told = p.at
-            ns.Bonds:Send(bond, { op = "PCR", mode = p.mode, broke = true })
+        if wrongFor >= self:Cfg(bond).grace and self:PaceState(bond) ~= "broke" then
+            Report(bond, "broke")
         end
     end
 end
@@ -221,14 +297,13 @@ ns:Every(TICK, function() Orders:CheckPace() end)
 ---------------------------------------------------------------------------
 -- Pace: the master's side
 ---------------------------------------------------------------------------
-local PACE = { walk = { "paceorderwalk", "walknote" }, run = { "paceorderrun", "runnote" }, free = { "paceorderfree", "freenote" } }
-
 function Orders:Pace(bond, mode)
     local why = ns.Bonds:Why(bond, "out")
     if why then return false, why end
     local at = math.max(time(), (bond.pace and bond.pace.at or 0) + 1)
-    ns.Emotes:Send(bond, PACE[mode][1])
-    ns.Bonds:Update(bond, { pace = { mode = mode, at = at } }, self:Say(bond, PACE[mode][2]),
+    ns.Emotes:Send(bond, "paceorder" .. mode)
+    bond.paceState, bond.paceFor = "wait", at
+    ns.Bonds:Update(bond, { pace = { mode = mode, at = at } }, self:PaceNote(bond, mode),
         "Command: " .. self:Names(bond)[mode == "free" and "pacefree" or mode])
     return true
 end
@@ -236,13 +311,14 @@ end
 ns.Bonds:OnPartner("PCR", "master", function(bond, msg)
     if not bond.pace or msg.mode ~= bond.pace.mode then return end   -- (about an older order)
     local word = Orders:Names(bond)[msg.mode]
+    SetPaceState(bond, msg.broke and "broke" or (msg.ok or msg.back) and "ok" or "wait")
     if msg.broke then
         local n = Orders:Names(bond)
         local text = Orders:Say(bond, "pacebroke", { paceword = msg.mode == "walk" and n.running or n.walking })
         ns.Bonds:Log(bond, text)
         ns.Bonds:Notice(text)
     else
-        ns.Bonds:Log(bond, word .. " - " .. (msg.ok and "obeyed" or "waiting for their key press"))
+        ns.Bonds:Log(bond, word .. " - " .. (msg.ok and "obeyed" or msg.back and "obeying again" or "waiting for their key press"))
     end
     ns.Bonds:Changed(bond)
 end)
@@ -251,6 +327,7 @@ end)
 -- Buffs: the slave's side
 ---------------------------------------------------------------------------
 local WAITING = "waiting for the Obey press"
+Orders.WAITING = WAITING
 
 -- The names of my buffs, each once.
 function Orders:MyBuffs()
@@ -267,9 +344,15 @@ local function CantDismiss()
     return nil
 end
 
+-- These buffs as {buff} says them.
+local function BuffWords(bond, names)
+    return ns.len(names) <= 3 and table.concat(names, ", ") or Orders:Names(bond).somebuffs
+end
+
 local function BuffReport(bond, done, left, all)
     if done[1] then
-        ns.Emotes:Send(bond, "buffdrop", { buff = not (all and not left[1]) and ns.len(done) <= 3 and table.concat(done, ", ") or nil })
+        -- (nil: every one of them)
+        ns.Emotes:Send(bond, "buffdrop", { buff = not (all and not left[1]) and BuffWords(bond, done) or nil })
     end
     ns.Bonds:Send(bond, { op = "BR", done = done, left = left, b = Orders:MyBuffs() })
     ns.Bonds:Log(bond, "Dismissed " .. (done[1] and table.concat(done, ", ") or "no buffs") ..
@@ -287,9 +370,10 @@ local function CancelMacro(names)
     return text
 end
 
+local Drop
 -- Drops these buffs ({ [name] = true }), then looks a moment later at which
 -- are gone. pressed: the Obey press did the dropping.
-local function Drop(bond, want, all, pressed)
+function Drop(bond, want, all, pressed)
     local left, tried, had = {}, {}, {}
     local list = ns.MyBuffs()
     -- the last first, so dropping one doesn't renumber the ones to come
@@ -311,11 +395,26 @@ local function Drop(bond, want, all, pressed)
         local done, stuck = {}, {}
         for _, n in ipairs(tried) do table.insert(now[n] and stuck or done, n) end
         if stuck[1] and not pressed and not ns.IS112 then
-            local extra = { buff = (not all and ns.len(stuck) == 1) and stuck[1] or nil }
             local again = {}
             for _, n in ipairs(stuck) do again[n] = true; table.insert(left, { n = n, why = WAITING }) end
+            -- an order still waiting for Obey joins this one
+            for i = ns.len(ns.Obey.queue), 1, -1 do
+                local q = ns.Obey.queue[i]
+                if q.kind == "buffs" and q.bond.id == bond.id then
+                    for n in pairs(q.names) do if now[n] and not again[n] then again[n] = true; table.insert(stuck, n) end end
+                    table.remove(ns.Obey.queue, i)
+                end
+            end
+            local extra = { buff = BuffWords(bond, stuck) }
             ns.Obey:Push({ kind = "buffs", bond = bond, label = Orders:Say(bond, "bufflabel", extra), expires = GetTime() + 120,
-                macro = CancelMacro(stuck), run = function() Drop(bond, again, all, true) end }, true)
+                names = again, macro = CancelMacro(stuck), run = function() Drop(bond, again, false, true) end,
+                onDrop = function(reason)
+                    local kept = {}
+                    for _, n in ipairs(Orders:MyBuffs()) do
+                        if again[n] then table.insert(kept, { n = n, why = reason == "it took too long" and "Obey wasn't pressed in time" or reason }) end
+                    end
+                    BuffReport(bond, {}, kept)
+                end }, true)
             if ns.HUD then ns.HUD:Banner(Orders:Say(bond, "buffbanner", extra), Orders:Say(bond, "buffhint", extra)); ns.HUD:Flash() end
         else
             for _, n in ipairs(stuck) do table.insert(left, { n = n, why = "the game wouldn't drop it" }) end
@@ -325,7 +424,7 @@ local function Drop(bond, want, all, pressed)
 end
 
 ns.Bonds:OnPartner("BQ", "slave", function(bond)
-    local why = ns.Bonds:Why(bond, "in")
+    local why = ns.Bonds:Why(bond, "in") or CantDismiss()
     if why then ns.Bonds:Refuse(bond, "buffs", why) return end
     ns.Bonds:Send(bond, { op = "BL", b = Orders:MyBuffs() })
 end)
@@ -344,11 +443,23 @@ end)
 -- Buffs: the master's side
 ---------------------------------------------------------------------------
 Orders.buffs = {}   -- [bond id] = { names }, as the slave's Collared last said
+Orders.buffState = {}   -- [bond id] = "asking", "silent", { why = "..." }, or nil once the list is here
+local BUFFS_WAIT = 6    -- seconds to wait for the list
+local asks = 0
 
 function Orders:AskBuffs(bond)
     local why = ns.Bonds:Why(bond, "out")
     if why then return false, why end
+    asks = asks + 1
+    local ask = asks
+    self.buffs[bond.id], self.buffState[bond.id] = nil, "asking"
     ns.Bonds:Send(bond, { op = "BQ" })
+    ns:After(BUFFS_WAIT, function()
+        if ask == asks and self.buffState[bond.id] == "asking" then
+            self.buffState[bond.id] = "silent"
+            ns:Fire("BUFFS", bond.id)
+        end
+    end)
     return true
 end
 
@@ -366,11 +477,18 @@ local function SetBuffs(bond, list)
     for _, n in ipairs(type(list) == "table" and list or {}) do
         if type(n) == "string" then table.insert(out, n) end
     end
-    Orders.buffs[bond.id] = out
+    Orders.buffs[bond.id], Orders.buffState[bond.id] = out, nil
     ns:Fire("BUFFS", bond.id)
 end
 
 ns.Bonds:OnPartner("BL", "master", function(bond, msg) SetBuffs(bond, msg.b) end)
+
+-- (Control.lua's handler tells the master; this is for the open menu)
+ns.Bonds:OnPartner("NO", "master", function(bond, msg)
+    if msg.what ~= "buffs" then return end
+    Orders.buffState[bond.id] = { why = tostring(msg.why or "") }
+    ns:Fire("BUFFS", bond.id)
+end)
 
 ns.Bonds:OnPartner("BR", "master", function(bond, msg, key)
     local done, why = {}, {}

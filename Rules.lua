@@ -26,6 +26,7 @@ Rules.CFG = {
     slip = 5,        -- favor lost for a forbidden word
     honor = 3,       -- favor lost for a missing honorific
     letgo = 4,       -- favor lost for setting a weight down without leave
+    pace = 3,        -- favor lost for breaking an order to walk or run
     obey = 2,        -- favor earned for an obeyed command
     emote = 1,       -- favor earned for a forced emote played
     praise = 5,      -- the Praise button
@@ -38,11 +39,11 @@ Rules.CFG = {
     cherished = 80,
 }
 Rules.LIMITS = {
-    slip = { 0, 100 }, honor = { 0, 100 }, letgo = { 0, 100 }, obey = { 0, 100 }, emote = { 0, 100 },
+    slip = { 0, 100 }, honor = { 0, 100 }, letgo = { 0, 100 }, pace = { 0, 100 }, obey = { 0, 100 }, emote = { 0, 100 },
     praise = { 0, 100 }, scold = { 0, 100 }, drift = { 0, 50 },
     disgrace = { -99, -2 }, thinice = { -98, -1 }, good = { 1, 97 }, favored = { 2, 98 }, cherished = { 3, 99 },
 }
-Rules.AMOUNTS = { "slip", "honor", "letgo", "obey", "emote", "praise", "scold", "drift" }
+Rules.AMOUNTS = { "slip", "honor", "letgo", "pace", "obey", "emote", "praise", "scold", "drift" }
 Rules.LEVELS = { "disgrace", "thinice", "good", "favored", "cherished" }
 
 local function Clamp(k, v, def)
@@ -380,9 +381,18 @@ ns.Bonds:OnPartner("CR", "master", function(bond, msg)
     if Rules:On(bond) and msg.result == "obeyed" then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. tostring(msg.name)) end
 end)
 ns.Bonds:OnPartner("PCR", "master", function(bond, msg)
-    if Rules:On(bond) and msg.ok and ns.Orders.NAMES[msg.mode] then
-        Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. ns.Orders:Names(bond)[msg.mode])
+    if not Rules:On(bond) or not bond.pace or msg.mode ~= bond.pace.mode then return end
+    local name = ns.Orders:Names(bond)[msg.mode]
+    if msg.ok then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. name)
+    elseif msg.broke then Rules:Adjust(bond, -Rules:Cfg(bond).pace, "disobeyed: " .. name) end
+end)
+-- A buff order counts once nothing of it is still waiting for the Obey press.
+ns.Bonds:OnPartner("BR", "master", function(bond, msg)
+    if not Rules:On(bond) or type(msg.done) ~= "table" or not msg.done[1] then return end
+    for _, l in ipairs(type(msg.left) == "table" and msg.left or {}) do
+        if type(l) == "table" and l.why == ns.Orders.WAITING then return end
     end
+    Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. ns.Orders:Names(bond).buffs)
 end)
 ns.Bonds:OnPartner("FR", "master", function(bond, msg)
     if Rules:On(bond) and msg.ok then Rules:Adjust(bond, Rules:Cfg(bond).emote, "/" .. string.lower(tostring(msg.tok))) end
