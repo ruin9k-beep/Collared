@@ -19,7 +19,7 @@ local function Build()
         if f.bond then ns.MasterActions.Try(ns.Strip:Pants(f.bond, not ns.Strip.pants[f.bond.id])) end
     end)
     f.pants:SetPoint("TOPLEFT", 14, -272)
-    f.pants.tip = "Their leg armor comes off into their bags (if there's room), and the same piece goes back on."
+    f.pants.tip = "Their leg armor goes into their bags if there's room. The same piece goes back on afterwards."
 end
 
 function S:Open(b)

@@ -127,7 +127,7 @@ ns:Every(2, function()
         local q = Obey.queue[i]
         local paused = q.kind == "follow" and ns.Leash:Paused(q.bond)
         if paused or (q.expires and now > q.expires) then
-            Obey:Drop(i, paused and ("the leash is paused (" .. paused .. ")") or "not done in time")
+            Obey:Drop(i, paused and ("the leash is paused (" .. paused .. ")") or "it took too long")
             changed = true
         end
     end
@@ -166,7 +166,7 @@ end
 function Obey:ArmFollow(bond, why, command)
     if ns.Leash:Paused(bond) then return end   -- nobody can follow right now
     -- a newer follow replaces any older one
-    for i = ns.len(self.queue), 1, -1 do if self.queue[i].kind == "follow" then self:Drop(i, "a newer order came") end end
+    for i = ns.len(self.queue), 1, -1 do if self.queue[i].kind == "follow" then self:Drop(i, "a newer order replaced it") end end
     self:Push({ kind = "follow", bond = bond, why = why, command = command,
         label = (command and (command .. ": ") or "") .. "Follow " .. ns.Tokens:Name(bond.partner),
         expires = GetTime() + 120 }, true)

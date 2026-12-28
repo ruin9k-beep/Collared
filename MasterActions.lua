@@ -1,5 +1,5 @@
 -- Collared: what a master can do to a slave, as both the main window and
--- the control bar offer it. Every action says "Can't: ..." in chat when
+-- the control bar offer it. Every action says "That didn't work: ..." in chat when
 -- Collared won't do it (the collar is off, too fast...).
 
 local ns = Collared
@@ -7,10 +7,10 @@ local UI = ns.UI
 local A = {}
 ns.MasterActions = A
 
-A.EMOTE_TIP = "Shift-click an emote to aim it at you."
+A.EMOTE_TIP = "Shift-click an emote to make them aim it at you."
 
 function A.Try(ok, why)
-    if ok == false and why then ns:Print("Can't: " .. why .. ".") end
+    if ok == false and why then ns:Print("That didn't work: " .. why .. ".") end
     return ok, why   -- (windows can show the why too; everyone else ignores it)
 end
 
@@ -130,5 +130,5 @@ function A.UpdateButtons(b, needCollar, tug)
     for _, btn in ipairs(needCollar) do if active then btn:Enable() else btn:Disable() end end
     local canTug, why = ns.Leash:CanTug(b)
     if canTug then tug:Enable() else tug:Disable() end
-    tug.tip = (not canTug) and ("Can't tug: " .. tostring(why) .. ".") or nil
+    tug.tip = (not canTug) and ("You can't tug right now: " .. tostring(why) .. ".") or nil
 end
