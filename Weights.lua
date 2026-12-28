@@ -700,16 +700,28 @@ ns.Bonds:OnPartner("WTR", "master", function(bond, msg, key)
     ns:Fire("TIRED_CHANGED", bond.id)
 end)
 
--- A slave who logs out has let go of it, as far as the master can tell.
-ns.Net:On("BYE", function(msg, key)
+local SEEN_WAIT = 90     -- seconds after taking it up (or a reload) to hear from the master at all
+
+-- A slave who logs out or leaves the group has let go of it, as far as the
+-- master can tell.
+local function Gone(key, why)
     for _, b in pairs(ns.db.bonds) do
         local s = Weights.seen[b.id]
         if b.partner == key and b.role == "master" and s and s.w then
             s.w, s.at = nil, GetTime()
             local n = Weights:Names(b)
-            ns.Bonds:Log(b, Cap(n.weight) .. " " .. n.setdownpast .. " (they logged out)")
+            ns.Bonds:Log(b, Cap(n.weight) .. " " .. n.setdownpast .. " (" .. why .. ")")
             ns:Fire("TIRED_CHANGED", b.id)
         end
+    end
+end
+ns.Net:On("BYE", function(msg, key) Gone(key, "they logged out") end)
+ns:Listen("PLAYER_LEFT", function(key)
+    Gone(key, "they left your group")
+    -- what I hold for them goes down now, without waiting to hear from them
+    for id, s in pairs(Weights.mine) do
+        local b = BondById(id)
+        if b and b.partner == key then s.since = -SEEN_WAIT end
     end
 end)
 
@@ -743,7 +755,6 @@ function Weights:Timers(bond, s, now)
     end
 end
 local holdLast = {}      -- where they were last tick (1.12 has no IsPlayerMoving)
-local SEEN_WAIT = 90     -- seconds after taking it up (or a reload) to hear from the master at all
 
 -- Why a hold can't go on, or nil: the collar's off, or the master's gone.
 local function CantHold(bond, s, now)
@@ -752,7 +763,9 @@ local function CantHold(bond, s, now)
     local e = ns.Net:Seen(bond.partner)
     if e and e.seen == 0 then return "they logged out" end
     if e and not ns.Net:Online(bond.partner) then return "they went offline" end
-    if not e and now - (s.since or now) > SEEN_WAIT then return "they went offline" end
+    if not e and now - (s.since or now) > SEEN_WAIT then
+        return ns.Net:InGroup(bond.partner) and "they went offline" or "they left your group"
+    end
     return nil
 end
 

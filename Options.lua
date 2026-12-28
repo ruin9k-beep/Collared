@@ -572,12 +572,8 @@ local function Build()
     -- Offers
     local of = UI:Section(f.pages.general, "Offers")
     of:SetPoint("TOPLEFT", 12, -184); of:SetSize(380, 132)
-    f.strangers = UI:Check(of, "Auto-decline offers from strangers", function() return o.autoDeclineStrangers end, function(v) o.autoDeclineStrangers = v end)
-    f.strangers:SetPoint("TOPLEFT", 8, -24)
-    f.friends = UI:Check(of, "Allow guild and friends (party always allowed)", function() return o.allowFriends end, function(v) o.allowFriends = v end)
-    f.friends:SetPoint("TOPLEFT", 8, -48)
-    UI:Label(of, "Block list", 11):SetPoint("TOPLEFT", 10, -80)
-    f.block = UI:Text(of, 11, C.text); f.block:SetPoint("TOPLEFT", 70, -80); f.block:SetWidth(300)
+    UI:Label(of, "Block list", 11):SetPoint("TOPLEFT", 10, -30)
+    f.block = UI:Text(of, 11, C.text); f.block:SetPoint("TOPLEFT", 70, -30); f.block:SetWidth(300)
     local addBlock = UI:Button(of, "+ Block target", 110, 20, function()
         if not UnitExists("target") or not UnitIsPlayer("target") then return end
         local key = ns.Net:KeyForUnit("target") or ns.UnitFullName("target")
@@ -695,7 +691,7 @@ function O:Refresh()
     end
     f.proNote:SetText("Verbs: " .. pr.is .. " - " .. pr.has .. " - land" .. pr.s .. ". Synced to your bond partners.")
     for k, e in pairs(f.titles) do e:SetText(ns.db.titles[k] or "") end
-    for _, c in ipairs({ f.strangers, f.friends, f.showObey, f.flash, f.mute, f.marker, f.rp, f.gagBadge, f.leashLines, f.controlBar, f.stingMeter, f.offInRaids }) do c:Refresh() end
+    for _, c in ipairs({ f.showObey, f.flash, f.mute, f.marker, f.rp, f.gagBadge, f.leashLines, f.controlBar, f.stingMeter, f.offInRaids }) do c:Refresh() end
     f.block:SetText(o.block[1] and table.concat(o.block, ", ") or "|cffa89f8dnobody|r")
     f.key:SetLabel(ns.Obey:Key() or "not set")
     f.logCap:SetText(tostring(o.logCap or 5000))

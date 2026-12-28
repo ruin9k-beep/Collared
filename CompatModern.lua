@@ -38,27 +38,13 @@ end
 function ns.HookChatFrames() end
 
 ---------------------------------------------------------------------------
--- Groups, friends, units
+-- Groups and units
 ---------------------------------------------------------------------------
 function ns.InRaid() return IsInRaid and IsInRaid() or false end
 function ns.InGroup() return IsInGroup and IsInGroup() or false end
 function ns.InCombatLockdown() return InCombatLockdown and InCombatLockdown() or false end
 function ns.UnitGUID(unit) return unit and UnitGUID and UnitGUID(unit) or nil end
 function ns.GroupRosterEvents() return { "GROUP_ROSTER_UPDATE" } end
-
-function ns.IsFriend(key, guid)
-    if guid then
-        if C_FriendList and C_FriendList.IsFriend and C_FriendList.IsFriend(guid) then return true end
-        if C_BattleNet and C_BattleNet.GetGameAccountInfoByGUID and C_BattleNet.GetGameAccountInfoByGUID(guid) then return true end
-    end
-    if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
-        for i = 1, C_FriendList.GetNumFriends() or 0 do
-            local info = C_FriendList.GetFriendInfoByIndex(i)
-            if info and (info.guid == guid and guid or ns.SameName(info.name, key)) then return true end
-        end
-    end
-    return false
-end
 
 function ns.Emote(token, target)
     if C_ChatInfo and C_ChatInfo.PerformEmote then return pcall(C_ChatInfo.PerformEmote, token, target) end
@@ -195,8 +181,6 @@ function ns.RPName() return nil end   -- TRP3 names come from Tokens.lua
 ---------------------------------------------------------------------------
 -- Messages to other players
 ---------------------------------------------------------------------------
-ns.CHANNEL_NAME = "CollaredNet"
-
 function ns.RegisterPrefix(p)
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(p) end
 end
@@ -209,11 +193,4 @@ function ns.AddonSend(prefix, text, chatType, target)
     local R = Enum and Enum.SendAddonMessageResult or {}
     if ok and (result == R.AddonMessageThrottle or result == R.ChannelThrottle) and result ~= nil then return false end
     return true
-end
-
-function ns.JoinHiddenChannel()
-    if GetChannelName(ns.CHANNEL_NAME) > 0 then return true end
-    local join = JoinTemporaryChannel or JoinChannelByName
-    if join then pcall(join, ns.CHANNEL_NAME) end
-    return false
 end
