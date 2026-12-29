@@ -219,7 +219,7 @@ check("answer lost", a, 'has(notices, "obeyed your message") and next(role("mast
 
 # so is how a walk order stands
 a.do('clear() assert(Collared.Orders:Pace(role("master"), "walk"))'); run(a, b)
-b.do('ToggleRun() tick(1)'); b.out[:] = []
+b.do('tick(1) ToggleRun() local q = Collared.Obey:ClickTop(); if q then q.run() end tick(1)'); b.out[:] = []   # (1.12 without SuperWoW: and Obey)
 check("pace news lost", a, 'Collared.Orders:PaceState(role("master")) == "wait"')
 b.do('Collared.Bonds:ReportWorn(role("slave"))'); run(a, b)
 check("pace news again", a, 'Collared.Orders:PaceState(role("master")) == "ok"')
