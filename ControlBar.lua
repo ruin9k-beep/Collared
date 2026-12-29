@@ -1,6 +1,7 @@
 -- Collared: the master's control bar. A small movable bar to control a
 -- slave without opening the main window:
---   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Message] [Emote v] [Gag] [Strip v] [Buffs v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take] [gear] [Collared]
+--   [grip] [Lirien Ashby - leash slack v] [Tug] [Leash] [Command v] [Message] [gear] [Collared]
+--   [grip] [Emote v] [Gag] [Strip v] [Buffs v] [Spank] [Weights] [Rules: Favored v] [Inspect] [Take]
 -- The name button picks which slave (when there are several). Drag the
 -- grip (::) to move the bar; right-click the grip to hide it (Options turns
 -- it back on). Shown only while you have a slave.
@@ -14,6 +15,13 @@ ns.ControlBar = Bar
 
 local f, current
 
+-- the two rows. The name button stretches to make the first as wide as the second.
+local ROWS = {
+    { "who", "tug", "leash", "command", "message", "settings", "main" },
+    { "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take" },
+}
+local LEFT, GAP, WHO_MIN = 22, 4, 180
+
 local function Slaves() return ns.Bonds:List("master") end
 
 local function Selected()
@@ -26,7 +34,7 @@ function Bar:Selected() return Selected() end
 
 local function Build()
     f = ns.CreateFrame("Frame", "CollaredControlBar", UIParent, "BackdropTemplate")
-    f:SetSize(600, 34)
+    f:SetSize(600, 64)
     f:SetFrameStrata("MEDIUM")
     UI:Backdrop(f, { 0.09, 0.075, 0.06, 0.92 }, C.border, 1)
 
@@ -115,19 +123,31 @@ function Bar:Refresh()
     local rn = ns.Rules:Names(b)
     btn.rules.tip = ns.Rules.Cap(rn.praise) .. " or " .. string.lower(rn.scold) .. " them, or open their " .. rn.rules .. " (forbidden words, honorifics, " .. rn.favor .. ")"
     btn.weights.tip = "Make them " .. n.hold .. " " .. n.lightFlavor .. ", " .. n.mediumFlavor .. ", " .. n.heavyFlavor .. " or " .. n.massiveFlavor
-    -- width follows the buttons; what doesn't fit on the screen goes on a second row
     local screen = UIParent:GetWidth() or 0
     if screen < 400 then screen = 100000 end
-    local x, w, row = 22, 22, 0
-    for _, k in ipairs({ "who", "tug", "leash", "command", "message", "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take", "settings", "main" }) do
-        local bw = btn[k]:GetWidth()
-        if x > 22 and x + bw + 4 > screen then x, row = 22, row + 1 end
-        btn[k]:ClearAllPoints()
-        btn[k]:SetPoint("TOPLEFT", f, "TOPLEFT", x, -4 - row * 30)
-        x = x + bw + 4
-        w = math.max(w, x)
+    local function RowWidth(keys)
+        local w = LEFT
+        for _, k in ipairs(keys) do w = w + btn[k]:GetWidth() + GAP end
+        return w
     end
-    f:SetSize(w, 34 + row * 30)
+    local others = RowWidth(ROWS[1]) - btn.who:GetWidth()
+    btn.who:SetWidth(math.max(WHO_MIN, math.min(RowWidth(ROWS[2]), screen) - others))
+    -- width follows the buttons; a row too wide for the screen wraps
+    local w, line = LEFT, 0
+    for i, keys in ipairs(ROWS) do
+        local x = LEFT
+        if i > 1 then line = line + 1 end
+        for _, k in ipairs(keys) do
+            local bw = btn[k]:GetWidth()
+            if x > LEFT and x + bw + GAP > screen then x, line = LEFT, line + 1 end
+            btn[k]:ClearAllPoints()
+            btn[k]:SetPoint("TOPLEFT", f, "TOPLEFT", x, -4 - line * 30)
+            x = x + bw + GAP
+            w = math.max(w, x)
+        end
+    end
+    f:SetSize(w, 34 + line * 30)
+    f.grip:SetHeight(30 + line * 30)
     f:Show()
 end
 

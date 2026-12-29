@@ -83,7 +83,13 @@ function methods.GetHeight(self) return self._h or 0 end
 function methods.SetSize(self, w, h) self._w, self._h = w, h end
 function methods.GetAlpha(self) return self._alpha == nil and 1 or self._alpha end
 function methods.SetAlpha(self, a) self._alpha = a end
-function methods.GetStringWidth(self) return #tostring(self._text or "") * 7 end
+-- (icons and color codes don't count as letters: an icon is as wide as two)
+function methods.GetStringWidth(self)
+    local t = tostring(self._text or "")
+    t = string.gsub(t, "|T.-|t", "##")
+    t = string.gsub(string.gsub(t, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+    return string.len(t) * 7
+end
 function methods.GetStringHeight(self) return 12 end
 function methods.CreateTexture(self) return MOCK.NewFrame("Texture") end
 function methods.CreateFontString(self) return MOCK.NewFrame("FontString") end
