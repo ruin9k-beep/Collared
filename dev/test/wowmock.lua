@@ -267,6 +267,7 @@ StaticPopupDialogs = {}
 UISpecialFrames = {}
 function StaticPopup_Show(which, ...) return nil end
 function StaticPopup_Hide() end
+function StaticPopup_Visible() return nil end
 SlashCmdList = {}
 SLASH_COLLARED1 = "/collared"
 SLASH_COLLARED2 = "/col"
