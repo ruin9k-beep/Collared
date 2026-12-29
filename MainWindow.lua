@@ -119,9 +119,9 @@ local function FillRow(r, bond)
     -- the pace ordered: gray until it's obeyed, red while it's broken
     local mode = ns.Orders:InForce(bond)
     if mode then
-        local state = ns.Orders:PaceState(bond)
+        local state = ns.Orders:PaceShown(bond)
         table.insert(chips, { ns.Orders.Cap(ns.Orders:Names(bond)[mode == "walk" and "walking" or "running"]),
-            state == "broke" and UI.CHIP.bad or state == "wait" and UI.CHIP.off or UI.CHIP.leash })
+            state == "broke" and UI.CHIP.bad or (state == "wait" or state == "over" or state == "paused") and UI.CHIP.off or UI.CHIP.leash })
     end
     for i, c in ipairs({ r.c2, r.c3, r.c4 }) do
         if chips[i] then c:SetLabel(chips[i][1]); c:SetBackdropColor(chips[i][2][1], chips[i][2][2], chips[i][2][3], 1); c:Show() else c:Hide() end
@@ -338,7 +338,7 @@ local function RefreshDetail(bond)
         leashText = ns.Leash:LengthWord(bond.leash.length) .. " - " .. status
     end
     local pace = ns.Orders:PaceLine(bond)
-    if pace and ns.Orders:PaceState(bond) == "broke" then pace = "|cfff2a898" .. pace .. "|r" end
+    if pace and ns.Orders:PaceShown(bond) == "broke" then pace = "|cfff2a898" .. pace .. "|r" end
     d.l5:SetText(pace and ("Pace: |cffece5d6" .. pace .. "|r") or "")
     local offered = bond.status == "offered"
     d.offer:SetShown(offered); d.log:SetShown(not offered)
@@ -377,7 +377,7 @@ local function RefreshDetail(bond)
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end
         if bond.leash and bond.leash.on then table.insert(lines, "A leash is clipped to your collar: " .. ns.Leash:LengthWord(bond.leash.length) .. ".") end
         local mode = ns.Orders:InForce(bond)
-        if mode then table.insert(lines, ns.Orders:PaceNote(bond, mode)) end
+        if mode and not ns.Orders:Paused(bond) then table.insert(lines, ns.Orders:PaceNote(bond, mode)) end
         if bond.mode == "item" and not bond.worn then table.insert(lines, "|cffa89f8dThe collar isn't on. To wear it, " ..
             (bond.wornRule == "carried" and "keep it in your TRP3 inventory." or "put it in a character slot of your TRP3 inventory.") .. "|r") end
         -- the master's rules, and where the slave stands

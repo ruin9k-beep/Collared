@@ -73,6 +73,7 @@ ns:On("PLAYER_REGEN_ENABLED", function() HUD:UpdateObey() end)
 ns:Listen("LOGIN", function() HUD:UpdateObey(); HUD:UpdateGag() end)
 ns:Listen("SUSPEND_CHANGED", function()
     HUD:UpdateObey(); HUD:UpdateGag(); HUD:UpdateLeashLines(); HUD:UpdateSting(); HUD:UpdateTired()
+    if ns.suspended then HUD:HideBanner() end
 end)
 
 ---------------------------------------------------------------------------
@@ -104,9 +105,9 @@ function HUD:Banner(title, sub, seconds)
     banner:Show()
     banner.until_ = GetTime() + (seconds or 6)
 end
--- Takes the banner down early, if it still shows this title.
+-- Takes the banner down early, if it still shows this title (nil: whatever it shows).
 function HUD:HideBanner(title)
-    if banner:IsShown() and banner.title:GetText() == title then banner:Hide() end
+    if banner:IsShown() and (not title or banner.title:GetText() == title) then banner:Hide() end
 end
 ns:Every(0.5, function() if banner:IsShown() and GetTime() > (banner.until_ or 0) then banner:Hide() end end)
 
