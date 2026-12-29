@@ -163,10 +163,8 @@ function Mutual:Ask(bond)
     if bond.role ~= "master" or bond.status ~= "active" or self:Pair(bond) then return true end
     local name = ns.Tokens:Name(bond.partner)
     if not (ns.Net:InGroup(bond.partner) and ns.Net:Online(bond.partner)) then return false, name .. " isn't online in your party or raid" end
-    local v = ns.Bonds.peerVersion[bond.partner]
-    if v and ns.Bonds.CompareVersions(v, self.SINCE) < 0 then
-        return false, name .. " has Collared " .. v .. ", and this needs " .. self.SINCE .. " or later"
-    end
+    local old = ns.Bonds:TooOld(bond.partner, self.SINCE)
+    if old then return false, old end
     bond.askBack = true
     ns.Bonds:Send(bond, { op = "MQ" })
     ns.Bonds:Notice(self:Text("mutualasked", bond.partner))
@@ -192,13 +190,36 @@ StaticPopupDialogs["COLLARED_MUTUAL"] = {
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 
+-- Masters asking for my collar, one question at a time: the game answers a
+-- question with "no" when the same one is shown again.
+local asks = {}   -- { id = bond id, key, addr }
+local function ShowAsk()
+    if StaticPopup_Visible("COLLARED_MUTUAL") then return end
+    -- (the bond has ended, or is mutual already)
+    while asks[1] and (not ns.Bonds:Get(asks[1].id) or Mutual:Pair(ns.Bonds:Get(asks[1].id))) do table.remove(asks, 1) end
+    local ask = asks[1]
+    if not ask then return end
+    local function Answer(fn)
+        return function()
+            for i, a in ipairs(asks) do if a == ask then table.remove(asks, i) break end end
+            local bond = ns.Bonds:Get(ask.id)
+            if bond then fn(bond) end
+            ns:After(0.5, ShowAsk)   -- (once this one has closed)
+        end
+    end
+    StaticPopup_Show("COLLARED_MUTUAL", Mutual:Text("mutualask", ask.key), nil, {
+        yes = Answer(function() Mutual:GiveBack(ask.key, ask.addr, ask.id) end),
+        no = Answer(function(bond) ns.Bonds:Send(bond, { op = "MD" }) end),
+    })
+end
+ns:Listen("SUSPEND_CHANGED", function(why) if not why then ns:After(1, ShowAsk) end end)
+
 ns.Bonds:OnPartner("MQ", "slave", function(bond, msg, key, addr)
     if Mutual:Pair(bond) then return end
-    local id = bond.id
-    StaticPopup_Show("COLLARED_MUTUAL", Mutual:Text("mutualask", key), nil, {
-        yes = function() if ns.Bonds:Get(id) then Mutual:GiveBack(key, addr, id) end end,
-        no = function() if ns.Bonds:Get(id) then ns.Bonds:Send(bond, { op = "MD" }) end end,
-    })
+    local known = false
+    for _, a in ipairs(asks) do if a.id == bond.id then known = true end end
+    if not known then table.insert(asks, { id = bond.id, key = key, addr = addr }) end
+    ShowAsk()
 end)
 
 ns.Bonds:OnPartner("MD", "master", function(bond, msg, key)

@@ -26,8 +26,9 @@ ns.USE_C_TIMER = true
 
 -- Both stand down while Collared is off (battlegrounds, and raids if set):
 -- nothing of Collared's runs on chat or on the game's functions there.
-function ns.HookGlobal(name, fn)
-    if _G[name] then hooksecurefunc(name, function(...) if not ns.suspended then return fn(...) end end) end
+-- always: while Collared is off here too
+function ns.HookGlobal(name, fn, always)
+    if _G[name] then hooksecurefunc(name, function(...) if always or not ns.suspended then return fn(...) end end) end
 end
 
 function ns.AddChatFilter(ev, fn)
