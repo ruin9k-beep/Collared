@@ -346,12 +346,17 @@ T("orders: walk is obeyed, held, and freed", function()
         bond.pace = { mode = "walk", at = 5 }
         replies(function(out)
             tick()
+            assert_true(out.PCR and out.PCR.wait, "waiting")
+            assert_true(not MOCK.walking, "nothing forced")
             if ns.IS112 then
-                assert_true(MOCK.walking, "switched for them")
+                -- no SuperWoW: the slave says it's done with Obey
+                assert_eq(ns.Obey:Key(), "F", "Obey's key is its own"); assert_eq(MOCK.override.F, nil, "not rebound")
+                assert_eq(ns.Orders:PaceKey(), "NUMPADDIVIDE", "the game's key")
+                assert_true(string.find(ns.Obey:ClickTop().label, "NUMPADDIVIDE", 1, true), "key shown")
+                tick(40); assert_true(not out.PCR.broke, "can't tell")
+                ns.Obey:ClickTop().run(); table.remove(ns.Obey.queue, 1)
             else
-                assert_true(out.PCR and out.PCR.wait, "waiting")
                 assert_eq(MOCK.override.F, "TOGGLERUN", "Obey's key switches pace")
-                assert_true(not MOCK.walking, "nothing forced")
                 assert_eq(ns.Obey:ClickTop(), nil, "a click skips it")
                 assert_eq(ns.Obey:Key(), "F", "key shown")
                 MOCK.speed = 7
@@ -365,12 +370,10 @@ T("orders: walk is obeyed, held, and freed", function()
             assert_eq(MOCK.override.F, nil, "key given back")
             assert_eq(ns.Obey:Top(), nil, "nothing waiting")
             -- they change it back
-            ToggleRun(); tick()
-            if ns.IS112 then assert_true(MOCK.walking, "held") else assert_true(ns.Obey:Top(), "asked again") end
+            if not ns.IS112 then ToggleRun(); tick(); assert_true(ns.Obey:Top(), "asked again") end
             -- a fight: left alone
             local real = UnitAffectingCombat
             UnitAffectingCombat = function() return true end
-            if MOCK.walking then ToggleRun() end
             tick(2)
             assert_true(not MOCK.walking and not ns.Obey:Top(), "combat")
             UnitAffectingCombat = real
@@ -384,6 +387,59 @@ T("orders: walk is obeyed, held, and freed", function()
         end)
         GetBindingKey = realKey
     end)
+end)
+
+T("orders: 1.12 with SuperWoW sees the order kept and broken", function()
+    if not ns.IS112 then return end
+    withParty({ "Testmaster" }, function()
+        local bond = makeBond("t-pace2", "slave")
+        local real, sw, x = UnitPosition, ns.EXT.superwow, 0
+        ns.EXT.superwow = true
+        UnitPosition = function() return x, 0, 0 end
+        local function at(speed, n) for _ = 1, n do x = x + speed * 0.25; tick() end end
+        replies(function(out)
+            at(7, 4)
+            bond.pace = { mode = "walk", at = 5 }
+            at(7, 1)
+            assert_true(out.PCR and out.PCR.wait, "waiting"); assert_eq(ns.Obey:ClickTop(), nil, "a click can't do it")
+            at(2.5, 8)
+            assert_true(out.PCR.ok, "obeyed"); assert_eq(ns.Obey:Top(), nil, "nothing waiting")
+            at(7, 30)
+            assert_true(out.PCR.broke, "told"); assert_true(ns.Obey:Top(), "asked again")
+        end)
+        UnitPosition, ns.EXT.superwow = real, sw
+        bond.pace = { mode = "free", at = 6 }
+        tick(2)
+    end)
+end)
+
+T("1.12: the game's own movement functions are never replaced", function()
+    if not ns.IS112 then return end
+    assert_eq(Jump, MOCK.Jump, "Jump"); assert_eq(ToggleRun, MOCK.ToggleRun, "ToggleRun")
+    ns.HookGlobal("Jump", function() end)
+    assert_eq(Jump, MOCK.Jump, "Jump, asked for")
+end)
+
+T("1.12: SuperWoW's height shows a jump, not a slope or a ledge", function()
+    if not ns.IS112 then return end
+    local real, sw, z = UnitPosition, ns.EXT.superwow, 0
+    ns.EXT.superwow = true
+    UnitPosition = function() return 0, 0, z end
+    local function count(height, seconds)
+        for _ = 1, 10 do MOCK.Now(MOCK.clock + 0.1); z = height(0); ns.SawJump() end   -- standing still first
+        local n, t0 = 0, MOCK.clock
+        for i = 0, seconds * 10 do
+            MOCK.Now(t0 + i / 10); z = height(i / 10)
+            if ns.SawJump() then n = n + 1 end
+        end
+        return n
+    end
+    local function hop(t) t = math.mod and math.mod(t, 1.5) or t % 1.5; return math.max(0, 7.96 * t - 9.65 * t * t) end
+    assert_eq(count(hop, 4.4), 3, "three jumps")
+    assert_eq(count(function(t) return 3 * t end, 3), 0, "uphill")
+    assert_eq(count(function(t) return 9 - 9.65 * t * t end, 2), 0, "off a ledge")
+    assert_eq(count(function(t) return math.sin(t * 2) end, 6), 0, "bumps")
+    UnitPosition, ns.EXT.superwow = real, sw
 end)
 
 T("orders: pace is read from the speed", function()
@@ -524,13 +580,22 @@ T("orders: the master sees a pace order broken and kept, and favor follows", fun
     end)
 end)
 
-T("control bar: wraps when the screen is narrow", function()
+T("control bar: two rows, more when the screen is narrow", function()
     makeBond("t-bar", "master")
     ns.ControlBar:Refresh()
     local bar = named("CollaredControlBar")
-    assert_eq(bar:GetHeight(), 34, "one row")
-    UIParent:SetWidth(600); ns.ControlBar:Refresh(); UIParent:SetWidth(0)
-    assert_true(bar:GetHeight() > 34 and bar:GetWidth() <= 600, "wrapped")
+    assert_eq(bar:GetHeight(), 64, "two rows")
+    assert_true(bar:GetWidth() < 700, "narrow: " .. bar:GetWidth())
+    -- the name button fills the first row out to the width of the second
+    local first, second = 22, 22
+    for _, k in ipairs({ "who", "tug", "leash", "command", "message", "settings", "main" }) do first = first + bar.buttons[k]:GetWidth() + 4 end
+    for _, k in ipairs({ "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take" }) do second = second + bar.buttons[k]:GetWidth() + 4 end
+    assert_eq(first, second, "rows line up")
+    assert_eq(bar:GetWidth(), second, "bar fits the rows")
+    UIParent:SetWidth(500); ns.ControlBar:Refresh(); UIParent:SetWidth(0)
+    assert_true(bar:GetHeight() > 64 and bar:GetWidth() <= 500, "wrapped")
+    ns.ControlBar:Refresh()
+    assert_eq(bar:GetHeight(), 64, "back to two rows")
     ns.db.bonds["t-bar"] = nil
 end)
 

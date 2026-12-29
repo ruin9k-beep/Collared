@@ -9,6 +9,7 @@
 --   worn (slave: is the collar on, by the worn rule; reported to the master)
 --   log  { {t = time, s = text}, ... } (each side keeps its own)
 --   askBack (master: waiting for the slave's collar in return, Mutual.lua)
+--   setBy (slave: the Collared version that saved the master's settings)
 -- and the master's settings (Bonds.SHARED):
 --   titles {master, slave}, mode "item"/"plain", item {class, name, icon,
 --   custom}, wornRule "equipped"/"carried", tag, color, style, leash {on, length},
@@ -202,6 +203,14 @@ Bonds.CleanSettings = CleanSettings
 local function Apply(bond, s)
     s = CleanSettings(s) or {}
     for _, k in ipairs(Bonds.SHARED) do if s[k] ~= nil then bond[k] = ns.Copy(s[k]) end end
+    bond.setBy = ns.VERSION
+end
+
+-- The revision of the settings I have. A slave's older Collared didn't keep
+-- the settings it didn't know, so after an update they're asked for again.
+local function Rev(bond)
+    if bond.role == "slave" and bond.setBy ~= ns.VERSION then return 0 end
+    return bond.rev
 end
 
 ---------------------------------------------------------------------------
@@ -548,8 +557,8 @@ ns:Listen("PLAYER_SEEN", function(key, e)
             if pr then b.partnerPr = pr end
             if not b.synced or GetTime() - b.synced > 120 then
                 b.synced = GetTime()
-                Bonds:Send(b, { op = "SY", rev = b.rev, role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status,
-                    trp3 = b.role == "slave" and HasTRP3() or nil })
+                Bonds:Send(b, { op = "SY", rev = Rev(b), role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status,
+                    trp3 = b.role == "slave" and HasTRP3() or nil, pc = ns.Orders:PaceNews(b) })
             end
         end
     end
@@ -570,6 +579,7 @@ ns.Net:On("SY", function(msg, key, addr)
     if bond.role == "master" then
         if msg.status == "active" then Accepted(bond, msg, key) end
         if msg.worn ~= nil then bond.worn = msg.worn and true or false end
+        ns.Orders:HearPace(bond, msg.pc)
         if (msg.rev or 0) < (bond.rev or 1) then Bonds:Send(bond, { op = "SET", s = Shared(bond) }) end
         Bonds:Changed(bond)
     else
@@ -586,7 +596,7 @@ end)
 
 -- Slave -> master: is the collar on?
 function Bonds:ReportWorn(bond)
-    self:Send(bond, { op = "ST", worn = bond.worn, trp3 = HasTRP3() })
+    self:Send(bond, { op = "ST", worn = bond.worn, trp3 = HasTRP3(), pc = ns.Orders:PaceNews(bond) })
 end
 
 Bonds:OnPartner("ST", "master", function(bond, msg, key, addr)
@@ -596,6 +606,7 @@ Bonds:OnPartner("ST", "master", function(bond, msg, key, addr)
     if was ~= bond.worn then
         Bonds:Log(bond, ns.Tokens:Name(key) .. (bond.worn and " put the collar on." or " took the collar off."))
     end
+    ns.Orders:HearPace(bond, msg.pc)
     Bonds:Changed(bond)
 end)
 
@@ -795,6 +806,13 @@ ns:Listen("PEER_VERSION", function(key, version)
     end
     Bonds:Changed(nil)
 end)
+
+-- Why this partner can't have something their Collared is too old for, or nil.
+function Bonds:TooOld(key, since)
+    local v = self.peerVersion[key]
+    if not v or self.CompareVersions(v, since) >= 0 then return nil end
+    return ns.Tokens:Name(key) .. " has Collared " .. v .. ", and this needs " .. since .. " or later"
+end
 
 -- "old Collared" for the main window, or nil
 function Bonds:OldVersionNote(key)
