@@ -380,11 +380,11 @@ end)
 ns.Bonds:OnPartner("CR", "master", function(bond, msg)
     if Rules:On(bond) and msg.result == "obeyed" then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. tostring(msg.name)) end
 end)
-ns.Bonds:OnPartner("PCR", "master", function(bond, msg)
-    if not Rules:On(bond) or not bond.pace or msg.mode ~= bond.pace.mode then return end
-    local name = ns.Orders:Names(bond)[msg.mode]
-    if msg.ok then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. name)
-    elseif msg.broke then Rules:Adjust(bond, -Rules:Cfg(bond).pace, "disobeyed: " .. name) end
+ns:Listen("PACE_NEWS", function(bond, news)
+    if not Rules:On(bond) then return end
+    local name = ns.Orders:Names(bond)[bond.pace.mode]
+    if news == "ok" then Rules:Adjust(bond, Rules:Cfg(bond).obey, "obeyed: " .. name)
+    elseif news == "broke" then Rules:Adjust(bond, -Rules:Cfg(bond).pace, "disobeyed: " .. name) end
 end)
 -- A buff order counts once nothing of it is still waiting for the Obey press.
 ns.Bonds:OnPartner("BR", "master", function(bond, msg)

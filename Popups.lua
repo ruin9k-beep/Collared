@@ -6,6 +6,7 @@
 --                        (hint, label and wait only with the Obey prompt)
 --   slave -> master  PUR { n, ok }        they pressed Obey
 --                        { n, why }       they didn't (it took too long...)
+--   master -> slave  PUQ { n }            what became of it? (the answer didn't come)
 -- The master's Collared fills in the tokens and the words, so nothing here
 -- is kept on the bond. Names travel as @[markers] (Tokens.lua).
 
@@ -45,6 +46,7 @@ Popups.NAMES = {
     popuplabel = "Obey {master}: \"{popuptext}\"",
     popupobeyed = "{slave} obeyed your message: \"{popuptext}\"",
     popupignored = "{slave} ignored your message: \"{popuptext}\"",
+    popupnoanswer = "{slave} didn't answer your message: \"{popuptext}\"",
 }
 Popups.NAME_ROWS = {
     { "Message button", "popup", g = "words" },
@@ -52,6 +54,7 @@ Popups.NAME_ROWS = {
     { "Slave: message under the Obey button", "popuplabel", wide = true, g = "words" },
     { "Master: message obeyed", "popupobeyed", wide = true, g = "words" },
     { "Master: message ignored", "popupignored", wide = true, g = "words" },
+    { "Master: no answer (offline, reloading, or Collared is off there)", "popupnoanswer", wide = true, g = "words" },
 }
 Popups.NAME_MAX = 160
 Popups.TOKEN = { popuptext = true }
@@ -72,10 +75,16 @@ function Popups:NamesChanged() ns:Fire("BOND_CHANGED") end
 ---------------------------------------------------------------------------
 -- Saved messages: { name, text, obey }, in the order they were saved
 ---------------------------------------------------------------------------
--- Cut to this many bytes, but never in half of an accented letter.
+-- Cut to this many bytes, but never in the middle of a letter (UTF-8: every
+-- byte of a letter after its first is 128 to 191).
 local function Cut(text, max)
     if string.len(text) <= max then return text, false end
-    return (string.gsub(string.sub(text, 1, max), "[\128-\255]+$", "")), true
+    while max > 0 do
+        local after = string.byte(text, max + 1)
+        if after < 128 or after > 191 then break end
+        max = max - 1
+    end
+    return string.sub(text, 1, max), true
 end
 local function Line(text) return ns.Trim((string.gsub(tostring(text or ""), "[|\r\n]+", " "))) end
 
@@ -114,18 +123,22 @@ end
 ---------------------------------------------------------------------------
 -- The master's side
 ---------------------------------------------------------------------------
-local GRACE = 15        -- seconds past their time before no answer means ignored
-local waiting = {}      -- [n] = the message text, while the slave hasn't answered
+-- bond.waiting = { [n] = { text, till } }: messages the slave hasn't answered
+-- (saved, so a /reload doesn't lose the answer).
+local GRACE = 15        -- seconds past their time before the slave's Collared is asked
+local ASK = 10          -- seconds it has to answer that
 
 function Popups:Fill(bond, text, extra)
     return self.Cap(ns.Tokens:Render(text, ns.Tokens:Context(bond, extra)))
 end
 
-local function Outcome(bond, n, ok, why)
-    local text = waiting[n]
-    if not text then return end
-    waiting[n] = nil
-    local said = ns.Tokens:Names(Popups:Fill(bond, Popups:Names()[ok and "popupobeyed" or "popupignored"], { popuptext = text }))
+-- word: "popupobeyed", "popupignored" or "popupnoanswer"
+local function Outcome(bond, n, word, why)
+    local w = bond.waiting and bond.waiting[n]
+    if not w then return end
+    bond.waiting[n] = nil
+    local ok = word == "popupobeyed"
+    local said = ns.Tokens:Names(Popups:Fill(bond, Popups:Names()[word], { popuptext = w.text }))
     ns.Bonds:Log(bond, said .. (why and (" (" .. why .. ")") or ""))
     ns.Bonds:Notice(said)
     if ok and ns.Rules:On(bond) then
@@ -138,10 +151,8 @@ function Popups:Send(bond, text, obey)
     text = Cut(Line(text), self.TEXT_MAX)
     if text == "" then return false, "the message is empty" end
     if ns.suspended then return false, "Collared is off in this " .. ns.suspended end
-    local v = ns.Bonds.peerVersion[bond.partner]
-    if v and ns.Bonds.CompareVersions(v, self.SINCE) < 0 then
-        return false, ns.Tokens:Name(bond.partner) .. " has Collared " .. v .. ", and this needs " .. self.SINCE .. " or later"
-    end
+    local old = ns.Bonds:TooOld(bond.partner, self.SINCE)
+    if old then return false, old end
     local why = ns.Bonds:Why(bond, "out")
     if why then return false, why end
     local cfg = self.CleanCfg(ns.db.options.popups.cfg)
@@ -151,13 +162,8 @@ function Popups:Send(bond, text, obey)
     if obey then
         local extra = { popuptext = text }
         msg.hint, msg.label, msg.wait = self:Fill(bond, words.popuphint, extra), self:Fill(bond, words.popuplabel, extra), cfg.wait
-        waiting[msg.n] = text
-        local id, n = bond.id, msg.n
-        -- (they went offline, or reloaded with it still waiting)
-        ns:After(cfg.wait + GRACE, function()
-            local b = ns.Bonds:Get(id)
-            if b then Outcome(b, n, false, "no answer") else waiting[n] = nil end
-        end, true)
+        bond.waiting = bond.waiting or {}
+        bond.waiting[msg.n] = { text = text, till = time() + cfg.wait + GRACE }
     end
     ns.Bonds:Send(bond, msg)
     ns.Bonds:Log(bond, words.popup .. ": \"" .. ns.Tokens:Names(text) .. "\"")
@@ -165,17 +171,53 @@ function Popups:Send(bond, text, obey)
 end
 
 ns.Bonds:OnPartner("PUR", "master", function(bond, msg)
-    Outcome(bond, tostring(msg.n), msg.ok and true or false, msg.why and tostring(msg.why) or nil)
+    Outcome(bond, tostring(msg.n), msg.ok and "popupobeyed" or "popupignored", msg.why and tostring(msg.why) or nil)
+end)
+
+-- An answer can come while I'm reloading or Collared is off here. Once I'm
+-- back, and when a message's time is up, the slave's Collared is asked.
+local asked = {}        -- [n] = when, for messages whose time is up
+local backAt            -- when to ask about everything, after being away
+local BACK = 8          -- (the group has settled by then)
+ns:Listen("LOGIN", function() backAt = GetTime() + BACK end)
+ns:Listen("SUSPEND_CHANGED", function(why) if not why then backAt = GetTime() + BACK end end)
+ns:Every(2, function()
+    if not ns.db or (backAt and GetTime() < backAt) then return end
+    local back = backAt
+    backAt = nil
+    for _, b in ipairs(ns.Bonds:List("master")) do
+        local done = {}
+        for n, w in pairs(b.waiting or {}) do
+            local late = time() > w.till
+            if late and (asked[n] and GetTime() - asked[n] > ASK or not ns.Net:InGroup(b.partner)) then
+                table.insert(done, n)
+            elseif back or (late and not asked[n]) then
+                if late then asked[n] = GetTime() end
+                ns.Bonds:Send(b, { op = "PUQ", n = n })
+            end
+        end
+        for _, n in ipairs(done) do asked[n] = nil; Outcome(b, n, "popupnoanswer") end
+    end
 end)
 -- (refused: Control.lua's handler has told the master why)
 ns.Bonds:OnPartner("NO", "master", function(bond, msg)
-    if msg.what == "message" and msg.n then waiting[tostring(msg.n)] = nil end
+    if msg.what == "message" and msg.n and bond.waiting then bond.waiting[tostring(msg.n)] = nil end
 end)
 
 ---------------------------------------------------------------------------
 -- The slave's side
 ---------------------------------------------------------------------------
 local LABEL_MAX = 90    -- what fits under the Obey button
+local answers = {}      -- [n] = what I told the master (PUR), in case it got lost
+
+local function Tell(bond, n, ok, why)
+    answers[tostring(n)] = { ok = ok, why = why }
+    ns.Bonds:Send(bond, { op = "PUR", n = n, ok = ok, why = why })
+end
+ns.Bonds:OnPartner("PUQ", "slave", function(bond, msg)
+    local a = answers[tostring(msg.n)]
+    if a then Tell(bond, msg.n, a.ok, a.why) end
+end)
 
 local function Show(text) return ns.Tokens:Names((string.gsub(text, "|", ""))) end
 
@@ -206,11 +248,11 @@ ns.Bonds:OnPartner("PUP", "slave", function(bond, msg, key)
         run = function()
             ns.HUD:HideBanner(text)
             if not ns.Bonds:Get(bond.id) then return end
-            ns.Bonds:Send(bond, { op = "PUR", n = msg.n, ok = true })
+            Tell(bond, msg.n, true)
             ns.Bonds:Log(bond, "You obeyed: \"" .. text .. "\"")
         end,
         onDrop = function(reason)
-            ns.Bonds:Send(bond, { op = "PUR", n = msg.n, why = reason })
+            Tell(bond, msg.n, nil, reason)
             ns.Bonds:Log(bond, "You didn't obey: \"" .. text .. "\" (" .. reason .. ")")
         end }, true)
 end)

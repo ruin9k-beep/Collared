@@ -39,7 +39,13 @@ dispatch, or handlers silently receive nils.
 - Orders.lua: walk/run (`bond.pace`, a standing order in the SET) and dismissing buffs.
   On Forever `ToggleRun` is protected, so an Obey item with `binding = "TOGGLERUN"`
   overrides Obey's key with the game's own binding, and an item with `macro` runs
-  `/cancelaura`. Walk or run can't be asked for on either client: see `ns.SeenPace`.
+  `/cancelaura`. On 1.12 the slave presses the game's own key. Walk or run can't be asked for on either client: see `ns.SeenPace`.
+
+- 1.12 protects the movement functions too (`Jump`, `ToggleRun`, `MoveForwardStart`...):
+  calling one from an addon, or just replacing the global, breaks the key and shows
+  "Collared has been blocked from an action only available to the Blizzard UI".
+  `ns.HookGlobal` refuses them. ClassicAPI adds `IsFalling`, so a client with it takes
+  the Forever path for jumps; test without it as well.
 
 - Mutual.lua: two people who wear each other's collars. It's two ordinary bonds, one each
   way; nothing on them says so, `Mutual:Pair(bond)` finds the other half. The main window

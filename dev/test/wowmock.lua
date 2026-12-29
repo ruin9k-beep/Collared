@@ -83,7 +83,13 @@ function methods.GetHeight(self) return self._h or 0 end
 function methods.SetSize(self, w, h) self._w, self._h = w, h end
 function methods.GetAlpha(self) return self._alpha == nil and 1 or self._alpha end
 function methods.SetAlpha(self, a) self._alpha = a end
-function methods.GetStringWidth(self) return #tostring(self._text or "") * 7 end
+-- (icons and color codes don't count as letters: an icon is as wide as two)
+function methods.GetStringWidth(self)
+    local t = tostring(self._text or "")
+    t = string.gsub(t, "|T.-|t", "##")
+    t = string.gsub(string.gsub(t, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+    return string.len(t) * 7
+end
 function methods.GetStringHeight(self) return 12 end
 function methods.CreateTexture(self) return MOCK.NewFrame("Texture") end
 function methods.CreateFontString(self) return MOCK.NewFrame("FontString") end
@@ -267,6 +273,7 @@ StaticPopupDialogs = {}
 UISpecialFrames = {}
 function StaticPopup_Show(which, ...) return nil end
 function StaticPopup_Hide() end
+function StaticPopup_Visible() return nil end
 SlashCmdList = {}
 SLASH_COLLARED1 = "/collared"
 SLASH_COLLARED2 = "/col"
@@ -282,6 +289,8 @@ function setglobal(n, v) _G[n] = v end
 -- Walking and running, and the player's own buffs
 MOCK.walking, MOCK.speed, MOCK.buffs, MOCK.sticky, MOCK.override = false, 0, {}, {}, {}
 function ToggleRun() MOCK.walking = not MOCK.walking end
+function Jump() end
+MOCK.Jump, MOCK.ToggleRun = Jump, ToggleRun
 function GetUnitSpeed() return MOCK.speed, 7, 7, 4.7 end
 local function Cancel(i) if not MOCK.sticky[MOCK.buffs[i]] then table.remove(MOCK.buffs, i) end end
 C_UnitAuras = { GetBuffDataByIndex = function(_, i) return MOCK.buffs[i] and { name = MOCK.buffs[i], spellId = i } end }
