@@ -125,6 +125,16 @@ local function TakesCollar(key, msg, pr, titles)
     end
 end
 
+-- They walk or run as ordered.
+local function KeepsPace(key, msg)
+    local p = msg.s and msg.s.pace
+    T.paceSeen = T.paceSeen or {}
+    if not p or p.mode == "free" or p.at == T.paceSeen[msg.id] then return end
+    T.paceSeen[msg.id] = p.at
+    ns:After(1, function() if T.on then Emote(key, msg.id, p.mode == "walk" and "pacewalks" or "paceruns") end end)
+    From(key, { op = "PCR", id = msg.id, mode = p.mode, ok = true }, 1)
+end
+
 local function PetAnswers(msg)
     local op, id = msg.op, msg.id
     if op == "OF" then
@@ -138,13 +148,7 @@ local function PetAnswers(msg)
     elseif op == "TUG" then
         PetFollows(nil)
     elseif op == "SET" then
-        -- they walk or run as ordered
-        local p = msg.s and msg.s.pace
-        if p and p.mode ~= "free" and p.at ~= T.petPace then
-            T.petPace = p.at
-            ns:After(1, function() if T.on then Emote(PET, PET_BOND, p.mode == "walk" and "pacewalks" or "paceruns") end end)
-            From(PET, { op = "PCR", id = id, mode = p.mode, ok = true }, 1)
-        end
+        KeepsPace(PET, msg)
     elseif op == "BQ" then
         From(PET, { op = "BL", id = id, b = ns.Copy(petBuffs) }, 0.3)
     elseif op == "BX" then
@@ -337,8 +341,8 @@ end)
 ---------------------------------------------------------------------------
 local function Told(text) ns:Print("|cffa89f8d[test] Test Mistress's Collared hears:|r " .. text) end
 
--- Your collar on Test Mistress (a mutual bond): she follows, obeys commands
--- and plays emotes; the rest of what a slave does is Test Pet's.
+-- Your collar on Test Mistress (a mutual bond): she follows, obeys commands,
+-- keeps the pace ordered and plays emotes; the rest of what a slave does is Test Pet's.
 local function MistressAnswers(msg)
     local op, id = msg.op, msg.id
     if op == "TUG" or (op == "CMD" and msg.follow) then
@@ -352,6 +356,8 @@ local function MistressAnswers(msg)
         From(MISTRESS, { op = "FR", id = id, tok = msg.tok, ok = true }, 0.8)
     elseif op == "PUP" then
         if msg.label then From(MISTRESS, { op = "PUR", id = id, n = msg.n, ok = true }, 2) end
+    elseif op == "SET" then
+        KeepsPace(MISTRESS, msg)
     elseif op == "SY" then
         From(MISTRESS, { op = "ST", id = id, worn = true }, 0.5)
     else

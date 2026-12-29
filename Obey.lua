@@ -42,7 +42,8 @@ button:SetAttribute("type", nil)
 button:Hide()
 Obey.button = button
 
-local function InCombat() return ns.InCombatLockdown() end
+-- (1.12 has no protected buttons: a fight changes nothing there)
+local function InCombat() return not ns.IS112 and ns.InCombatLockdown() end
 
 function Obey:Top() return self.queue[1] end
 -- What a click on the button does: only the key can do a "binding" item.
@@ -166,6 +167,19 @@ function Obey:Cancel(bondID, kind, why, reason)
     end
     self:UpdateButton()
 end
+
+-- A bond that ended, or a collar that came off, takes its orders with it.
+ns:Listen("BOND_CHANGED", function()
+    local changed = false
+    for i = ns.len(Obey.queue), 1, -1 do
+        local q = Obey.queue[i]
+        if q and not ns.Bonds:Active(ns.Bonds:Get(q.bond.id)) then
+            Obey:Drop(i, "the collar is off")
+            changed = true
+        end
+    end
+    if changed then Obey:UpdateButton() end
+end)
 
 function Obey:ArmFollow(bond, why, command)
     if ns.Leash:Paused(bond) then return end   -- nobody can follow right now
