@@ -307,8 +307,19 @@ end
 ---------------------------------------------------------------------------
 ns.USE_C_TIMER = false   -- Collared's own timers (an extension's C_Timer may differ)
 
--- Runs fn after the game's function name has run (hooksecurefunc).
+-- The game only takes these from its own code. Once an addon has replaced one,
+-- its key stops working and the game says the addon "has been blocked from an
+-- action only available to the Blizzard UI". Calling one does the same.
+local GAME_ONLY = { Jump = true, ToggleRun = true, ToggleAutoRun = true }
+for _, n in ipairs({ "MoveForward", "MoveBackward", "TurnLeft", "TurnRight", "StrafeLeft", "StrafeRight",
+    "PitchUp", "PitchDown", "TurnOrAction", "CameraOrSelectOrMove" }) do
+    GAME_ONLY[n .. "Start"], GAME_ONLY[n .. "Stop"] = true, true
+end
+
+-- Runs fn after the game's function name has run (hooksecurefunc). Does
+-- nothing for the functions above.
 function ns.HookGlobal(name, fn)
+    if GAME_ONLY[name] then return end
     local orig = getglobal(name)
     if type(orig) ~= "function" then return end
     setglobal(name, function(a1, a2, a3, a4, a5, a6, a7, a8, a9)
@@ -558,6 +569,36 @@ function ns.SeenPace()
     if walks >= 5 then return "walk" end
     if runs >= 3 then return "run" end
     return nil
+end
+
+-- Can SeenPace tell? If not, the slave says so by pressing Obey (Orders.lua).
+function ns.CanSeePace() return ns.EXT.superwow and UnitPosition ~= nil end
+
+-- true once for each jump, as it ends, from the height SuperWoW gives. Called
+-- about ten times a second. A jump rises 1.6 yards and comes down again in
+-- 0.8 seconds. Running over a bump rarely does both that steeply.
+local HOP, HALF = 1.2, 0.5
+local heights, peakZ, peakAt = {}, nil, nil
+function ns.SawJump()
+    local _, z
+    if ns.EXT.superwow and UnitPosition and not (UnitOnTaxi and UnitOnTaxi("player")) then
+        _, _, z = UnitPosition("player")
+    end
+    if not z then heights, peakZ = {}, nil return false end
+    local now = GetTime()
+    if peakZ and now - peakAt > HALF then peakZ = nil end
+    if peakZ and peakZ - z >= HOP then
+        heights, peakZ = {}, nil
+        return true
+    end
+    table.insert(heights, { z = z, at = now })
+    while now - heights[1].at > HALF do table.remove(heights, 1) end
+    if not peakZ or z >= peakZ then
+        for i = 1, table.getn(heights) do
+            if z - heights[i].z >= HOP then peakZ, peakAt = z, now break end
+        end
+    end
+    return false
 end
 
 -- My buffs: { { n = name, i = the game's number for it } }. 1.12 gives no
