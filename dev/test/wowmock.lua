@@ -283,6 +283,8 @@ function setglobal(n, v) _G[n] = v end
 -- Walking and running, and the player's own buffs
 MOCK.walking, MOCK.speed, MOCK.buffs, MOCK.sticky, MOCK.override = false, 0, {}, {}, {}
 function ToggleRun() MOCK.walking = not MOCK.walking end
+function Jump() end
+MOCK.Jump, MOCK.ToggleRun = Jump, ToggleRun
 function GetUnitSpeed() return MOCK.speed, 7, 7, 4.7 end
 local function Cancel(i) if not MOCK.sticky[MOCK.buffs[i]] then table.remove(MOCK.buffs, i) end end
 C_UnitAuras = { GetBuffDataByIndex = function(_, i) return MOCK.buffs[i] and { name = MOCK.buffs[i], spellId = i } end }
