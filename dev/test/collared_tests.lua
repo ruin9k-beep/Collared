@@ -524,13 +524,22 @@ T("orders: the master sees a pace order broken and kept, and favor follows", fun
     end)
 end)
 
-T("control bar: wraps when the screen is narrow", function()
+T("control bar: two rows, more when the screen is narrow", function()
     makeBond("t-bar", "master")
     ns.ControlBar:Refresh()
     local bar = named("CollaredControlBar")
-    assert_eq(bar:GetHeight(), 34, "one row")
-    UIParent:SetWidth(600); ns.ControlBar:Refresh(); UIParent:SetWidth(0)
-    assert_true(bar:GetHeight() > 34 and bar:GetWidth() <= 600, "wrapped")
+    assert_eq(bar:GetHeight(), 64, "two rows")
+    assert_true(bar:GetWidth() < 700, "narrow: " .. bar:GetWidth())
+    -- the name button fills the first row out to the width of the second
+    local first, second = 22, 22
+    for _, k in ipairs({ "who", "tug", "leash", "command", "message", "settings", "main" }) do first = first + bar.buttons[k]:GetWidth() + 4 end
+    for _, k in ipairs({ "emote", "gag", "strip", "buffs", "spank", "weights", "rules", "inspect", "take" }) do second = second + bar.buttons[k]:GetWidth() + 4 end
+    assert_eq(first, second, "rows line up")
+    assert_eq(bar:GetWidth(), second, "bar fits the rows")
+    UIParent:SetWidth(500); ns.ControlBar:Refresh(); UIParent:SetWidth(0)
+    assert_true(bar:GetHeight() > 64 and bar:GetWidth() <= 500, "wrapped")
+    ns.ControlBar:Refresh()
+    assert_eq(bar:GetHeight(), 64, "back to two rows")
     ns.db.bonds["t-bar"] = nil
 end)
 
