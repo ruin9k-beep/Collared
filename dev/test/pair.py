@@ -29,7 +29,13 @@ emotes, notices, asked, spot = {}, {}, nil, { 0, 0 }
 function ns.Emotes:Spread(msg) table.insert(emotes, msg.line) end
 function ns.Bonds:Notice(t) table.insert(notices, t) end
 function ns.Net:MyPosition() return "1", spot[1], spot[2] end
-function StaticPopup_Show(which, text, _, data) asked = { which = which, text = text, data = data } end
+-- (showing a question again answers the open one with no, as the game does)
+function StaticPopup_Show(which, text, _, data)
+    if asked then StaticPopupDialogs[which].OnCancel(asked.data, "override") end
+    asked = { which = which, text = text, data = data }
+end
+function StaticPopup_Visible() return asked end
+function answer(yes) local d = asked.data; asked = nil; if yes then d.yes() else d.no() end end
 function hear(body) ns.Net:Dispatch(body, other, "WHISPER") end
 function tick(t)
     MOCK.Now(MOCK.clock + t)
@@ -136,10 +142,12 @@ check("one side ends", b, 'has(notices, "the other collar stays on")')
 for c in (a, b): c.do("clear()")
 a.do('assert(Collared.Mutual:Make(role("master")))'); run(a, b)
 check("asked", b, 'asked and asked.which == "COLLARED_MUTUAL" and asked.text:find("Give them your collar?", 1, true)')
-b.do("asked.data.no()"); run(a, b)
+b.do("answer(false)"); run(a, b)
 check("no", a, 'has(notices, "want a mutual bond") and role("master").askBack == nil and bonds() == 1')
 a.do('assert(Collared.Mutual:Make(role("master")))'); run(a, b)
-b.do("asked.data.yes()"); run(a, b)
+a.do('assert(Collared.Mutual:Make(role("master")))'); run(a, b)
+check("asked twice", a, 'not has(notices[2] and { notices[#notices] } or {}, "want a mutual bond") and role("master").askBack')
+b.do("answer(true)"); run(a, b)
 is_mutual("asked", a, b)
 
 # both sides end at once, told once
@@ -173,7 +181,7 @@ check("older", a, 'bonds() == 1 and role("master").askBack == nil and has(notice
 a, b = new()
 pair(a, b, False)
 a.do('Collared.MainWindow:Select(role("master").id); assert(Collared.MainWindow.Bond() == role("master"))')
-a.do('Collared.Mutual:Make(role("master"))'); run(a, b); b.do("asked.data.yes()"); run(a, b)
+a.do('Collared.Mutual:Make(role("master"))'); run(a, b); b.do("answer(true)"); run(a, b)
 check("window", a, 'Collared.MainWindow.Bond() == role("master")')
 a.do('Collared.MainWindow:Select(role("slave").id)')
 check("window", a, 'Collared.MainWindow.Bond() == role("slave")')
@@ -197,8 +205,42 @@ for x, y, them in ((a, b, "Bea Birch"), (b, a, "Anna Ash")):
     x.do('clear() tick(5) SlashCmdList.COLLAREDNOTE("Hello.")'); run(a, b)
     check("message without Obey", y, 'Collared.Obey:Top() == nil and has(role("slave").log and { role("slave").log[#role("slave").log].s }, "Hello.")')
     # nobody there to answer
-    x.do('clear() tick(5) SlashCmdList.COLLAREDPOPUP("Stay.")'); x.out[:] = []; run(a, b, 80)
-    check("message lost", x, 'has(notices, "ignored your message") and #notices == 1')
+    x.do('clear() tick(5) SlashCmdList.COLLAREDPOPUP("Stay.")'); x.out[:] = []; run(a, b, 100)
+    check("message lost", x, 'has(notices, "answer your message") and #notices == 1')
+
+# the answer comes while the master is away: it's asked for again
+a, b = new()
+pair(a, b, False)
+for c in (a, b): c.do('for _, b in pairs(Collared.db.bonds) do b.mode = "plain" end tick(5) clear()')
+a.do('SlashCmdList.COLLAREDPOPUP("Kneel.")'); run(a, b)
+b.do('local q = table.remove(Collared.Obey.queue, 1); q.run()'); b.out[:] = []
+a.do('Collared:Fire("SUSPEND_CHANGED", nil, "battleground")'); run(a, b, 15)
+check("answer lost", a, 'has(notices, "obeyed your message") and next(role("master").waiting) == nil')
+
+# so is how a walk order stands
+a.do('clear() assert(Collared.Orders:Pace(role("master"), "walk"))'); run(a, b)
+b.do('tick(1) ToggleRun() local q = Collared.Obey:ClickTop(); if q then q.run() end tick(1)'); b.out[:] = []   # (1.12 without SuperWoW: and Obey)
+check("pace news lost", a, 'Collared.Orders:PaceState(role("master")) == "wait"')
+b.do('Collared.Bonds:ReportWorn(role("slave"))'); run(a, b)
+check("pace news again", a, 'Collared.Orders:PaceState(role("master")) == "ok"')
+
+# out of the group a walk order is paused, on both sides
+for c, them in ((a, "Bea Birch"), (b, "Anna Ash")):
+    c.do('inGroup = Collared.Net.InGroup; Collared.Net.InGroup = function() return false end; Collared.Net.dir["%s"] = nil; tick(1)' % them)
+check("paused", b, 'Collared.Orders:Standing() == nil and not Collared.HUD.paceBadge:IsShown()')
+check("paused", a, 'Collared.Orders:PaceLine(role("master")):find("paused", 1, true)')
+for c in (a, b): c.do('Collared.Net.InGroup = inGroup; tick(1)')
+check("on again", b, 'Collared.Orders:Standing() == role("slave") and Collared.HUD.paceBadge:IsShown()')
+
+# settings an older Collared didn't keep are sent again after its update
+b.do('local s = role("slave"); s.setBy, s.pace = "0.7.1", nil; s.synced = nil; Collared:Fire("PLAYER_SEEN", "Anna Ash", { addr = "Anna Ash" })'); run(a, b)
+check("after an update", b, 'role("slave").pace and role("slave").pace.mode == "walk" and role("slave").setBy == Collared.VERSION')
+
+# a bond that ends takes what waits for Obey with it
+a.do('tick(5) SlashCmdList.COLLAREDPOPUP("Kneel.")'); run(a, b)
+check("waits", b, 'Collared.Obey:Top().kind == "popup"')
+a.do('Collared.Bonds:End(role("master"))'); run(a, b)
+check("bond over", b, 'Collared.Obey:Top() == nil and Collared.Orders:Standing() == nil')
 
 for c in (a, b):
     check("no errors", c, 'not has(MOCK.chat, "error in")')
