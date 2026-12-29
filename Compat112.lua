@@ -308,12 +308,13 @@ end
 ns.USE_C_TIMER = false   -- Collared's own timers (an extension's C_Timer may differ)
 
 -- Runs fn after the game's function name has run (hooksecurefunc).
-function ns.HookGlobal(name, fn)
+-- always: while Collared is off here too
+function ns.HookGlobal(name, fn, always)
     local orig = getglobal(name)
     if type(orig) ~= "function" then return end
     setglobal(name, function(a1, a2, a3, a4, a5, a6, a7, a8, a9)
         local r1, r2, r3, r4 = orig(a1, a2, a3, a4, a5, a6, a7, a8, a9)
-        if not ns.suspended then fn(a1, a2, a3, a4, a5, a6, a7, a8, a9) end   -- (off here: nothing runs)
+        if always or not ns.suspended then fn(a1, a2, a3, a4, a5, a6, a7, a8, a9) end   -- (off here: nothing runs)
         return r1, r2, r3, r4
     end)
 end

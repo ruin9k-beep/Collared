@@ -13,7 +13,7 @@
 Collared = Collared or {}
 local ns = Collared
 
-ns.VERSION = ns.AddonVersion() or "0.8.3"
+ns.VERSION = ns.AddonVersion() or "0.8.4"
 ns.PROTOCOL = 1
 
 ns.COLOR = {
