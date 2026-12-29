@@ -70,6 +70,7 @@ end
 ---------------------------------------------------------------------------
 -- Pace and buffs
 ---------------------------------------------------------------------------
+function ns.CanSeePace() return true end
 -- "walk" or "run", as my character moves right now; nil when that says
 -- nothing (standing still, swimming, on a flight, a hidden speed). Walking is
 -- about a third of running speed; running backwards is about two thirds.

@@ -10,12 +10,13 @@
 --                        { mode, over = true }     another master's newer order comes first
 -- How it stands also goes with every SY and ST (pc), for news that got lost.
 -- An order is paused while the two of them aren't in one group.
--- 1.12 lets an addon switch between walking and running, so the slave's
--- Collared does it, and switches back if they change it. WoW Forever doesn't
--- (ToggleRun is protected there): the slave's Obey key becomes the game's own
--- Toggle Run/Walk key until they've pressed it (Obey.lua, "binding" items).
+-- Neither client lets an addon switch between walking and running, or call
+-- ToggleRun at all: the slave presses the key. On WoW Forever their Obey key
+-- becomes the game's own Toggle Run/Walk key until they've pressed it
+-- (Obey.lua, "binding" items). On 1.12 they press the game's key itself.
 -- No client says which of the two a character is set to: it's worked out from
--- the presses seen, and put right from how fast they move (ns.SeenPace).
+-- the presses seen (Forever) and from how fast they move (ns.SeenPace). 1.12
+-- without SuperWoW has neither, so there the slave presses Obey to say it's done.
 -- Pace is left alone in combat, on a flight and while dead.
 --
 -- Buffs: the master has the slave drop one buff, or all of them.
@@ -74,12 +75,12 @@ Orders.NAMES = {
     freenote = "You may walk or run as you like again.",
     walkonce = "You must walk now. You may change pace again afterwards.",
     runonce = "You must run now. You may change pace again afterwards.",
-    paceheld = "You were ordered to {pace}, so your pace was changed back.",
     paceok = "obeying", pacewait = "not obeyed yet", paceoff = "not obeying",
     paceover = "another master's order comes first", pacepaused = "paused until you're in a group together",
     pacelabel = "{pace} for {master}",
     pacebanner = "{master} orders you to {pace}",
     pacehint = "Press {pacekey} to {pace}.",
+    pacehintobey = "Press {pacekey} to {pace}, then press Obey.",
     pacebroke = "{slave} is {paceword} against your order.",
     buffs = "Buffs", buffsall = "Dismiss every buff", allbuffs = "every enchantment", somebuffs = "several enchantments",
     buffslist = "Their buffs:", buffsasking = "Asking for their buffs...",
@@ -97,13 +98,13 @@ Orders.NAME_ROWS = {
     { "Slave: free to choose a pace", "freenote", wide = true, g = "words" },
     { "Slave: told to walk once", "walkonce", wide = true, g = "words" },
     { "Slave: told to run once", "runonce", wide = true, g = "words" },
-    { "Slave: pace changed back (1.12)", "paceheld", wide = true, g = "words" },
     { "How a pace order is going", "paceok", "pacewait", "paceoff", g = "words" },
     { "Pace order: another master's is newer", "paceover", wide = true, g = "words" },
     { "Pace order: out of the group", "pacepaused", wide = true, g = "words" },
     { "Slave: pace order on the badge and under the Obey button", "pacelabel", wide = true, g = "words" },
     { "Slave: pace banner", "pacebanner", wide = true, g = "words" },
     { "Slave: which key to press", "pacehint", wide = true, g = "words" },
+    { "Slave: which key to press (1.12 without SuperWoW)", "pacehintobey", wide = true, g = "words" },
     { "Master: pace order broken", "pacebroke", wide = true, g = "words" },
     { "Buffs button", "buffs", g = "words" },
     { "Buffs menu: all of them", "buffsall", wide = true, g = "words" },
@@ -197,15 +198,15 @@ local TICK = 0.25
 local walking = false      -- is my character set to walk?
 local settle = 0           -- (speeds seen until then are from before the last switch)
 local wrongFor, armed = 0, nil
-local heldAt = nil         -- when they were last told their pace was changed back
 
--- The key that switches pace: Obey's while the order waits, or the game's own.
+-- The key that switches pace: Obey's while the order waits (Forever), or the
+-- game's own.
 function Orders:PaceKey()
-    local key = ns.Obey:Key() or (GetBindingKey and GetBindingKey("TOGGLERUN"))
+    local key = not ns.IS112 and ns.Obey:Key() or (GetBindingKey and GetBindingKey("TOGGLERUN"))
     return key or "your Toggle Run/Walk key"
 end
 
--- (counted while Collared is off here too, or it would have it backwards after)
+-- (Forever only; counted while Collared is off here too, or it would have it backwards after)
 ns.HookGlobal("ToggleRun", function()
     walking = not walking
     settle = GetTime() + 0.6
@@ -266,7 +267,7 @@ local function DropPaceItem()
     if PaceItem() then ns.Obey:Cancel(nil, "pace") end
 end
 
--- Forever: the slave has to press the key.
+-- The slave has to press the key.
 function Orders:ArmPace(bond)
     local id = bond.id .. ":" .. bond.pace.at
     local item = PaceItem()
@@ -274,11 +275,21 @@ function Orders:ArmPace(bond)
     DropPaceItem()
     wrongFor = 0
     local label = self:Say(bond, "pacelabel")
-    if not ns.Obey:Key() then label = label .. " (" .. self:PaceKey() .. ")" end
+    if ns.IS112 or not ns.Obey:Key() then label = label .. " (" .. self:PaceKey() .. ")" end
+    local seen = ns.CanSeePace()
+    local function Banner()
+        if ns.HUD then ns.HUD:Banner(self:Say(bond, "pacebanner"), self:Say(bond, seen and "pacehint" or "pacehintobey")) end
+    end
     -- behind everything else: a mouse click on Obey can't switch pace
-    ns.Obey:Push({ kind = "pace", bond = bond, pace = id, binding = "TOGGLERUN", label = label, expires = GetTime() + 86400,
-        click = function() if ns.HUD then ns.HUD:Banner(self:Say(bond, "pacebanner"), self:Say(bond, "pacehint")) end end })
-    if ns.HUD then ns.HUD:Banner(self:Say(bond, "pacebanner"), self:Say(bond, "pacehint")); ns.HUD:Flash() end
+    local new = { kind = "pace", bond = bond, pace = id, label = label, expires = GetTime() + 86400 }
+    if seen then
+        new.binding, new.click = "TOGGLERUN", Banner
+    else
+        new.run = function() walking = bond.pace.mode == "walk"; self:CheckPace() end
+    end
+    ns.Obey:Push(new)
+    Banner()
+    if ns.HUD then ns.HUD:Flash() end
     if armed ~= id or self:PaceState(bond) == "over" then
         armed = id
         if bond.paceDone ~= bond.pace.at then Report(bond, "wait") end
@@ -315,33 +326,23 @@ end
 local stood                -- the id of the bond whose order stood at the last look
 function Orders:CheckPace()
     if not ns.db then return end
-    local bond = self:Standing()
+    local bond, busy = self:Standing(), PaceBusy()
     if stood ~= (bond and bond.id) then
         stood = bond and bond.id
         ns.Bonds:Changed(bond)   -- (the badge follows)
     end
-    if not bond then DropPaceItem(); wrongFor = 0 return end
-    EachPace(bond.pace.mode == "walk" and "run" or "walk", Overruled)
-    if PaceBusy() then DropPaceItem(); return end
+    if bond then EachPace(bond.pace.mode == "walk" and "run" or "walk", Overruled) end
+    -- (looked at with no order too: 1.12 can't see the key press)
     local seen = ns.SeenPace()
-    if GetTime() < settle then seen = nil end
+    if busy or GetTime() < settle then seen = nil end
     if seen then walking = seen == "walk" end
+    if not bond then DropPaceItem(); wrongFor = 0 return end
+    if busy then DropPaceItem(); return end
     local p = bond.pace
     if walking == (p.mode == "walk") then
         wrongFor = 0
         DropPaceItem()
         EachPace(p.mode, Obeyed)
-        return
-    end
-    if ns.IS112 then
-        local was = walking
-        ToggleRun()   -- (the hook above notes it; the next check reports it)
-        if walking == was then walking = not was; settle = GetTime() + 0.6 end   -- (another addon took the hook's place)
-        -- not the order's first switch: they changed pace themselves
-        if bond.paceDone == p.at and (not heldAt or GetTime() - heldAt > 10) then
-            heldAt = GetTime()
-            ns.Bonds:Notice(self:Say(bond, "paceheld"))
-        end
         return
     end
     self:ArmPace(bond)

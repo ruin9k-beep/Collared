@@ -10,7 +10,9 @@
 --       binding = "TOGGLERUN"     something only one of the game's own keys
 --                                 can do: Obey's key becomes that key while
 --                                 the item is first; a mouse click can't do
---                                 it, and calls the item's click() instead
+--                                 it, and calls the item's click() instead.
+--                                 On 1.12 Obey's key stays Obey's: the slave
+--                                 presses the game's key
 --       onDrop(reason)            called if it leaves the queue undone
 --   Obey:Cancel(bondID, kind, why, reason)
 -- A command that leaves the queue without being done (it expired, the leash
@@ -55,7 +57,7 @@ end
 -- Obey's key as one of the game's own (nil: Obey's again). Not in combat.
 local boundTo, boundKey
 local function BindKey(command)
-    if not (SetOverrideBinding and ClearOverrideBindings) then return end
+    if ns.IS112 or not (SetOverrideBinding and ClearOverrideBindings) then return end
     local key = command and Obey:Key() or nil
     if not key then command = nil end
     if command == boundTo and key == boundKey then return end
