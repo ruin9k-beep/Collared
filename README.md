@@ -8,7 +8,7 @@ Open it with `/collared` or the minimap button. Both players need Collared and m
 
 - **OctoWoW Launcher** (1.12): choose *Add custom git addon* and paste `https://github.com/ruin9k-beep/Collared`. The capital C matters.
 - **WowUp**: open *Get Addons*, choose *Install from URL* and paste the same link. WoW Forever needs WowUp 2.26 or later. For 1.12, first add your `WoW.exe` in WowUp's options; it shows up as Retail.
-- **By hand**: unzip the latest release into `Interface\AddOns`.
+- **By hand**: unzip the latest release into `Interface\AddOns`. The same zip works on both clients.
 
 ## Optional addons
 
@@ -18,7 +18,8 @@ Open it with `/collared` or the minimap button. Both players need Collared and m
 
 **1.12**
 - **TurtleRP**: its names are used in emotes.
-- **SuperWoW** (recommended): accurate leash distance. Without it, distance is estimated from the zone map.
+- **SuperWoW** (recommended): accurate leash distance, and jumps and walking are noticed. Without it, distance is estimated from the zone map.
+- **[ClassicAPI](https://github.com/brues-code/ClassicAPI)**: scripts can react to landing from a fall as well as a jump, and to swimming and mounting. Without ClassicAPI or SuperWoW, landing isn't noticed.
 - **UnitXP_SP3**: exact distance to a partner you have targeted or grouped.
 
 1.12 has no TRP3, so collars there have no item and Take moves only bag items and gold.
@@ -48,7 +49,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 
 - **Leash**: set its length and tug it. Past that length, the slave is warned and their Obey key follows the master. It pauses while either side is offline, out of the group, dead, on a flight, or in a dungeon or raid (the dungeon and raid pause is optional).
 - **Commands**: Come, Sit, Kneel, Bow, Sleep, Lay down, Dance, and your own.
-- **Walk and Run** (in the Command menu): the order stands until the master changes it. On 1.12 Collared switches the slave's pace. On WoW Forever the slave has to press a key, and the master is told if they don't keep to it. The slave list shows the pace ordered, in red while it's being broken, and the slave has a badge on screen. Pace is left alone in combat. The order is paused while the two of you aren't in a group together.
+- **Walk and Run** (in the Command menu): the order stands until the master changes it. The slave has to press a key, and the master is told if they don't keep to it (on 1.12, only if the slave has SuperWoW). The slave list shows the pace ordered, in red while it's being broken, and the slave has a badge on screen. Pace is left alone in combat. The order is paused while the two of you aren't in a group together.
 - **Messages**: show the slave a message in your own words, like the one for a leash tug. It can ask them to press Obey, and you're told whether they obeyed it, ignored it or never answered. Tokens work, and you can save messages to reuse. The Message window sets how long a message stays up and how long they have to answer. Both players need 0.8.3 or later.
 - **Forced emotes**: `/dance`, `/beg`, `/cry` and so on, optionally aimed at the master.
 - **Gag**: muffled, "mmph" or blocked, on the channels the master picks. Text marked `((`, `))` or `OOC:` gets through.
@@ -63,7 +64,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 
 ## Obey
 
-WoW doesn't let an addon follow a player or accept a trade without a keypress, and on WoW Forever it can't switch between walking and running. A master's message can ask for one too. When one is waiting, a banner appears and the slave presses **Obey**, either the on-screen button or a key set in Options. Walking and running need the key: while that order waits, the Obey key works as the game's own Toggle Run/Walk key. If nothing is waiting, Obey follows the nearest master holding the slave's leash, or the nearest master if nobody is.
+WoW doesn't let an addon follow a player or accept a trade without a keypress, and it can't switch between walking and running. A master's message can ask for one too. When one is waiting, a banner appears and the slave presses **Obey**, either the on-screen button or a key set in Options. Walking and running need a key: on WoW Forever, the Obey key works as the game's own Toggle Run/Walk key while that order waits. On 1.12 the slave presses the Toggle Run/Walk key, and without SuperWoW also presses Obey to confirm. If nothing is waiting, Obey follows the nearest master holding the slave's leash, or the nearest master if nobody is.
 
 ## Customizing
 

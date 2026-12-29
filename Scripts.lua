@@ -164,15 +164,12 @@ ns:Every(0.1, function()
         if t > 0.35 then Scripts:Run("LAND"); ns:Fire("LANDED") end
     end
 end)
--- 1.12 has no IsFalling: a jump is seen from the jump key, and it lands
--- about two thirds of a second later (falls off ledges aren't seen there)
-if not IsFalling then
-    local lastJump = 0
-    ns.HookGlobal("Jump", function()
-        local now = GetTime()
-        if now - lastJump < 0.8 or (IsSwimming and IsSwimming()) then return end
-        lastJump = now
-        ns:After(0.65, function() if ns.db then Scripts:Run("LAND"); ns:Fire("LANDED") end end)
+-- 1.12 has no IsFalling unless ClassicAPI adds it. SuperWoW's height shows
+-- jumps there (falls off ledges aren't seen). With neither, nothing is seen:
+-- the Jump function can't be hooked (ns.HookGlobal in Compat112.lua).
+if not IsFalling and ns.SawJump then
+    ns:Every(0.1, function()
+        if ns.db and ns.SawJump() then Scripts:Run("LAND"); ns:Fire("LANDED") end
     end)
 end
 
