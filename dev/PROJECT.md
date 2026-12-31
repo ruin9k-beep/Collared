@@ -19,17 +19,12 @@ crashed the WoWF Options UI). Compatibility shims live in `Compat112.lua`
 dev/         everything else; the game and the release zip ignore it
 dev/refs/    third-party reference sources, read-only, not part of the build
   totalRP3/              Total RP 3 3.5.5
-  totalRP3_Data/         TRP3 data pack
   totalRP3_Extended/     TRP3_Extended 2.3.7
-  totalRP3_Extended_ImpExport/
-  totalRP3_Extended_Tools/
-  TurtleRP-main/         TurtleRP (master branch snapshot)
-  TurtleRP-2.0.3/        TurtleRP 2.0.3 release
 dev/docs/    audits and notes
 ```
 
-TurtleRP is reference-only for now — Collared has no code references to it yet.
-It may matter later for RP context on Turtle WoW (e.g., species/gender conventions).
+`dev/test/trp3.py` loads both, so they have to stay for the tests and the release build.
+Don't commit copies of TurtleRP: it has no license. Its source is at https://github.com/bratmage/TurtleRP.
 
 ## TRP3 integration
 
