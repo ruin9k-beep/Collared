@@ -115,3 +115,8 @@ Collared turns itself off in battlegrounds and arenas because the game blocks ad
 - `/cnote <text>`: the same, without asking for Obey.
 
 Both work in macros.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for noncommercial purposes. Selling it is not allowed.
+The third-party addons in `dev/refs` stay under their own terms: see [dev/refs/THIRD-PARTY.md](dev/refs/THIRD-PARTY.md).
