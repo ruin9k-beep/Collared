@@ -12,6 +12,9 @@
 -- A word left blank uses the default. Every word is also a {token}; the
 -- preview shows a text the way it would read in chat (with you as the
 -- master, your slave title as the slave, and nothing held).
+--
+-- EmotesWindow.lua is the same editor with only the emotes, changed for one
+-- bond: a blank one uses the master's text from Options > Words.
 
 local ns = Collared
 local UI = ns.UI
@@ -30,7 +33,7 @@ local function Plain(s) return (string.gsub(tostring(s or ""), "|", "||")) end
 -- The entries
 ---------------------------------------------------------------------------
 -- An entry: { group, label, hint, token, default, Get(), Set(v), Reset(),
---             changed(), emote = event (on/off), preview = "text"/"line" }
+--             changed(), emote = event, IsOn(), SetOn(on), preview = "text"/"line" }
 
 -- Emote events by what they're about (the id says).
 local EMOTE_GROUPS = {
@@ -49,7 +52,7 @@ local function EmoteGroup(id)
 end
 
 -- The game's word groups, titled with the master's own words.
-local function Groups()
+local function Groups(emotesOnly)
     local wn = ns.Weights and ns.Weights:Names(nil)
     local sn = ns.Spank and ns.Spank:Names(nil)
     local W = wn and ns.Weights.Cap(wn.weights) or "Weights"
@@ -83,6 +86,12 @@ local function Groups()
     table.insert(out, { id = "or.words", title = "Pace and buffs: words" })
     if ns.Mutual then table.insert(out, { id = "mu.words", title = ns.Mutual.Cap(ns.Mutual:Names().mutuals) .. ": words" }) end
     table.insert(out, { id = "pu.words", title = "Pop-up messages: words" })
+    if emotesOnly then
+        local has, list = {}, {}
+        for _, ev in ipairs(ns.Emotes.EVENTS) do has[EmoteGroup(ev.id)] = true end
+        for _, g in ipairs(out) do if has[g.id] then table.insert(list, g) end end
+        return list
+    end
     return out
 end
 
@@ -118,6 +127,7 @@ local function GameEntries(out, game, prefix, lowerToken)
                         o.names[key] = (v ~= "" and v ~= def) and v or nil
                         game:NamesChanged()
                     end,
+                    Reset = function() o.names[key] = nil; game:NamesChanged() end,
                     changed = function() return o.names[key] ~= nil end,
                 })
             end
@@ -125,24 +135,48 @@ local function GameEntries(out, game, prefix, lowerToken)
     end
 end
 
-local function Entries()
+-- bond: whose emotes these are, or nil for my defaults (and my words)
+local function Entries(bond)
     local out = {}
     local o = ns.db.options
     o.emotes = o.emotes or {}
     for _, ev in ipairs(ns.Emotes.EVENTS) do local ev = ev
+        local hint
+        if bond then hint = ev.actor == bond.role and "sent by you" or ("sent by " .. ns.Tokens:Name(bond.partner))
+        else hint = ev.actor == "master" and "sent by you as the master" or "sent by your slave" end
+        -- what a blank one uses
+        local text, on = ev.text, true
+        if bond then text, on = ns.Emotes:Default(ev.id, bond) end
+        local function Mine() return (bond and bond.emoteEdits or not bond and o.emotes or {})[ev.id] or {} end
+        local function Put(t, off)
+            if bond then ns.Emotes:Edit(bond, ev.id, t, off) return end
+            o.emotes[ev.id] = (t or off ~= nil) and { text = t, off = off } or nil
+            ns.Emotes:SettingsChanged()
+        end
         table.insert(out, {
-            group = EmoteGroup(ev.id),
-            label = ev.label, hint = ev.actor == "master" and "sent by you as the master" or "sent by your slave",
-            emote = ev, default = ev.text, preview = "line",
-            Get = function() local s = o.emotes[ev.id]; return (s and s.text) or "" end,
+            group = EmoteGroup(ev.id), label = ev.label, hint = hint,
+            emote = ev, default = text, preview = "line",
+            Get = function() return Mine().text or "" end,
             Set = function(v)
-                o.emotes[ev.id] = o.emotes[ev.id] or {}
                 v = string.gsub(v or "", "[\r\n]", "")
-                o.emotes[ev.id].text = (v ~= "" and v ~= ev.text) and v or nil
+                Put((v ~= "" and v ~= text) and v or nil, Mine().off)
             end,
-            changed = function() local s = o.emotes[ev.id]; return (s and s.text and s.text ~= "") and true or false end,
+            IsOn = function()
+                local off = Mine().off
+                if off ~= nil then return not off end
+                return on
+            end,
+            SetOn = function(v)
+                v = v and true or false
+                local off
+                if v ~= on then off = not v end
+                Put(Mine().text, off)
+            end,
+            Reset = function() Put(nil, nil) end,
+            changed = function() local m = Mine(); return (m.text and m.text ~= "") or m.off ~= nil end,
         })
     end
+    if bond then return out end
     GameEntries(out, ns.Spank, "sp", false)
     GameEntries(out, ns.Weights, "wt", true)
     GameEntries(out, ns.Rules, "ru", true)
@@ -156,7 +190,10 @@ end
 -- Preview: the text as it would read
 ---------------------------------------------------------------------------
 local SLAVE = "@SLAVE@"
-local function Context()
+local function Context(bond)
+    if bond then
+        return ns.Tokens:Context(bond, { command = "Kneel", gear = "boots", emote = "bows", ruleword = "no", buff = "Arcane Intellect" })
+    end
     local t = ns.db.titles or {}
     local ctx = { master = ns:Me(), slave = SLAVE, mastertitle = t.master, slavetitle = t.slave,
         masterPr = ns.Tokens:MyPronouns(), slavePr = ns.Tokens.PRESETS.they,
@@ -170,13 +207,13 @@ local function Context()
     return ctx
 end
 
-local function Preview(e, text)
+local function Preview(e, text, bond)
     if text == "" then text = e.default end
     if not string.find(text, "{", 1, true) and e.preview ~= "line" then return nil end
-    local ctx = Context()
+    local ctx = Context(bond)
     local out = ns.Tokens:Render(text, ctx)
     if e.preview == "line" then
-        local actor = (e.emote and e.emote.actor == "slave") and SLAVE or ctx.master
+        local actor = (e.emote and e.emote.actor == "slave") and ctx.slave or ctx.master
         out = ns.Tokens:Line(actor, out)
     end
     out = string.gsub(Plain(out), "@%[" .. SLAVE .. "%]", ns.Tokens:Mark(ctx.slavetitle or "Slave"))
@@ -186,7 +223,10 @@ end
 ---------------------------------------------------------------------------
 -- The editor
 ---------------------------------------------------------------------------
-function WE:Create(parent)
+-- bondOf: gives the bond whose emotes to edit; nil for Options > Words.
+function WE:Create(parent, bondOf)
+    local noun = bondOf and "emote" or "word"
+    local function Of() return bondOf and bondOf() or nil end
     local ed = UI:Frame(parent, 776, 700)
     ed.group, ed.search, ed.onlyChanged, ed.titles = "collar", "", false, {}
     ed.entries = {}
@@ -199,7 +239,7 @@ function WE:Create(parent)
     -- search, filter, reset
     ed.find = UI:Edit(ed, 220, 24, function(v) ed.search = Lower(Trim(v)); ed:Draw() end)
     ed.find:SetPoint("TOPLEFT", side, "TOPRIGHT", 12, 0)
-    ed.findHint = UI:Label(ed.find, "Search every word...", 11)
+    ed.findHint = UI:Label(ed.find, "Search every " .. noun .. "...", 11)
     ed.findHint:SetPoint("LEFT", 8, 0)
     ed.find:HookScript("OnTextChanged", function(self) ed.findHint:SetShown(self:GetText() == "") end)
     ed.changed = UI:Check(ed, "Only show changed", function() return ed.onlyChanged end, function(v) ed.onlyChanged = v; ed:Draw() end)
@@ -207,13 +247,13 @@ function WE:Create(parent)
     ed.reset = UI:Button(ed, "Reset group", 110, 24, function()
         local list = ed:Shown()
         if not list[1] then return end
-        ns:Confirm("Reset every word shown here to its default?", function()
-            for _, e in ipairs(list) do if e.changed() then e.Set("") end end
+        ns:Confirm("Reset every " .. noun .. " shown here to its default?", function()
+            for _, e in ipairs(list) do if e.changed() then e.Reset() end end
             ed:Refresh()
         end)
     end)
     ed.reset:SetPoint("TOPRIGHT", 0, 0)
-    ed.reset.tip = "Resets every word shown below to its default."
+    ed.reset.tip = "Resets every " .. noun .. " shown below to its default."
 
     ed.count = UI:Label(ed, "", 10)
     ed.count:SetPoint("TOPLEFT", ed.find, "BOTTOMLEFT", 2, -8)
@@ -228,7 +268,7 @@ function WE:Create(parent)
         r.label = UI:Text(r, 12, C.text); r.label:SetPoint("TOPLEFT", 10, -8); r.label:SetWordWrap(false)
         r.hint = UI:Text(r, 10, C.muted); r.hint:SetPoint("LEFT", r.label, "RIGHT", 8, 0); r.hint:SetWordWrap(false)
         r.undo = UI:Button(r, UI.ICON.undo, 22, 20, function(self)
-            if r.entry then r.entry.Set(""); ed:Refresh() end
+            if r.entry then r.entry.Reset(); ed:Refresh() end
         end)
         r.undo:SetPoint("TOPRIGHT", -6, -4)
         r.undo.tip = "Reset to default"
@@ -249,7 +289,8 @@ function WE:Create(parent)
     ed.list:SetPoint("TOPLEFT", side, "TOPRIGHT", 12, -48)
     ed.list:SetPoint("BOTTOMRIGHT", 0, 30)
 
-    ed.help = UI:Label(ed, "Leave a box blank to use the default. Your words also apply to your slaves. Click Tokens to see every {token}.", 10)
+    ed.help = UI:Label(ed, bondOf and ""
+        or "Leave a box blank to use the default. Your words apply to all your slaves. To change the emotes of one bond, click Emote text in the main window.", 10)
     ed.help:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 12, 8)
 
     -- one row
@@ -257,17 +298,18 @@ function WE:Create(parent)
         r.entry = e
         local v = e.Get()
         if not typing then
-            r.edit:SetText(v)
-            r.edit:SetCursorPosition(0)
+            -- (left alone when it's the same: I may be typing in it)
+            if r.edit:GetText() ~= v then
+                r.edit:SetText(v)
+                r.edit:SetCursorPosition(0)
+            end
             if r.edit.SetMaxLetters then r.edit:SetMaxLetters(e.max or 255) end
         end
         if e.emote then
-            local _, on = ns.Emotes:Setting(e.emote.id)
-            r.on:Show(); r.on:SetChecked(on)
+            r.on:Show(); r.on:SetChecked(e.IsOn())
             r.on:SetScript("OnClick", function(self)
-                local o = ns.db.options.emotes
-                o[e.emote.id] = o[e.emote.id] or {}
-                o[e.emote.id].off = (not self:GetChecked()) or nil
+                e.SetOn(self:GetChecked())
+                ed:FillRow(r, e, true)
             end)
             r.label:SetPoint("TOPLEFT", 32, -8)
         else
@@ -282,7 +324,7 @@ function WE:Create(parent)
         r.mark:SetText(e.changed() and "changed" or "")
         if e.changed() then r.undo:Enable() else r.undo:Disable() end
         local text = r.edit:GetText()
-        local shown = Preview(e, text)
+        local shown = Preview(e, text, Of())
         if shown then
             r.under:SetText("|cff8a8070Preview:|r " .. shown)
         else
@@ -314,15 +356,15 @@ function WE:Create(parent)
         self.list:SetItems(list)
         local n = ns.len(list)
         local where = self.search ~= "" and "found" or "in this group"
-        self.count:SetText(n == 1 and ("1 word " .. where) or (n .. " words " .. where))
+        self.count:SetText(n == 1 and ("1 " .. noun .. " " .. where) or (n .. " " .. noun .. "s " .. where))
         for _, b in ipairs(self.groupButtons) do
             UI:StyleButton(b, (self.search == "" and b.id == self.group) and "tabOn" or "tab")
         end
     end
 
     function ed:Refresh()
-        self.entries = Entries()
-        local groups = Groups()
+        self.entries = Entries(Of())
+        local groups = Groups(bondOf)
         self.titles = {}
         local changed = {}
         for _, e in ipairs(self.entries) do

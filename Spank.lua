@@ -207,7 +207,7 @@ function Spank:Hit(s, power, bond)
     local on = {}
     for v = 1, self.VARIANTS do
         local id = "ouch" .. tp.id .. v
-        local text, enabled = ns.Emotes:Setting(id)
+        local text, enabled = ns.Emotes:Setting(id, bond)
         if enabled and text ~= "" then table.insert(on, id) end
     end
     return on[1] and on[math.random(ns.len(on))] or nil, tp.portrait

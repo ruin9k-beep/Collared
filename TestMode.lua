@@ -33,7 +33,7 @@ end
 local function Emote(key, bondID, event, extra)
     local b = ns.Bonds:Get(bondID)
     if not b then return end
-    local text, on = ns.Emotes:Setting(event)
+    local text, on = ns.Emotes:Setting(event, b)
     if not on or text == "" then return end
     ns.Emotes:Show({ id = ns.NewID(), line = ns.Tokens:Line(key, ns.Tokens:Render(text, ns.Tokens:Context(b, extra))) })
 end
@@ -274,7 +274,7 @@ T.PetScript = PetScript
 
 local function PetSays(event, s)
     local b = ns.Bonds:Get(PET_BOND)
-    local text, on = ns.Emotes:Setting(event)
+    local text, on = ns.Emotes:Setting(event, b)
     if not (b and on and text ~= "") then return nil end
     local line = ns.Tokens:Line(PET, ns.Tokens:Render(text, ns.Tokens:Context(b, { placeid = s.p })))
     ns.Emotes:Show({ id = ns.NewID(), line = line })

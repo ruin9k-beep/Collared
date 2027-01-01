@@ -23,6 +23,9 @@
 --   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
 --   pace {mode, at} (the standing order to walk or run: Orders.lua)
 --   ornames, orcfg (the words and settings of the pace and buff orders)
+--   emotes (the master's default emotes: Emotes.Clean)
+-- Both also keep emoteEdits, the emotes either changed for this bond, which
+-- syncs on its own (Emotes.lua).
 
 local ns = Collared
 local Bonds = {}
@@ -30,7 +33,8 @@ ns.Bonds = Bonds
 
 Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
     "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "wtFrozen", "spnames", "spcfg",
-    "ambient", "rules", "runames", "rucfg", "pace", "ornames", "orcfg" }
+    "ambient", "rules", "runames", "rucfg", "pace", "ornames", "orcfg",
+    "emotes" }
 Bonds.SCRIPT_MAX = 120
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
@@ -89,6 +93,7 @@ function Bonds:NewSettings()
     if ns.Ambient then ns.Ambient:NewBondSettings(s) end
     if ns.Rules then ns.Rules:NewBondSettings(s) end
     if ns.Orders then ns.Orders:NewBondSettings(s) end
+    if ns.Emotes then ns.Emotes:NewBondSettings(s) end
     return s
 end
 
@@ -196,6 +201,7 @@ local function CleanSettings(s)
         out.ornames = ns.Orders.CleanNames(s.ornames)
         if type(s.orcfg) == "table" then out.orcfg = ns.Orders.CleanCfg(s.orcfg) end
     end
+    if ns.Emotes then out.emotes = ns.Emotes.Clean(s.emotes) end
     return out
 end
 Bonds.CleanSettings = CleanSettings
@@ -561,7 +567,8 @@ ns:Listen("PLAYER_SEEN", function(key, e)
             if not b.synced or GetTime() - b.synced > 120 then
                 b.synced = GetTime()
                 Bonds:Send(b, { op = "SY", rev = Rev(b), role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status,
-                    trp3 = b.role == "slave" and HasTRP3() or nil, pc = ns.Orders:PaceNews(b) })
+                    trp3 = b.role == "slave" and HasTRP3() or nil, pc = ns.Orders:PaceNews(b),
+                    em = ns.Emotes:Sum(b) })
             end
         end
     end
@@ -588,7 +595,10 @@ ns.Net:On("SY", function(msg, key, addr)
     else
         Bonds:ReportWorn(bond)
     end
+    ns.Emotes:Compare(bond, msg.em)
 end)
+
+Bonds:OnPartner("EM", nil, function(bond, msg, key) ns.Emotes:Hear(bond, msg, key) end)
 
 Bonds:OnPartner("UNK", nil, function(bond, msg, key, addr)
     if bond.status ~= "active" then return end

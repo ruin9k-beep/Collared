@@ -170,6 +170,10 @@ local function Build()
     d.l5 = UI:Text(d, 12, { 0.72, 0.68, 0.60 }); d.l5:SetPoint("TOPLEFT", d.l4, "BOTTOMLEFT", 0, -5)
     for _, l in ipairs({ d.l1, d.l2, d.l3, d.l4, d.l5 }) do l:SetWidth(380) end
 
+    d.emotes = UI:Button(d, "Emote text", 90, 24, function() local b = W.Bond(); if b then A.EmoteText(b) end end)
+    d.emotes:SetPoint("TOPRIGHT", 0, 0)
+    d.emotes.tip = "Change the emotes the two of you send. Both of you can edit them."
+
     -- a mutual bond: which of the two collars is shown
     d.sides = {}
     for i, role in ipairs({ "master", "slave" }) do local role = role
@@ -341,6 +345,7 @@ local function RefreshDetail(bond)
     if pace and ns.Orders:PaceShown(bond) == "broke" then pace = "|cfff2a898" .. pace .. "|r" end
     d.l5:SetText(pace and ("Pace: |cffece5d6" .. pace .. "|r") or "")
     local offered = bond.status == "offered"
+    d.emotes:SetShown(not offered)
     d.offer:SetShown(offered); d.log:SetShown(not offered)
     if offered then
         d.l1:SetText("Offered as " .. st .. ", with you as " .. mt)
