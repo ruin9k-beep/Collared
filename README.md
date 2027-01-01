@@ -33,6 +33,7 @@ Open it with `/collared` or the minimap button. Both players need Collared and m
 - A bond stays when one of you leaves the group. Commands, the leash and emotes don't reach the other person until you're grouped again; changes to the bond's settings are sent then.
 - A TRP3 collar goes into the slave's TRP3 inventory. The master chooses whether it has to be equipped or can be carried. If the slave takes it off, the master's orders stop working.
 - The master can change titles, collar, leash, gag, commands and scripts later in Bond settings.
+- To change the collar's item, pick one from the Item list there and click Save. The list has the default collar, the items you made in TRP3 Extended and the ones in your TRP3 inventory. The new item takes the old one's slot in the slave's inventory.
 
 ## Mutual bonds
 

@@ -395,8 +395,12 @@ function S:Save()
     if changes.titles then
         table.insert(notes, "Your titles are now " .. (work.titles.master or "?") .. " and " .. (work.titles.slave or "?") .. ".")
     end
+    if changes.item or changes.mode then
+        table.insert(notes, work.mode ~= "item" and "Your collar is now plain, with no item."
+            or "Your collar is now " .. (work.item and work.item.custom and work.item.name or "the Leather Collar") .. ".")
+    end
     local other = false
-    for k in pairs(changes) do if k ~= "titles" then other = true end end
+    for k in pairs(changes) do if k ~= "titles" and k ~= "item" and k ~= "mode" then other = true end end
     if other then table.insert(notes, "Your collar's settings were changed.") end
     ns.Bonds:Update(bond, changes, table.concat(notes, " "), "You changed the bond's settings.")
     f:Hide()
