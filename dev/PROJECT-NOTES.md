@@ -56,7 +56,8 @@ dispatch, or handlers silently receive nils.
   way; nothing on them says so, `Mutual:Pair(bond)` finds the other half. The main window
   shows a pair once, on its own tab. The words are each player's own (`Mutual:Names()`
   takes no bond and nothing is sent). An offer with `re` is put on without asking, but only
-  while the bond it names has `askBack` set.
+  while the bond it names has `askBack` set. The wearer can open Bond settings too: the
+  changes go to the master as `BE`, who applies them like their own (`SET`) and answers `BK`.
 
 - Popups.lua: messages in the master's own words (`PUP`, answered with `PUR`). Tokens and
   words are filled in on the master's side and the timings travel with each message, so

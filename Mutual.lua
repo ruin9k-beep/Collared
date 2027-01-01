@@ -13,6 +13,10 @@
 -- From a bond that goes one way:
 --   master -> slave  MQ {}                   offer me yours too?
 --   slave -> master  OF { ..., re = id } or  MD {} (no)
+-- Either of them can change the settings of both collars. The master's copy is
+-- the one that counts, so a change to the collar I wear goes through them:
+--   slave -> master  BE { n, s = changes }   change these settings
+--   master -> slave  SET (Bonds.lua), then BK { n, why }  done, or why not
 -- bond.askBack (on the master's side) is set while the master is waiting
 -- for a collar in return: only then is an offer with re put on unasked.
 
@@ -21,6 +25,7 @@ local Mutual = {}
 ns.Mutual = Mutual
 
 Mutual.SINCE = "0.8.2"   -- older versions don't know mu, re and MQ
+Mutual.EDIT_SINCE = "0.8.7"   -- or BE
 
 ---------------------------------------------------------------------------
 -- Words: my own (Options > Words), each a token too. Each player sees their
@@ -31,7 +36,7 @@ Mutual.NAMES = {
     mutualgiven = "The collar you gave", mutualworn = "The collar you wear",
     mutualmake = "Make mutual",
     mutualoffer = "Offer a {mutual}",
-    mutualofferhint = "They put their collar on you at the same time. Each of you controls the settings of the collar you gave.",
+    mutualofferhint = "They put their collar on you at the same time. Either of you can change the settings of both collars.",
     mutualoffered = "A {mutual} is offered",
     mutualaccept = "Accepting also puts your collar on {master}, so you can do all of this to {masterhim} too.",
     mutualask = "{other} asks to wear your collar too, which makes this a {mutual}. Give {otherhim} your collar?",
@@ -226,6 +231,68 @@ ns.Bonds:OnPartner("MD", "master", function(bond, msg, key)
     if not bond.askBack then return end
     bond.askBack = nil
     ns.Bonds:Notice(Mutual:Text("mutualno", key))
+end)
+
+---------------------------------------------------------------------------
+-- Changing the collar I wear
+---------------------------------------------------------------------------
+-- What its wearer can change: all that Bond settings shows.
+Mutual.EDITABLE = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash", "gag",
+    "scripts", "commands", "ambient", "rules" }
+local EDIT_WAIT = 45   -- seconds for an answer (long scripts take a while to send)
+local edits = {}       -- [n] = { id = bond id, done = fn(ok, why) }
+
+-- Why I can't change this collar right now, or nil when I can.
+function Mutual:WhyNotEdit(bond)
+    local name = ns.Tokens:Name(bond.partner)
+    if not self:Pair(bond) then return "you don't have a " .. self:Names().mutual .. " with " .. name end
+    if not (ns.Net:InGroup(bond.partner) and ns.Net:Online(bond.partner)) then return name .. " isn't online in your party or raid" end
+    return ns.Bonds:TooOld(bond.partner, self.EDIT_SINCE)
+end
+
+-- Sends changes to the settings of the collar I wear. done(ok, why) is called
+-- once they're saved on both sides, or weren't.
+function Mutual:EditWorn(bond, changes, done)
+    local why = self:WhyNotEdit(bond)
+    if why then return done(false, why) end
+    local n = ns.NewID()
+    edits[n] = { id = bond.id, done = done }
+    ns.Bonds:Send(bond, { op = "BE", n = n, s = changes })
+    ns:After(EDIT_WAIT, function()
+        if not edits[n] then return end
+        edits[n] = nil
+        done(false, ns.Tokens:Name(bond.partner) .. "'s Collared didn't answer")
+    end)
+end
+
+ns.Bonds:OnPartner("BE", "master", function(bond, msg, key)
+    if not Mutual:Pair(bond) then
+        ns.Bonds:Send(bond, { op = "BK", n = msg.n, why = "your bond isn't mutual" })
+        return
+    end
+    local clean = ns.Bonds.CleanSettings(msg.s) or {}
+    local changes = {}
+    for _, k in ipairs(Mutual.EDITABLE) do
+        if type(msg.s) == "table" and msg.s[k] ~= nil then changes[k] = clean[k] end
+    end
+    -- clipping the leash and fitting the gag are orders, not settings
+    for _, k in ipairs({ "leash", "gag" }) do
+        if changes[k] then changes[k].on = bond[k] and bond[k].on or false end
+    end
+    if next(changes) then
+        local text = ns.Tokens:Name(key) .. " changed the settings of the collar you gave them."
+        ns.Bonds:Update(bond, changes, nil, text)
+        ns.Bonds:Notice(text)
+    end
+    ns.Bonds:Send(bond, { op = "BK", n = msg.n })
+end)
+
+ns.Bonds:OnPartner("BK", "slave", function(bond, msg)
+    local e = msg.n and edits[msg.n]
+    if not e or e.id ~= bond.id then return end
+    edits[msg.n] = nil
+    if not msg.why then ns.Bonds:Log(bond, "You changed the settings of the collar you wear.") end
+    e.done(not msg.why, msg.why and tostring(msg.why))
 end)
 
 ---------------------------------------------------------------------------

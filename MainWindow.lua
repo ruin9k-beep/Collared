@@ -236,6 +236,7 @@ local function Build()
     s.info = UI:Text(s, 12, C.text)
     s.info:SetPoint("TOPLEFT"); s.info:SetWidth(500)
     s.note = UI:Label(s, "Most commands happen on their own. When the game needs a key press from you, such as to follow, press Obey.", 11)
+    s.note:SetWidth(520)
     s.note:SetPoint("TOPLEFT", s.info, "BOTTOMLEFT", 0, -8)
     s.remove = UI:Button(s, "Remove collar...", 150, 28, function(self)
         local b = W.Bond()
@@ -246,6 +247,10 @@ local function Build()
     s.mutual = UI:Button(s, "", 110, 28, On(A.MakeMutual))
     s.mutual:SetPoint("LEFT", s.remove, "RIGHT", 8, 0)
     s.mutual.tip = "Offer them your collar too."
+    -- (in the same place: one shows on a one-way bond, the other on a mutual one)
+    s.settings = UI:Button(s, "Bond settings", 120, 28, On(A.Settings))
+    s.settings:SetPoint("LEFT", s.remove, "RIGHT", 8, 0)
+    s.settings.tip = "Change the scripts, gag, leash, commands and other settings of the collar you wear."
 
     -- an offer still waiting for an answer
     local o = ns.CreateFrame("Frame", nil, d)
@@ -377,6 +382,7 @@ local function RefreshDetail(bond)
         d.master:Hide(); d.slave:Show()
         local s = d.slave
         s.mutual:SetLabel(words.mutualmake); s.mutual:SetShown(not mutual)
+        s.settings:SetShown(mutual)
         s.mutual:SetWidth(math.max(110, UI:TextWidth(s.mutual.label) + 24))
         local lines = {}
         if bond.gag and bond.gag.on then table.insert(lines, "|cfff2c4bbYou are gagged.|r") end

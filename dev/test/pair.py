@@ -274,6 +274,53 @@ b.do('Collared.Bonds:End(role("slave"))'); run(a, b)
 a.do("Collared.MainWindow:Refresh()")
 check("window: the half that's left", a, 'Collared.MainWindow.Bond() == role("slave") and bonds() == 1')
 
+# the wearer changes the settings of the collar they wear, in Bond settings
+SPY = """
+function open(r) local copy = Collared.Copy; local got = {}
+    Collared.Copy = function(t) local c = copy(t); table.insert(got, c); return c end
+    Collared.BondSettings:Open(role(r)); Collared.Copy = copy
+    for _, t in ipairs(got) do if type(t) == 'table' and type(t[1]) == 'table' and t[1].trigger and not scripts then scripts = t end
+        if type(t) == 'table' and type(t.master) == 'string' and t.slave and not titles then titles = t end end
+end
+win = function() for _, f in ipairs(MOCK.frames) do if f._name == 'CollaredBondSettings' then return f end end end"""
+a, b = new(); pair(a, b, True)
+for c in (a, b): c.do(SPY + ' for _, b in pairs(Collared.db.bonds) do b.mode = "plain" end tick(5) clear()')
+a.do('Collared.Leash:SetClipped(role("master"), true)'); run(a, b)
+count = b.do('return #role("slave").scripts')
+before = a.do('return Collared.Serialize(role("slave").scripts)')
+b.do('open("slave"); scripts[1].text = "my own script."; scripts[1].chance = 77; table.remove(scripts, 2)')
+check("worn: whose title is whose", b, 'win().theirTitle:GetText() == role("slave").titles.master and win().myTitle:GetText() == role("slave").titles.slave')
+b.do('titles.master = "Keeper"')
+b.do('Collared.BondSettings:Save()')
+check("worn: waits for the master", b, 'win():IsShown()')
+run(a, b)
+for c, r in ((a, "master"), (b, "slave")):
+    check("worn: saved on both sides", c, 'role("%s").scripts[1].text == "my own script." and role("%s").scripts[1].chance == 77 and #role("%s").scripts == %d' % (r, r, r, count - 1))
+    check("worn: title", c, 'role("%s").titles.master == "Keeper" and role("%s").leash.on' % (r, r))
+check("worn: closes", b, 'not win():IsShown() and role("slave").log[#role("slave").log].s:find("You changed the settings", 1, true)')
+check("worn: the master is told", a, 'has(notices, "Bea Birch changed the settings of the collar you gave them.")')
+check("worn: the other collar is as it was", a, 'Collared.Serialize(role("slave").scripts) == %r' % before)
+if a.do('return role("master").rev') != b.do('return role("slave").rev'): fails += 1; print("FAIL  worn: rev")
+# the leash and gag aren't put on or taken off this way, and nothing else gets through
+b.do('Collared.Mutual:EditWorn(role("slave"), { leash = { on = false, length = 9 }, gag = { on = true, channels = {} }, wtFrozen = true, rev = 99 }, function(ok) saved = ok end)'); run(a, b)
+check("worn: leash", a, 'role("master").leash.on and role("master").leash.length == 9 and not role("master").gag.on and not role("master").wtFrozen and role("master").rev < 99')
+check("worn: answered", b, 'saved == true')
+# no answer: the window stays, with what was typed
+b.do('scripts = nil; open("slave"); scripts[1].text = "again."; Collared.BondSettings:Save()'); b.out[:] = []; run(a, b, 50)
+check("worn: no answer", b, 'win():IsShown() and scripts[1].text == "again." and has(MOCK.chat, "didn\'t answer")')
+b.do('Collared.BondSettings:Save()'); run(a, b)
+check("worn: again", a, 'role("master").scripts[1].text == "again."')
+# not grouped
+b.do('scripts = nil; open("slave"); scripts[1].text = "alone."; keep = Collared.Net.InGroup; Collared.Net.InGroup = function() return false end; Collared.BondSettings:Save(); Collared.Net.InGroup = keep')
+check("worn: not grouped", b, 'win():IsShown() and has(MOCK.chat, "online in your party")')
+if b.out: fails += 1; print("FAIL  worn: sent while not grouped")
+# the half that's left isn't mutual: its slave can't
+a.do('Collared.Bonds:End(role("slave"))'); run(a, b)
+b.do('win():Hide(); Collared.BondSettings:Open(role("slave"))')
+check("worn: one way", b, 'not win():IsShown()')
+b.do('Collared.Bonds:Send(role("slave"), { op = "BE", n = "x", s = { tag = "nope" } })'); run(a, b)
+check("worn: one way", a, 'role("master").tag ~= "nope"')
+
 # pop-up messages, in both directions of a mutual bond
 a, b = new()
 pair(a, b, True)

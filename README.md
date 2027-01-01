@@ -41,7 +41,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 
 - **Starting one**: tick "Offer a mutual bond" when you offer a collar. Accepting puts both collars on. On a bond that goes one way, "Make mutual" asks for the collar that's missing.
 - Two players who collared each other separately have a mutual bond already.
-- Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Each player controls the settings of the collar they gave. Emote text is shared for both.
+- Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Either player can change the Bond settings and emote text of both collars. Changing the settings of the collar you wear needs the other player online in your group, and 0.8.7 or later on both sides.
 - If you're leashed to each other, one line on screen shows both leashes. When they pull taut, both players' Obey keys follow the other.
 - You can end one side and keep the other, or end both.
 - Both players need 0.8.2 or later to start one in a single step.

@@ -366,6 +366,16 @@ local function MistressAnswers(msg)
     end
 end
 
+-- Test Mistress changes a setting on her collar (sent like a real master's).
+local function MistressSets(changes, note)
+    local b = ns.Bonds:Get(MISTRESS_BOND)
+    if not b then return end
+    local s = ns.Bonds.Shared(b)
+    for k, v in pairs(changes) do s[k] = v end
+    s.rev = (b.rev or 1) + 1
+    From(MISTRESS, { op = "SET", id = MISTRESS_BOND, s = s, note = note }, 0.1)
+end
+
 local function MistressHears(msg)
     if msg.op == "OF" then
         TakesCollar(MISTRESS, msg, ns.Tokens.PRESETS.she, { master = "Mistress", slave = ns.db.titles.slave })
@@ -377,6 +387,10 @@ local function MistressHears(msg)
     if op == "CR" then Told(tostring(msg.name) .. " - " .. tostring(msg.result))
     elseif op == "FR" then Told("/" .. string.lower(tostring(msg.tok)) .. (msg.ok and " played" or (" failed: " .. tostring(msg.why))))
     elseif op == "FOL" then Told("you followed her")
+    elseif op == "BE" then
+        Told("you changed the settings of your collar")
+        MistressSets(msg.s or {})
+        From(MISTRESS, { op = "BK", id = msg.id, n = msg.n }, 0.2)
     elseif op == "NO" then Told("refused " .. tostring(msg.what) .. ": " .. tostring(msg.why))
     elseif op == "IR" then
         local n = 0
@@ -479,16 +493,6 @@ end
 ---------------------------------------------------------------------------
 -- The Test panel
 ---------------------------------------------------------------------------
--- Test Mistress changes a setting on her collar (sent like a real master's).
-local function MistressSets(changes, note)
-    local b = ns.Bonds:Get(MISTRESS_BOND)
-    if not b then return end
-    local s = ns.Bonds.Shared(b)
-    for k, v in pairs(changes) do s[k] = v end
-    s.rev = (b.rev or 1) + 1
-    From(MISTRESS, { op = "SET", id = MISTRESS_BOND, s = s, note = note }, 0.1)
-end
-
 local function Toggle(tbl, key) tbl[key] = not tbl[key] or nil; return tbl[key] end
 
 local function Menu(anchor, list)
