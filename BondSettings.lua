@@ -1,5 +1,6 @@
 -- Collared: a master's settings for one bond. Edits a copy; Save sends it to
--- the slave (privately, with a note of what changed).
+-- the slave (privately, with a note of what changed). In a mutual bond the
+-- slave can open it too: Save then goes through the master (Mutual:EditWorn).
 
 local ns = Collared
 local UI = ns.UI
@@ -8,10 +9,14 @@ local S = {}
 ns.BondSettings = S
 
 local f, bond, work, opened
+local saving   -- the work that's waiting for the master's answer (the collar I wear)
 
 local COLORS = { "8a5a2b", "1c1c1c", "7a1f2a", "c0c4c8", "2b4a7a", "5a2b6a" }
 
 local function Changed(a, b) return ns.Serialize(a) ~= ns.Serialize(b) end
+
+-- The partner's role in the bond shown.
+function S.Other() return bond.role == "master" and "slave" or "master" end
 
 -- Which game a script (or trigger) belongs to: "collar", "spank",
 -- "weights", "ambient" or "rules".
@@ -130,10 +135,10 @@ local function Build()
     local t = UI:Section(left, "Titles")
     t:SetPoint("TOPLEFT"); t:SetPoint("RIGHT", left, "RIGHT"); t:SetHeight(70)
     local l1 = UI:Label(t, "Your title", 11); l1:SetPoint("TOPLEFT", 10, -26)
-    f.myTitle = UI:Edit(t, 195, 22, function(v) work.titles.master = v end); f.myTitle:SetPoint("TOPLEFT", 10, -38)
+    f.myTitle = UI:Edit(t, 195, 22, function(v) work.titles[bond.role] = v end); f.myTitle:SetPoint("TOPLEFT", 10, -38)
     f.myTitle:SetMaxLetters(24)
     local l2 = UI:Label(t, "Their title", 11); l2:SetPoint("TOPLEFT", 220, -26)
-    f.theirTitle = UI:Edit(t, 195, 22, function(v) work.titles.slave = v end); f.theirTitle:SetPoint("TOPLEFT", 220, -38)
+    f.theirTitle = UI:Edit(t, 195, 22, function(v) work.titles[S.Other()] = v end); f.theirTitle:SetPoint("TOPLEFT", 220, -38)
     f.theirTitle:SetMaxLetters(24)
 
     -- Collar
@@ -183,6 +188,7 @@ local function Build()
 
     -- Custom commands
     local cc = UI:Section(left, "Your own commands")
+    f.cmdHead = cc.head
     cc:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 0, -10); cc:SetPoint("RIGHT", left, "RIGHT"); cc:SetHeight(258)
     f.cmdList = UI:List(cc, 26, function(list)
         local r = ns.CreateFrame("Frame", nil, list); r:SetHeight(26)
@@ -193,10 +199,10 @@ local function Build()
     end, function(r, cmd, i)
         r.name:SetText(cmd.name or "")
         r.name:SetScript("OnTextChanged", function(self, user) if user then cmd.name = self:GetText() end end)
-        r.emote:SetLabel((cmd.follow and "follows" or (cmd.emote and ("/" .. string.lower(cmd.emote)) or "no action")) .. " " .. UI.ICON.down)
+        r.emote:SetLabel((cmd.follow and (bond.role == "slave" and "you follow" or "follows") or (cmd.emote and ("/" .. string.lower(cmd.emote)) or "no action")) .. " " .. UI.ICON.down)
         r.emote:SetScript("OnClick", function(self)
             local items = { { label = "No action", fn = function() cmd.emote, cmd.follow = nil, nil; S:Refresh() end },
-                { label = "Follow me", fn = function() cmd.emote, cmd.follow = nil, true; S:Refresh() end } }
+                { label = bond.role == "slave" and "Follow them" or "Follow me", fn = function() cmd.emote, cmd.follow = nil, true; S:Refresh() end } }
             for _, e in ipairs(ns.Control.EMOTES) do local e = e
                 table.insert(items, { label = "/" .. string.lower(e[1]), fn = function() cmd.emote, cmd.follow = e[1], nil; S:Refresh() end })
             end
@@ -288,7 +294,9 @@ local function Build()
 
     -- footer
     f.endBond = UI:Button(f, "End bond", 110, 28, function(self)
-        ns.Mutual:EndMenu(self, bond, "End your bond with " .. ns.Tokens:Name(bond.partner) .. " and take back the collar?",
+        local name = ns.Tokens:Name(bond.partner)
+        ns.Mutual:EndMenu(self, bond, bond.role == "slave" and ("Remove " .. name .. "'s collar? This ends the bond.")
+            or ("End your bond with " .. name .. " and take back the collar?"),
             function() f:Hide() end)
     end, "bad")
     f.endBond:SetPoint("BOTTOMLEFT", 12, 12)
@@ -340,8 +348,14 @@ end
 
 function S:Refresh()
     if not f or not work then return end
-    f.title:SetText("Bond Settings - " .. ns.Tokens:Name(bond.partner))
-    f.myTitle:SetText(work.titles.master or ""); f.theirTitle:SetText(work.titles.slave or "")
+    -- (a mutual bond: say which of the two collars this is)
+    local words = ns.Mutual:Names()
+    f.title:SetText("Bond Settings - " .. ns.Tokens:Name(bond.partner)
+        .. (ns.Mutual:Pair(bond) and (": " .. (bond.role == "master" and words.mutualgiven or words.mutualworn)) or ""))
+    f.myTitle:SetText(work.titles[bond.role] or ""); f.theirTitle:SetText(work.titles[S.Other()] or "")
+    f.cmdHead:SetText(string.upper(bond.role == "slave" and "Commands they can give you" or "Your own commands"))
+    f.save:SetLabel(saving == work and "Saving..." or "Save")
+    if saving == work then f.save:Disable() else f.save:Enable() end
     f.mode:Refresh(); f.worn:Refresh()
     f.item:SetLabel(UI:CollarItemName(work.item) .. " " .. UI.ICON.down)
     if work.mode == "item" then f.item:Enable() else f.item:Disable() end
@@ -393,6 +407,11 @@ function S:Save()
     for _, k in ipairs(ns.Bonds.SHARED) do
         if k ~= "rev" and k ~= "group" and Changed(work[k], opened[k]) and Changed(work[k], bond[k]) then changes[k] = work[k] end
     end
+    -- the collar I wear: find out first if its master can be reached
+    if bond.role == "slave" and next(changes) then
+        local why = ns.Mutual:WhyNotEdit(bond)
+        if why then ns:Print("Your changes weren't saved: " .. why .. ".") return end
+    end
     -- a scene's emotes: the ones it changed
     for _, e in ipairs(ns.Emotes.EVENTS) do
         local v, was = work.ownEmotes[e.id] or {}, opened.ownEmotes[e.id] or {}
@@ -400,6 +419,19 @@ function S:Save()
     end
     ns:Fire("EMOTES_CHANGED", bond.id)
     if not next(changes) then f:Hide() return end
+    if bond.role == "slave" then
+        -- the window stays open until they're saved, so nothing typed is lost
+        local mine = work
+        saving = mine
+        self:Refresh()
+        ns.Mutual:EditWorn(bond, changes, function(ok, why)
+            if saving == mine then saving = nil end
+            if not ok then ns:Print("Your changes weren't saved: " .. tostring(why) .. ".") end
+            if work ~= mine then return end
+            if ok then f:Hide() else S:Refresh() end
+        end)
+        return
+    end
     if changes.titles then
         table.insert(notes, "Your titles are now " .. (work.titles.master or "?") .. " and " .. (work.titles.slave or "?") .. ".")
     end
@@ -415,7 +447,7 @@ function S:Save()
 end
 
 function S:Open(b)
-    if not b or b.role ~= "master" then return end
+    if not b or not (b.role == "master" or ns.Mutual:Pair(b)) then return end
     if not f then Build() end
     bond = b
     work = {}
