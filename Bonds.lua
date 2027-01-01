@@ -23,7 +23,8 @@
 --   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
 --   pace {mode, at} (the standing order to walk or run: Orders.lua)
 --   ornames, orcfg (the words and settings of the pace and buff orders)
---   emotes (the slave's emotes the master reworded or turned off: Emotes.Clean)
+--   emotes (the slave's emotes, where they aren't Collared's defaults: Emotes:ForSlave)
+-- The master also keeps ownEmotes: the emotes they changed for this bond.
 
 local ns = Collared
 local Bonds = {}

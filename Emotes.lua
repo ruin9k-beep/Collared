@@ -9,8 +9,10 @@
 -- Who sees it: Collared users in the sender's party or raid, within the
 -- sender's range (60 yards unless changed) when both positions are known,
 -- and the sender's partners in the group wherever they are.
--- The master's texts count on both sides: what they changed or turned off
--- among the slave's emotes is sent with the bond (bond.emotes).
+-- The master sets the emotes of a bond, their own and the slave's: for that
+-- bond (bond.ownEmotes, kept on the master's side), or else for all of them
+-- (Options > Words). What that makes of the slave's emotes is sent with the
+-- bond (bond.emotes).
 -- Players can mute emotes from collars they're not part of (Options).
 
 local ns = Collared
@@ -95,60 +97,81 @@ for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
 local MARKER = ns.IS112 and "|cffe8c66a~|r " or "|TInterface\\Icons\\INV_Jewelry_Necklace_07:12:12:0:0:64:64:5:59:5:59|t "
 Emotes.MARKER = MARKER
 
--- An emote's text, and whether it's on: my settings, except for what I send
--- as the slave of a bond, which is the master's to set. (A master on an
--- older Collared sends none: mine count then.)
+-- An emote's text, and whether it's on. As the master of a bond: what I set
+-- for it, or else my own defaults. As its slave, what I send is the
+-- master's to set (a master on an older Collared sends nothing: my
+-- defaults count then).
 function Emotes:Setting(id, bond)
     local def = self.BY_ID[id]
-    local from = ns.db.options.emotes
+    local from, own = ns.db.options.emotes, nil
     if bond and bond.role == "slave" and bond.emotes and def and def.actor == "slave" then from = bond.emotes end
+    if bond and bond.role == "master" and bond.ownEmotes then own = bond.ownEmotes[id] end
     local s = from[id]
-    local text = (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
+    local text = (own and own.text and own.text ~= "") and own.text
+        or (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
     local on = not (s and s.off)
+    if own and own.off ~= nil then on = not own.off end
     return text, on
 end
 
 ---------------------------------------------------------------------------
 -- The slave's emotes, as the master set them
 ---------------------------------------------------------------------------
--- Only what the slave sends and the master changed: { [id] = { text, off } }.
+-- Well-formed changes only: { [id] = { text, off } }. off false turns an
+-- emote on for a bond though it's off by default.
 function Emotes.Clean(t)
     if type(t) ~= "table" then return nil end
     local out = {}
     for _, e in ipairs(Emotes.EVENTS) do
-        local s = e.actor == "slave" and t[e.id]
+        local s = t[e.id]
         if type(s) == "table" then
             local text = type(s.text) == "string" and string.sub(string.gsub(s.text, "[|\r\n]", ""), 1, 255) or ""
             if text == "" then text = nil end
-            if text or s.off then out[e.id] = { text = text, off = s.off and true or nil } end
+            local off
+            if type(s.off) == "boolean" then off = s.off end
+            if text or off ~= nil then out[e.id] = { text = text, off = off } end
         end
     end
     return out
 end
 
-function Emotes:NewBondSettings(s) s.emotes = self.Clean(ns.db.options.emotes) end
+-- The slave's emotes on a bond with these changes of its own: what differs
+-- from Collared's defaults.
+function Emotes:ForSlave(own)
+    local as, out = { role = "master", ownEmotes = own }, {}
+    for _, e in ipairs(self.EVENTS) do
+        if e.actor == "slave" then
+            local text, on = self:Setting(e.id, as)
+            out[e.id] = { text = text ~= e.text and text or nil, off = not on or nil }
+        end
+    end
+    return self.Clean(out)
+end
+
+function Emotes:NewBondSettings(s) s.emotes = self:ForSlave(nil) end
 
 -- bonds from before the master's emotes were sent: mine, once
 ns:Listen("DB_READY", function()
     for _, b in pairs(ns.db.bonds) do
         if b.role == "master" and b.status == "active" and not b.test and not b.emotes then
-            b.emotes = Emotes.Clean(ns.db.options.emotes)
+            b.emotes = Emotes:ForSlave(b.ownEmotes)
             b.rev = (b.rev or 1) + 1
         end
     end
 end)
 
--- My emotes changed (Options, or an imported pack): every slave of mine gets them.
+-- My emotes changed (Options, or an imported pack): every slave of mine gets
+-- them, except where their bond has its own.
 local due
 function Emotes:SettingsChanged()
     if due then return end
     due = true
     ns:After(1.5, function()
         due = nil
-        local mine = Emotes.Clean(ns.db.options.emotes)
         for _, b in pairs(ns.db.bonds) do
-            if b.role == "master" and b.status == "active" and ns.Serialize(b.emotes or {}) ~= ns.Serialize(mine) then
-                ns.Bonds:Update(b, { emotes = mine })
+            if b.role == "master" and b.status == "active" then
+                local now = Emotes:ForSlave(b.ownEmotes)
+                if ns.Serialize(b.emotes or {}) ~= ns.Serialize(now) then ns.Bonds:Update(b, { emotes = now }) end
             end
         end
     end)

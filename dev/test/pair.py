@@ -131,6 +131,37 @@ b3.do('clear() tick(5)')
 check("emotes: off", b3, 'Collared.Emotes:Send(role("slave"), "follow") == false')
 a3.do('Collared.db.options.emotes = {}; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
 check("emotes: back to default", b3, 'Collared.Emotes:Send(role("slave"), "follow") ~= false and has(emotes, "obediently")')
+# one bond's own emotes, set in Bond settings, over the defaults
+a3.do("""Collared.db.options.emotes = { obey = { text = "default obey." }, taut = { off = true } }
+Collared.Emotes:SettingsChanged()"""); run(a3, b3, 4)
+a3.do("""local S, WE, made = Collared.BondSettings, Collared.WordsEditor, nil
+local create = WE.Create
+function WE:Create(p, for_) local ed = create(self, p, for_); if for_ then made = ed end return ed end
+S:Open(role("master")); S:ShowTab("emotes")
+assert(#made.entries == #Collared.Emotes.EVENTS)
+for _, e in ipairs(made.entries) do
+    if e.emote.id == "follow" then e.Set("trots after {master}.") end
+    if e.emote.id == "tug" then e.Set("pulls {slave} close.") end
+    if e.emote.id == "obey" then assert(e.default == "default obey.") e.SetOn(false) end
+    if e.emote.id == "taut" then assert(not e.IsOn()) e.SetOn(true) end
+end
+made:Refresh(); S:Save()"""); run(a3, b3, 4)
+check("own emotes: sent", b3, 'Collared.Emotes:Setting("follow", role("slave")) == "trots after {master}."')
+check("own emotes: turned off", b3, 'select(2, Collared.Emotes:Setting("obey", role("slave"))) == false')
+check("own emotes: turned on", b3, 'select(2, Collared.Emotes:Setting("taut", role("slave"))) == true')
+check("own emotes: the master's stay home", b3, 'role("slave").ownEmotes == nil and role("slave").emotes.tug == nil')
+check("own emotes: the master's", a3, 'Collared.Emotes:Setting("tug", role("master")) == "pulls {slave} close."')
+check("own emotes: only that bond", a3, 'Collared.Emotes:Setting("tug", { role = "master" }) == "tugs on {slave}\'s leash." and Collared.Emotes:Setting("follow") ~= "trots after {master}."')
+a3.do('Collared.db.options.emotes.follow = { text = "default follow." }; Collared.db.options.emotes.strip = { text = "default strip." }; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
+check("own emotes: over new defaults", b3, 'Collared.Emotes:Setting("follow", role("slave")) == "trots after {master}." and Collared.Emotes:Setting("strip", role("slave")) == "default strip."')
+a3.do('assert(Collared.Scenes:Save("S", role("master")))')
+check("own emotes: in a scene", a3, 'Collared.Scenes:Get("S").ownEmotes.follow.text == "trots after {master}." and Collared.Scenes:Get("S").ownEmotes.taut.off == false')
+a3.do("""local S = Collared.BondSettings; S:Open(role("master"))
+role("master").ownEmotes = nil; S:Save()""")
+check("own emotes: untouched by a plain save", a3, 'role("master").ownEmotes == nil')
+a3.do('Collared.db.options.emotes = {}; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
+check("own emotes: gone again", b3, 'not next(role("slave").emotes)')
+b3.do('Collared.db.options.emotes.follow = { text = "my own text", off = true }')
 # an updated pair: a bond without them gets the master's at login
 a3.do('role("master").emotes = nil; Collared.db.options.emotes.obey = { text = "bows." }; Collared:Fire("DB_READY")')
 check("emotes: older bond", a3, 'role("master").emotes.obey.text == "bows."')

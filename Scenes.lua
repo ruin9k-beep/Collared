@@ -1,6 +1,6 @@
 -- Collared: scenes. A scene is a named bundle of a bond's settings (the
 -- gag's channels and style, the leash, every script, the master's own
--- commands, ambient flavor and the rules) a master saves from Bond
+-- commands, ambient flavor, the rules and the bond's own emotes) a master saves from Bond
 -- settings and loads onto any bond, to change the tone quickly. Scenes are
 -- kept for the whole account (ns.global.scenes), and can be shared as
 -- text (Packs).
@@ -11,7 +11,7 @@ local ns = Collared
 local Scenes = {}
 ns.Scenes = Scenes
 
-Scenes.FIELDS = { "gag", "leash", "scripts", "commands", "ambient", "rules" }
+Scenes.FIELDS = { "gag", "leash", "scripts", "commands", "ambient", "rules", "ownEmotes" }
 Scenes.NAME_MAX = 40
 
 local function Store()
@@ -31,6 +31,7 @@ function Scenes.Clean(t)
     local c = ns.Bonds.CleanSettings(t) or {}
     local out = {}
     for _, k in ipairs(Scenes.FIELDS) do out[k] = c[k] end
+    out.ownEmotes = ns.Emotes.Clean(t.ownEmotes)
     if out.gag then out.gag.on = nil end
     if out.leash then out.leash.on = nil end
     if out.rules then out.rules.on = t.rules and t.rules.on and true or false end

@@ -175,7 +175,7 @@ local function UsedIn(tok, bond)
             Look(label .. ": " .. (t and t.label or tostring(sc.trigger)), sc.text)
         end
     end
-    for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id))) end
+    for _, e in ipairs(ns.Emotes.EVENTS) do Look("Emote: " .. e.label, (ns.Emotes:Setting(e.id, bond))) end
     for _, g in ipairs({ ns.Weights, ns.Spank, ns.Rules, ns.Orders, ns.Mutual, ns.Popups }) do
         local mine = g:MyNames() or {}
         for _, row in ipairs(g.NAME_ROWS) do

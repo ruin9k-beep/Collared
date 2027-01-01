@@ -69,9 +69,10 @@ WoW doesn't let an addon follow a player or accept a trade without a keypress, a
 ## Customizing
 
 - **Options > Weights, Spanking, Rules**: the numbers behind each game, such as tiredness rates, sting per spank and what costs favor. They apply to all your slaves.
-- **Options > Words**: reword or turn off any emote, yours and your slaves', and rename nearly anything in the games, including "weight" and "favor".
+- **Options > Words**: reword or turn off any emote, yours and your slaves', for all your bonds, and rename nearly anything in the games, including "weight" and "favor".
+- **Bond settings > Emotes**: reword, turn off or turn on any emote for that bond only. Emotes you don't change there use Options > Words.
 - **Options > Scripts**: the default scripts for new bonds. Edit one bond's scripts in Bond settings.
-- **Scenes** (Bond settings): save a bond's gag, leash, scripts, commands, ambient flavor and rules under a name, then load them on any bond.
+- **Scenes** (Bond settings): save a bond's gag, leash, scripts, commands, ambient flavor, rules and its own emotes under a name, then load them on any bond.
 - **Packs** (`/collared packs`): share scripts, words, emotes and scenes as a line of text.
 
 ### Tokens
