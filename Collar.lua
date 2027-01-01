@@ -197,6 +197,53 @@ function Collar:Equip(bond, from)
     return true
 end
 
+-- Every copy of this bond's collar that's some other item than it is now
+-- (the master picked a new one): { container, slotID, slot, worn }, worn first.
+function Collar:OldCopies(bond)
+    local want, out = self:ClassFor(bond), {}
+    Walk(API().inventory.getInventory(), 0, function(slot, container, slotID, depth)
+        if slot.vars and slot.vars[Collar.VAR] == bond.id and slot.id ~= want then
+            local n = tonumber(slotID)
+            local e = { container = container, slotID = slotID, slot = slot, worn = (depth == 0 and n and n <= 16) and true or false }
+            table.insert(out, e.worn and 1 or ns.len(out) + 1, e)
+        end
+    end)
+    return out
+end
+
+-- Swaps the bond's old collar item for the one it is now, in the same slot:
+-- a worn collar stays worn, a carried one stays carried. Returns "equipped"
+-- or "carried", nil if there's no old one, or false and why. The item's
+-- data must be here already.
+function Collar:Swap(bond)
+    local old = self:OldCopies(bond)
+    local first = old[1]
+    if not first then return nil end
+    local inv = API().inventory
+    local have = self:FindSlot(bond.id, self:ClassFor(bond))
+    if have and first.worn and not (have.depth == 0 and tonumber(have.slotID) <= 16) then
+        -- the new one is in a bag while the old one is worn (0.8.5 and
+        -- older left both): it moves to the old one's slot
+        first.container.content[first.slotID] = have.container.content[have.slotID]
+        have.container.content[have.slotID] = nil
+    elseif not have then
+        first.container.content[first.slotID] = nil
+        local ok, result = pcall(inv.addItem, first.container, self:ClassFor(bond), self:ItemData(bond), false, first.slotID)
+        if not ok or (result ~= nil and result ~= 0) then
+            first.container.content[first.slotID] = first.slot
+            return false, "TRP3 couldn't add it (" .. tostring(result) .. ")"
+        end
+    end
+    for _, e in ipairs(old) do
+        if e.container.content[e.slotID] == e.slot then e.container.content[e.slotID] = nil end
+    end
+    if inv.recomputeAllInventory then pcall(inv.recomputeAllInventory) end
+    if TRP3_Extended and TRP3_Extended.TriggerEvent and TRP3_Extended.Events then
+        pcall(TRP3_Extended.TriggerEvent, TRP3_Extended, TRP3_Extended.Events.REFRESH_BAG)
+    end
+    return self:Where(bond.id)
+end
+
 -- Item classes in my TRP3 inventory a master could pick as a collar.
 function Collar:MyItems()
     local out, seen = {}, {}
@@ -245,19 +292,76 @@ local function Report(bond, name, ok, why, code)
     end
 end
 
+local function CollarName(bond)
+    return bond.item and bond.item.custom and bond.item.name or "the Leather Collar"
+end
+
+local function HaveClass(want)
+    local ext = API().extended
+    return want == Collar.DEFAULT_ID or (ext.classExists and ext.classExists(want)) and true or false
+end
+
+-- Slave: the collar's item data is here. It takes the old collar's place,
+-- or goes on as a new one. The master hears how a swap went (CW).
+local stuck = {}   -- [bond id] = the item that couldn't be swapped in
+local function Give(bond)
+    bond.awaitingItem = nil
+    local at, why = Collar:Swap(bond)
+    if at == nil then
+        Report(bond, CollarName(bond), Collar:Equip(bond))
+        return
+    end
+    if at == "equipped" then
+        Report(bond, CollarName(bond), true)
+    elseif at then
+        ns:Print("Your collar is now " .. CollarName(bond) .. ". It's in your TRP3 inventory.")
+    else
+        stuck[bond.id] = Collar:ClassFor(bond)
+        ns:Print("Your collar couldn't be changed to " .. CollarName(bond) .. ": " .. why .. ". You keep the old one for now.")
+    end
+    ns.Bonds:Send(bond, { op = "CW", why = why })
+end
+
+-- Slave: a new item that hasn't taken the old one's place yet, because its
+-- data got lost or the master was away: asked for again, a few times.
+local asks = {}   -- [bond id] = { class, n, at }
+local function Refit(bond)
+    local want = Collar:ClassFor(bond)
+    if stuck[bond.id] == want then return end
+    if not bond.awaitingItem and not Collar:OldCopies(bond)[1] then return end
+    if HaveClass(want) then Give(bond) return end
+    local a = asks[bond.id]
+    if not a or a.class ~= want then a = { class = want, n = 0, at = -60 }; asks[bond.id] = a end
+    if a.n >= 4 or GetTime() - a.at < 60 or not ns.Net:Online(bond.partner) then return end
+    a.n, a.at = a.n + 1, GetTime()
+    bond.awaitingItem = true
+    ns.Bonds:Send(bond, { op = "CQ", class = want })
+end
+
+-- Master: the slave's collar was swapped for the item I picked, or not.
+ns.Bonds:OnPartner("CW", "master", function(bond, msg, key)
+    local name = ns.Tokens:Name(key)
+    local text = msg.why and (name .. "'s collar item couldn't be changed: " .. tostring(msg.why) .. ".")
+        or (name .. "'s collar is now " .. CollarName(bond) .. ".")
+    ns.Bonds:Log(bond, text)
+    ns.Bonds:Notice(text)
+    ns.Bonds:Changed(bond)
+end)
+
 function Collar:Provide(bond)
     if bond.role ~= "slave" or bond.mode ~= "item" then return end
     if not self:Available() then return end
     Install()
+    bond.awaitingItem, stuck[bond.id] = nil, nil
     local want = self:ClassFor(bond)
-    local api = API()
-    if want ~= Collar.DEFAULT_ID and not (api.extended.classExists and api.extended.classExists(want)) then
+    if not HaveClass(want) then
         bond.awaitingItem = true
+        asks[bond.id] = { class = want, n = 1, at = GetTime() }
         ns.Bonds:Send(bond, { op = "CQ", class = want })
         ns:Print("Getting " .. tostring(bond.item.name or "your collar") .. " from " .. ns.Tokens:Name(bond.partner) .. "...")
         return
     end
-    Report(bond, bond.item and bond.item.custom and bond.item.name or "the Leather Collar", self:Equip(bond))
+    Give(bond)
     self:Check()
 end
 
@@ -315,11 +419,10 @@ end
 
 -- Slave: keep the item's data, then wear it.
 ns.Bonds:OnPartner("CD", "slave", function(bond, msg, key, addr)
-    if not (bond.item and bond.item.class == msg.class) or type(msg.data) ~= "table" then return end
+    if bond.mode ~= "item" or Collar:ClassFor(bond) ~= msg.class or type(msg.data) ~= "table" then return end
     if not Collar:Available() then return end
     Collar:Learn(msg.class, msg.data, addr)
-    bond.awaitingItem = nil
-    Report(bond, bond.item.name, Collar:Equip(bond))
+    if bond.awaitingItem and HaveClass(msg.class) then Give(bond) end   -- (not again, if it was asked for twice)
     Collar:Check()
 end)
 
@@ -434,8 +537,8 @@ function Collar:Check()
             elseif not ready then
                 worn = bond.worn   -- TRP3 has no profile loaded: nothing to go by
             else
+                Refit(bond)
                 local where = self:Where(bond.id)
-                if where then bond.awaitingItem = nil end
                 if where == "carried" and bond.autoEquip then
                     bond.autoEquip = nil
                     if self:Equip(bond) then where = "equipped" end

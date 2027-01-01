@@ -235,6 +235,60 @@ def test_kept_weight_after_reload():
     c.eq('INV("Pet")', "1=%s,2=%s" % (WEIGHT, COLLAR))
     c.eq('TRP3_API.extended.getClass("%s").BA.NA' % WEIGHT, "Light weight")
 
+# the master picks another item for a collar that's already on
+def other(item, rev=2):
+    return 'local s = Collared.Bonds.Shared(Collared.db.bonds.b1) s.item = %s s.rev = %d IN("SET", { s = s })' % (item, rev)
+NEW = '{ class = "abc", name = "Silk Ribbon", custom = true }'
+DATA = 'IN("CD", { class = "abc", data = { TY = "IT", BA = { NA = "Silk Ribbon", IC = "x" }, MD = { V = 1 } } })'
+TOLD = '(function() local n, why = 0 for _, m in ipairs(SENT) do if m.op == "CW" then n = n + 1 why = m.why end end return n .. " " .. tostring(why) end)()'
+ASKED = '(function() local n = 0 for _, m in ipairs(SENT) do if m.op == "CQ" then n = n + 1 end end return n end)()'
+
+def test_new_item_takes_the_old_ones_slot():
+    c = pet().run(other(NEW))
+    worn(c, quiet=False)   # the old one stays on until the new one's data is here
+    c.eq('INV("Pet")', "2=" + COLLAR).run(DATA)
+    worn(c)
+    c.eq('INV("Pet")', "2=abc").eq(TOLD, "1 nil")
+    c.run(DATA).eq(TOLD, "1 nil")
+    c.run(other('{ name = "Leather Collar", custom = false }', 3))
+    worn(c)
+    c.eq('INV("Pet")', "2=" + COLLAR).eq(TOLD, "2 nil")
+    c.run('DROP("%s")' % COLLAR).eq("STATE()", "false nil")
+
+def test_new_item_stays_carried():
+    c = pet("""BOND() local i = TRP3_API.inventory.getInventory().content
+        i["17"].content["1"], i["2"] = i["2"], nil RUN(4)""").run(other(NEW) + " " + DATA)
+    c.eq("STATE()", "false carried").eq('INV("Pet")', "")
+    c.eq('TRP3_API.inventory.getInventory().content["17"].content["1"].id', "abc")
+
+def test_new_item_put_on_when_there_was_none():
+    c = pet().run('DROP("%s")' % COLLAR).run(other(NEW) + " " + DATA)
+    worn(c, quiet=False)
+
+def test_new_item_data_lost():
+    c = pet().run(other(NEW)).reload().eq(ASKED, 1).run(DATA)
+    worn(c)
+    c.eq('INV("Pet")', "2=abc")
+    c = pet().run(other(NEW) + " RUN(600)")
+    c.eq(ASKED, 4)
+
+def test_both_items_left_by_an_older_version():
+    for slot in ('i["1"]', 'i["17"].content["1"]'):
+        c = pet().run(other(NEW)).run("""local i = TRP3_API.inventory.getInventory().content
+            TRP3_API.extended.registerObject("abc", { TY = "IT", BA = { NA = "Silk Ribbon", IC = "x" } }, 0)
+            %s = { id = "abc", vars = { collaredBond = "b1" } } RUN(4)""" % slot)
+        worn(c)
+        c.eq('INV("Pet")', "1=abc" if slot == 'i["1"]' else "2=abc")
+
+def test_new_item_cant_be_added():
+    c = pet().run("local add = TRP3_API.inventory.addItem TRP3_API.inventory.addItem = function() return 1 end " + other(NEW) + " " + DATA + " RUN(30)")
+    worn(c)
+    c.eq('INV("Pet")', "2=" + COLLAR).eq(TOLD, "1 TRP3 couldn't add it (1)")
+
+def test_new_item_without_extended():
+    c = pet(extended=False).run(other(NEW))
+    c.eq("Collared.db.bonds.b1.worn", True).eq('SENT[1].op', "CW")
+
 failed = 0
 for name, fn in list(globals().items()):
     if name.startswith("test_"):

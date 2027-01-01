@@ -536,7 +536,10 @@ Bonds:OnPartner("SET", "slave", function(bond, msg, key, addr)
     local oldItem = ns.Serialize({ bond.mode, bond.item and bond.item.class or "" })
     Apply(bond, msg.s)
     if ns.Collar and oldItem ~= ns.Serialize({ bond.mode, bond.item and bond.item.class or "" }) then
-        ns.Collar:Provide(bond)   -- a new collar item: get it and put it on
+        ns.Collar:Provide(bond)   -- a new collar item: get it and swap it in
+        if bond.mode == "item" and not ns.Collar:Available() then
+            Bonds:Send(bond, { op = "CW", why = "they don't have TRP3 Extended, so their collar works without an item" })
+        end
     end
     if msg.note then
         Bonds:Log(bond, msg.note)
