@@ -40,7 +40,7 @@ In a mutual bond, two players wear each other's collars, and each is the other's
 
 - **Starting one**: tick "Offer a mutual bond" when you offer a collar. Accepting puts both collars on. On a bond that goes one way, "Make mutual" asks for the collar that's missing.
 - Two players who collared each other separately have a mutual bond already.
-- Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Each player controls the settings of the collar they gave.
+- Mutual bonds have their own tab in the main window. Two buttons there switch between the collar you gave and the collar you wear. Each player controls the settings of the collar they gave. Emote text is shared for both.
 - If you're leashed to each other, one line on screen shows both leashes. When they pull taut, both players' Obey keys follow the other.
 - You can end one side and keep the other, or end both.
 - Both players need 0.8.2 or later to start one in a single step.
@@ -69,8 +69,8 @@ WoW doesn't let an addon follow a player or accept a trade without a keypress, a
 ## Customizing
 
 - **Options > Weights, Spanking, Rules**: the numbers behind each game, such as tiredness rates, sting per spank and what costs favor. They apply to all your slaves.
-- **Options > Words**: reword or turn off any emote, yours and your slaves', for all your bonds, and rename nearly anything in the games, including "weight" and "favor".
-- **Bond settings > Emotes**: reword, turn off or turn on any emote for that bond only. Emotes you don't change there use Options > Words.
+- **Options > Words**: reword or turn off any emote, yours and your slaves', for every bond where you're the master, and rename nearly anything in the games, including "weight" and "favor".
+- **Emote text** (main window, pick a bond): either of you can reword any emote in the bond or turn it on or off, no matter who sends it. Changes sync to the other person. If you both change the same emote, the later change wins. Emotes neither of you changed use the master's Options > Words. Both players need 0.8.6 or later.
 - **Options > Scripts**: the default scripts for new bonds. Edit one bond's scripts in Bond settings.
 - **Scenes** (Bond settings): save a bond's gag, leash, scripts, commands, ambient flavor, rules and its own emotes under a name, then load them on any bond.
 - **Packs** (`/collared packs`): share scripts, words, emotes and scenes as a line of text.

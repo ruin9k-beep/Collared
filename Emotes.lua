@@ -9,9 +9,9 @@
 -- Who sees it: Collared users in the sender's party or raid, within the
 -- sender's range (60 yards unless changed) when both positions are known,
 -- and the sender's partners in the group wherever they are.
--- The master sets the emotes of a bond, their own and the slave's: for that
--- bond (bond.ownEmotes, kept on the master's side), or else for all of them
--- (Options > Words). What that makes of the slave's emotes is sent with the
+-- Both partners of a bond set its emotes, their own and each other's. What
+-- either changes is one shared set (bond.emoteEdits) that syncs both ways
+-- ("EM"). The rest are the master's defaults (Options > Words), sent with the
 -- bond (bond.emotes).
 -- Players can mute emotes from collars they're not part of (Options).
 
@@ -97,84 +97,177 @@ for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
 local MARKER = ns.IS112 and "|cffe8c66a~|r " or "|TInterface\\Icons\\INV_Jewelry_Necklace_07:12:12:0:0:64:64:5:59:5:59|t "
 Emotes.MARKER = MARKER
 
--- An emote's text, and whether it's on. As the master of a bond: what I set
--- for it, or else my own defaults. As its slave, what I send is the
--- master's to set (a master on an older Collared sends nothing: my
--- defaults count then).
-function Emotes:Setting(id, bond)
+-- An emote's text, and whether it's on, before any change made for the bond:
+-- the master's defaults, which are mine with no bond or as its master. (A
+-- master on an older Collared sends none: mine count then.)
+function Emotes:Default(id, bond)
     local def = self.BY_ID[id]
-    local from, own = ns.db.options.emotes, nil
-    if bond and bond.role == "slave" and bond.emotes and def and def.actor == "slave" then from = bond.emotes end
-    if bond and bond.role == "master" and bond.ownEmotes then own = bond.ownEmotes[id] end
+    local from = bond and bond.role == "slave" and bond.emotes or ns.db.options.emotes
     local s = from[id]
-    local text = (own and own.text and own.text ~= "") and own.text
-        or (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
-    local on = not (s and s.off)
-    if own and own.off ~= nil then on = not own.off end
+    return (s and s.text and s.text ~= "") and s.text or (def and def.text) or "", not (s and s.off)
+end
+
+-- The same, with what either partner changed for this bond.
+function Emotes:Setting(id, bond)
+    local text, on = self:Default(id, bond)
+    local e = bond and bond.emoteEdits and bond.emoteEdits[id]
+    if e then
+        if e.text and e.text ~= "" then text = e.text end
+        if e.off ~= nil then on = not e.off end
+    end
     return text, on
 end
 
 ---------------------------------------------------------------------------
--- The slave's emotes, as the master set them
+-- The master's defaults, sent with the bond
 ---------------------------------------------------------------------------
+local function CleanOne(s)
+    local text = type(s.text) == "string" and string.sub(string.gsub(s.text, "[|\r\n]", ""), 1, 255) or ""
+    if text == "" then text = nil end
+    local off
+    if type(s.off) == "boolean" then off = s.off end
+    return text, off
+end
+
 -- Well-formed changes only: { [id] = { text, off } }. off false turns an
--- emote on for a bond though it's off by default.
+-- emote on though it's off by default.
 function Emotes.Clean(t)
     if type(t) ~= "table" then return nil end
     local out = {}
     for _, e in ipairs(Emotes.EVENTS) do
-        local s = t[e.id]
-        if type(s) == "table" then
-            local text = type(s.text) == "string" and string.sub(string.gsub(s.text, "[|\r\n]", ""), 1, 255) or ""
-            if text == "" then text = nil end
-            local off
-            if type(s.off) == "boolean" then off = s.off end
+        if type(t[e.id]) == "table" then
+            local text, off = CleanOne(t[e.id])
             if text or off ~= nil then out[e.id] = { text = text, off = off } end
         end
     end
     return out
 end
 
--- The slave's emotes on a bond with these changes of its own: what differs
--- from Collared's defaults.
-function Emotes:ForSlave(own)
-    local as, out = { role = "master", ownEmotes = own }, {}
-    for _, e in ipairs(self.EVENTS) do
-        if e.actor == "slave" then
-            local text, on = self:Setting(e.id, as)
-            out[e.id] = { text = text ~= e.text and text or nil, off = not on or nil }
-        end
-    end
-    return self.Clean(out)
-end
+function Emotes:NewBondSettings(s) s.emotes = self.Clean(ns.db.options.emotes) end
 
-function Emotes:NewBondSettings(s) s.emotes = self:ForSlave(nil) end
-
--- bonds from before the master's emotes were sent: mine, once
+-- bonds from before these were sent: mine, once
 ns:Listen("DB_READY", function()
     for _, b in pairs(ns.db.bonds) do
         if b.role == "master" and b.status == "active" and not b.test and not b.emotes then
-            b.emotes = Emotes:ForSlave(b.ownEmotes)
+            b.emotes = Emotes.Clean(ns.db.options.emotes)
             b.rev = (b.rev or 1) + 1
         end
     end
 end)
 
--- My emotes changed (Options, or an imported pack): every slave of mine gets
--- them, except where their bond has its own.
+-- My defaults changed (Options, or an imported pack): every slave of mine gets them.
 local due
 function Emotes:SettingsChanged()
     if due then return end
     due = true
     ns:After(1.5, function()
         due = nil
+        local mine = Emotes.Clean(ns.db.options.emotes)
         for _, b in pairs(ns.db.bonds) do
-            if b.role == "master" and b.status == "active" then
-                local now = Emotes:ForSlave(b.ownEmotes)
-                if ns.Serialize(b.emotes or {}) ~= ns.Serialize(now) then ns.Bonds:Update(b, { emotes = now }) end
+            if b.role == "master" and b.status == "active" and ns.Serialize(b.emotes or {}) ~= ns.Serialize(mine) then
+                ns.Bonds:Update(b, { emotes = mine })
             end
         end
     end)
+end
+
+---------------------------------------------------------------------------
+-- A bond's own emotes, changed by either partner
+---------------------------------------------------------------------------
+-- bond.emoteEdits: { [id] = { text, off, n } }. n counts the changes made to
+-- the bond's emotes, so for each emote the later change wins on both sides;
+-- two made at once (the same n) go the master's way. One that's back to its
+-- default stays as a bare n, so the partner drops theirs too.
+Emotes.SINCE = "0.8.6"
+
+-- Just what's changed: { [id] = { text, off } } (a copy).
+function Emotes:Own(bond) return self.Clean(bond.emoteEdits) or {} end
+
+local function Labels(ids)
+    local out, more = {}, 0
+    for _, e in ipairs(Emotes.EVENTS) do
+        if ids[e.id] then
+            if ns.len(out) < 3 then table.insert(out, "\"" .. e.label .. "\"") else more = more + 1 end
+        end
+    end
+    return table.concat(out, ", ") .. (more > 0 and (" and " .. more .. " more") or "")
+end
+
+-- Changes one emote of a bond (text and off nil: back to its default). The
+-- partner gets it once the typing stops.
+local unsent = {}      -- [bond id] = { [emote id] = true }
+function Emotes:Edit(bond, id, text, off)
+    if not self.BY_ID[id] then return end
+    text, off = CleanOne({ text = text, off = off })
+    bond.emoteEdits = bond.emoteEdits or {}
+    local all = bond.emoteEdits
+    local was = all[id]
+    if (was and was.text) == text and (was and was.off) == off then return end
+    local n = 0
+    for _, e in pairs(all) do n = math.max(n, e.n or 0) end
+    all[id] = { text = text, off = off, n = n + 1 }
+    local waiting = unsent[bond.id] ~= nil
+    unsent[bond.id] = unsent[bond.id] or {}
+    unsent[bond.id][id] = true
+    if waiting then return end
+    ns:After(1.5, function()
+        local ids = unsent[bond.id]
+        unsent[bond.id] = nil
+        if not ids or ns.Bonds:Get(bond.id) ~= bond then return end
+        local e = {}
+        for k in pairs(ids) do e[k] = bond.emoteEdits[k] end
+        ns.Bonds:Send(bond, { op = "EM", e = e })
+        ns.Bonds:Log(bond, "You changed emotes: " .. Labels(ids) .. ".")
+    end)
+end
+
+-- One number for a bond's changes, to tell if both sides have the same.
+function Emotes:Sum(bond)
+    local sum = 0
+    for _, ev in ipairs(self.EVENTS) do
+        local e = bond.emoteEdits and bond.emoteEdits[ev.id]
+        if e then
+            local s = ev.id .. " " .. (e.n or 0) .. " " .. tostring(e.off) .. " " .. (e.text or "")
+            for i = 1, string.len(s) do sum = ns.mod(sum * 31 + string.byte(s, i), 1000000007) end
+        end
+    end
+    return sum
+end
+
+-- The partner's Sum came with their check-in (Bonds.lua). If it isn't mine,
+-- changes were made while we were apart: they get all of mine, and answer
+-- with any of theirs that are newer. (No sum: an older Collared.)
+function Emotes:Compare(bond, sum)
+    if not sum or sum == self:Sum(bond) then return end
+    ns.Bonds:Send(bond, { op = "EM", e = bond.emoteEdits or {}, ask = true })
+end
+
+-- Takes the partner's changes that are newer than mine. (Bonds.lua loads
+-- after this file, and calls it.)
+function Emotes:Hear(bond, msg, key)
+    if type(msg.e) ~= "table" then return end
+    bond.emoteEdits = bond.emoteEdits or {}
+    local all, took, newer = bond.emoteEdits, {}, {}
+    for _, ev in ipairs(self.EVENTS) do
+        local id = ev.id
+        local theirs, mine = msg.e[id], all[id]
+        local n = type(theirs) == "table" and tonumber(theirs.n) or 0
+        local my = mine and mine.n or 0
+        if n > 0 and (n > my or (n == my and bond.role == "slave")) then
+            local text, off = CleanOne(theirs)
+            if not mine or mine.text ~= text or mine.off ~= off then took[id] = true end
+            all[id] = { text = text, off = off, n = n }
+            if unsent[bond.id] then unsent[bond.id][id] = nil end
+        elseif my > 0 and (my > n or bond.role == "master") then
+            newer[id] = mine
+        end
+    end
+    if msg.ask and next(newer) then ns.Bonds:Send(bond, { op = "EM", e = newer }) end
+    if next(took) then
+        ns.Bonds:Log(bond, ns.Tokens:Name(key) .. " changed emotes: " .. Labels(took) .. ".")
+        ns:Fire("EMOTES_CHANGED", bond.id)
+        ns.Bonds:Changed(bond)
+    end
 end
 
 ---------------------------------------------------------------------------

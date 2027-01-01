@@ -123,14 +123,8 @@ local function Build()
     left:SetPoint("TOPLEFT", 12, -48); left:SetSize(430, 680)
     local right = ns.CreateFrame("Frame", nil, f)
     right:SetPoint("TOPLEFT", 456, -48); right:SetSize(430, 680)
-    -- this bond's emotes, on a tab of their own
-    f.emotes = ns.WordsEditor:Create(f, { bond = function() return bond end, own = function() return work.ownEmotes end })
-    f.emotes:SetPoint("TOPLEFT", 12, -48); f.emotes:SetSize(876, 680)
-    f.settingsTab = UI:Button(f.bar, "Settings", 90, 24, function() S:ShowTab("settings") end, "tab")
-    f.emotesTab = UI:Button(f.bar, "Emotes", 90, 24, function() S:ShowTab("emotes") end, "tab")
-    f.emotesTab:SetPoint("RIGHT", f.close, "LEFT", -10, 0)
-    f.settingsTab:SetPoint("RIGHT", f.emotesTab, "LEFT", -4, 0)
-    f.left, f.right = left, right
+    local em = UI:Button(f.bar, "Emote text...", 110, 24, function() ns.EmotesWindow:Open(bond) end)
+    em:SetPoint("RIGHT", f.close, "LEFT", -10, 0)
 
     -- Titles
     local t = UI:Section(left, "Titles")
@@ -302,7 +296,7 @@ local function Build()
     f.sceneName = UI:Edit(f, 150, 24)
     f.sceneName:SetPoint("LEFT", f.endBond, "RIGHT", 16, 0)
     f.sceneName:SetMaxLetters(ns.Scenes.NAME_MAX)
-    f.sceneName.tip = "A scene saves the gag, leash, scripts, commands, ambient settings, rules and the bond's own emotes under a name, so you can load them on any bond."
+    f.sceneName.tip = "A scene saves the gag, leash, scripts, commands, ambient settings, rules and emotes under a name, so you can load them on any bond."
     f.sceneHint = UI:Label(f.sceneName, "Scene name...", 11)
     f.sceneHint:SetPoint("LEFT", 8, 0)
     f.sceneName:HookScript("OnTextChanged", function(self) f.sceneHint:SetShown(self:GetText() == "") end)
@@ -344,18 +338,8 @@ local function Build()
     f.Refresh = function() S:Refresh() end
 end
 
-function S:ShowTab(tab)
-    f.tab = tab
-    local em = tab == "emotes"
-    f.left:SetShown(not em); f.right:SetShown(not em); f.emotes:SetShown(em)
-    UI:StyleButton(f.emotesTab, em and "tabOn" or "tab")
-    UI:StyleButton(f.settingsTab, em and "tab" or "tabOn")
-    if em then f.emotes:Refresh() end
-end
-
 function S:Refresh()
     if not f or not work then return end
-    if f.tab == "emotes" then f.emotes:Refresh() end
     f.title:SetText("Bond Settings - " .. ns.Tokens:Name(bond.partner))
     f.myTitle:SetText(work.titles.master or ""); f.theirTitle:SetText(work.titles.slave or "")
     f.mode:Refresh(); f.worn:Refresh()
@@ -409,13 +393,12 @@ function S:Save()
     for _, k in ipairs(ns.Bonds.SHARED) do
         if k ~= "rev" and k ~= "group" and Changed(work[k], opened[k]) and Changed(work[k], bond[k]) then changes[k] = work[k] end
     end
-    -- the emotes: my changes stay here, and the slave gets theirs as they come out
-    work.ownEmotes, opened.ownEmotes = ns.Emotes.Clean(work.ownEmotes), ns.Emotes.Clean(opened.ownEmotes)
-    if Changed(work.ownEmotes, opened.ownEmotes) then
-        bond.ownEmotes = ns.Copy(work.ownEmotes)
-        local theirs = ns.Emotes:ForSlave(bond.ownEmotes)
-        if Changed(theirs, bond.emotes or {}) then changes.emotes = theirs end
+    -- a scene's emotes: the ones it changed
+    for _, e in ipairs(ns.Emotes.EVENTS) do
+        local v, was = work.ownEmotes[e.id] or {}, opened.ownEmotes[e.id] or {}
+        if Changed(v, was) then ns.Emotes:Edit(bond, e.id, v.text, v.off) end
     end
+    ns:Fire("EMOTES_CHANGED", bond.id)
     if not next(changes) then f:Hide() return end
     if changes.titles then
         table.insert(notes, "Your titles are now " .. (work.titles.master or "?") .. " and " .. (work.titles.slave or "?") .. ".")
@@ -441,10 +424,9 @@ function S:Open(b)
     work.commands = work.commands or {}
     work.ambient = work.ambient or ns.Copy(ns.db.options.ambient.cfg)
     work.rules = work.rules or ns.Rules:New()
-    work.ownEmotes = ns.Copy(b.ownEmotes or {})
+    work.ownEmotes = ns.Emotes:Own(b)
     opened = ns.Copy(work)
     f.sceneName:SetText(""); f.sceneHint:Show()
-    self:ShowTab("settings")
     f:Show()
     self:Refresh()
 end

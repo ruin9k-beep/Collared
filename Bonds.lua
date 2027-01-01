@@ -23,8 +23,9 @@
 --   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
 --   pace {mode, at} (the standing order to walk or run: Orders.lua)
 --   ornames, orcfg (the words and settings of the pace and buff orders)
---   emotes (the slave's emotes, where they aren't Collared's defaults: Emotes:ForSlave)
--- The master also keeps ownEmotes: the emotes they changed for this bond.
+--   emotes (the master's default emotes: Emotes.Clean)
+-- Both also keep emoteEdits, the emotes either changed for this bond, which
+-- syncs on its own (Emotes.lua).
 
 local ns = Collared
 local Bonds = {}
@@ -563,7 +564,8 @@ ns:Listen("PLAYER_SEEN", function(key, e)
             if not b.synced or GetTime() - b.synced > 120 then
                 b.synced = GetTime()
                 Bonds:Send(b, { op = "SY", rev = Rev(b), role = b.role, worn = b.role == "slave" and b.worn or nil, status = b.status,
-                    trp3 = b.role == "slave" and HasTRP3() or nil, pc = ns.Orders:PaceNews(b) })
+                    trp3 = b.role == "slave" and HasTRP3() or nil, pc = ns.Orders:PaceNews(b),
+                    em = ns.Emotes:Sum(b) })
             end
         end
     end
@@ -590,7 +592,10 @@ ns.Net:On("SY", function(msg, key, addr)
     else
         Bonds:ReportWorn(bond)
     end
+    ns.Emotes:Compare(bond, msg.em)
 end)
+
+Bonds:OnPartner("EM", nil, function(bond, msg, key) ns.Emotes:Hear(bond, msg, key) end)
 
 Bonds:OnPartner("UNK", nil, function(bond, msg, key, addr)
     if bond.status ~= "active" then return end

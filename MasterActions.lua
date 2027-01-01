@@ -20,6 +20,7 @@ function A.ToggleGag(b) ns.Gag:Set(b, not (b.gag and b.gag.on)) end
 function A.Command(b, name) A.Try(ns.Control:Command(b, name)) end
 function A.MakeMutual(b) A.Try(ns.Mutual:Make(b)) end
 function A.Settings(b) ns.BondSettings:Open(b) end
+function A.EmoteText(b) ns.EmotesWindow:Open(b) end
 function A.Spank(b) ns.SpankWindow:Open(b) end
 function A.Weights(b) ns.WeightsWindow:Open(b) end
 function A.Message(b) ns.PopupWindow:Open(b) end

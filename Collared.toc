@@ -46,6 +46,7 @@ WeightsWindow.lua
 DressWindow.lua
 PopupWindow.lua
 WordsEditor.lua
+EmotesWindow.lua
 Options.lua
 TokensWindow.lua
 Packs.lua

@@ -25,12 +25,15 @@ dispatch, or handlers silently receive nils.
   the local character is on. `Bonds:Master(bond)` / `Bonds:Slave(bond)` are
   role-relative: `role == "master" and ns:Me() or bond.partner`.
 - Master-set customization: the master's words (`wtnames`, `spnames`, `runames`),
-  numbers (`wtcfg`, `spcfg`, `rucfg`), `wtFrozen` and the slave's emotes
-  (`emotes`, made by `Emotes:ForSlave` from Options > Words and the master-side
-  `ownEmotes` of that bond; read both with `Emotes:Setting(id, bond)`) live on the bond, travel in
+  numbers (`wtcfg`, `spcfg`, `rucfg`), `wtFrozen` and the master's
+  default emotes (`emotes`) live on the bond, travel in
   the SET (`Bonds.SHARED`) and win on the slave's side. GameKit.lua holds what the
   games share; every word in a game's `NAMES` / `NAME_ROWS` shows up as a token, in
   Options > Words and in the Tokens window by itself.
+- `bond.emoteEdits` is the one thing both partners write: per emote, the higher `n`
+  wins and a tie goes to the master. `EM` carries changes; `SY` carries a checksum
+  (`em`), and a mismatch swaps what each side is missing. Read an emote with
+  `Emotes:Setting(id, bond)`.
 - `ns:On/Listen/Fire/Every/After` is the internal event bus; `ns.Net` is the
   wire layer (op codes dispatched through `Net:On`).
 - Collared only talks to the player's party or raid: `Net:Group` for everyone in it,

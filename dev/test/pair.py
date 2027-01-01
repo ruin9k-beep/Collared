@@ -106,67 +106,90 @@ check("offer", a, 'has(notices, "You and Bea Birch now have a mutual bond.") and
 check("offer", b, 'has(notices, "You and Anna Ash now have a mutual bond.")')
 check("offer: said once", b, 'not has(emotes, "now wear each other")')
 
-# the master's emotes are the ones the slave sends, for every emote a slave has
+# emotes: the master's defaults, with no changes of the bond's own
+E = 'Collared.Emotes:Setting("%s", role("%s"))'
 a3, b3 = new()
 a3.do('Collared.db.options.emotes.obey = { text = "nods to {master}." }')
 pair(a3, b3, False)
-check("emotes: in the offer", b3, 'role("slave").emotes.obey.text == "nods to {master}."')
+check("emotes: in the offer", b3, E % ("obey", "slave") + ' == "nods to {master}."')
 b3.do('Collared.db.options.emotes.follow = { text = "my own text", off = true }')
-a3.do("""Collared.db.options.emotes = { tug = { text = "pulls." } }
-for _, e in ipairs(Collared.Emotes.EVENTS) do
-    if e.actor == "slave" then Collared.db.options.emotes[e.id] = { text = "does " .. e.id .. " for {master}." } end
-end
+a3.do("""for _, e in ipairs(Collared.Emotes.EVENTS) do Collared.db.options.emotes[e.id] = { text = "does " .. e.id .. " for {master}." } end
 Collared.Emotes:SettingsChanged()""")
 run(a3, b3, 4)
 b3.do("""clear() tick(5)
 for _, e in ipairs(Collared.Emotes.EVENTS) do
-    if e.actor == "slave" then
-        Collared.Emotes:Send(role("slave"), e.id)
-        assert(has(emotes, "does " .. e.id .. " for @[Anna Ash]."), e.id)
-    end
+    Collared.Emotes:Send(role("slave"), e.id)
+    assert(has(emotes, "does " .. e.id .. " for @[Anna Ash]."), e.id)
 end""")
-check("emotes: only the slave's are sent", b3, 'role("slave").emotes.tug == nil')
 a3.do('Collared.db.options.emotes = { follow = { off = true } }; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
 b3.do('clear() tick(5)')
 check("emotes: off", b3, 'Collared.Emotes:Send(role("slave"), "follow") == false')
 a3.do('Collared.db.options.emotes = {}; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
 check("emotes: back to default", b3, 'Collared.Emotes:Send(role("slave"), "follow") ~= false and has(emotes, "obediently")')
-# one bond's own emotes, set in Bond settings, over the defaults
-a3.do("""Collared.db.options.emotes = { obey = { text = "default obey." }, taut = { off = true } }
-Collared.Emotes:SettingsChanged()"""); run(a3, b3, 4)
-a3.do("""local S, WE, made = Collared.BondSettings, Collared.WordsEditor, nil
-local create = WE.Create
-function WE:Create(p, for_) local ed = create(self, p, for_); if for_ then made = ed end return ed end
-S:Open(role("master")); S:ShowTab("emotes")
-assert(#made.entries == #Collared.Emotes.EVENTS)
-for _, e in ipairs(made.entries) do
-    if e.emote.id == "follow" then e.Set("trots after {master}.") end
-    if e.emote.id == "tug" then e.Set("pulls {slave} close.") end
-    if e.emote.id == "obey" then assert(e.default == "default obey.") e.SetOn(false) end
-    if e.emote.id == "taut" then assert(not e.IsOn()) e.SetOn(true) end
-end
-made:Refresh(); S:Save()"""); run(a3, b3, 4)
-check("own emotes: sent", b3, 'Collared.Emotes:Setting("follow", role("slave")) == "trots after {master}."')
-check("own emotes: turned off", b3, 'select(2, Collared.Emotes:Setting("obey", role("slave"))) == false')
-check("own emotes: turned on", b3, 'select(2, Collared.Emotes:Setting("taut", role("slave"))) == true')
-check("own emotes: the master's stay home", b3, 'role("slave").ownEmotes == nil and role("slave").emotes.tug == nil')
-check("own emotes: the master's", a3, 'Collared.Emotes:Setting("tug", role("master")) == "pulls {slave} close."')
-check("own emotes: only that bond", a3, 'Collared.Emotes:Setting("tug", { role = "master" }) == "tugs on {slave}\'s leash." and Collared.Emotes:Setting("follow") ~= "trots after {master}."')
-a3.do('Collared.db.options.emotes.follow = { text = "default follow." }; Collared.db.options.emotes.strip = { text = "default strip." }; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
-check("own emotes: over new defaults", b3, 'Collared.Emotes:Setting("follow", role("slave")) == "trots after {master}." and Collared.Emotes:Setting("strip", role("slave")) == "default strip."')
-a3.do('assert(Collared.Scenes:Save("S", role("master")))')
-check("own emotes: in a scene", a3, 'Collared.Scenes:Get("S").ownEmotes.follow.text == "trots after {master}." and Collared.Scenes:Get("S").ownEmotes.taut.off == false')
-a3.do("""local S = Collared.BondSettings; S:Open(role("master"))
-role("master").ownEmotes = nil; S:Save()""")
-check("own emotes: untouched by a plain save", a3, 'role("master").ownEmotes == nil')
-a3.do('Collared.db.options.emotes = {}; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
-check("own emotes: gone again", b3, 'not next(role("slave").emotes)')
-b3.do('Collared.db.options.emotes.follow = { text = "my own text", off = true }')
-# an updated pair: a bond without them gets the master's at login
 a3.do('role("master").emotes = nil; Collared.db.options.emotes.obey = { text = "bows." }; Collared:Fire("DB_READY")')
 check("emotes: older bond", a3, 'role("master").emotes.obey.text == "bows."')
-b3.do('role("slave").emotes = nil')
-check("emotes: older master", b3, 'select(2, Collared.Emotes:Setting("follow", role("slave"))) == false')
+a3.do('Collared.Bonds:Update(role("master"), {})'); run(a3, b3)
+b3.do('keep = role("slave").emotes; role("slave").emotes = nil')
+check("emotes: older master", b3, 'select(2, ' + E % ("follow", "slave") + ') == false')
+b3.do('role("slave").emotes = keep')
+
+# either partner changes either one's emotes, in the window, and both have them
+WIN = """local WE = Collared.WordsEditor
+if not hooked then hooked = true; local create = WE.Create
+function WE:Create(p, of) local ed = create(self, p, of); if of then made = ed end return ed end end
+function entry(id) for _, e in ipairs(made.entries) do if e.emote.id == id then return e end end end"""
+def same(name, a, b, ids):
+    for i in ids:
+        x, y = (c.do("local b = role('master') or role('slave'); local t, on = Collared.Emotes:Setting('%s', b); return t .. tostring(on)" % i) for c in (a, b))
+        check(name + " same " + i, a, "true" if x == y else "false --[[%s / %s]]" % (x, y))
+    check(name + " same sum", a, 'Collared.Emotes:Sum(role("master")) == %d' % b.do('return Collared.Emotes:Sum(role("slave"))'))
+for c, r in ((a3, "master"), (b3, "slave")):
+    c.do(WIN); c.do('Collared.EmotesWindow:Open(role("%s")); assert(#made.entries == #Collared.Emotes.EVENTS)' % r)
+b3.do('entry("follow").Set("trots after {master}."); entry("tug").Set("yanks {slave} close."); entry("taut").SetOn(false)'); run(a3, b3, 4)
+check("shared: the slave's edits reach the master", a3, E % ("tug", "master") + ' == "yanks {slave} close." and not select(2, ' + E % ("taut", "master") + ')')
+check("shared: shown in the open window", a3, 'entry("follow").Get() == "trots after {master}." and entry("follow").changed()')
+check("shared: logged", a3, 'role("master").log[#role("master").log].s:find("Bea Birch changed emotes: \\"Tug\\", \\"Follows\\"", 1, true)')
+a3.do('entry("follow").Set("skips."); entry("taut").Reset()'); run(a3, b3, 4)
+check("shared: the master's edit wins when later", b3, E % ("follow", "slave") + ' == "skips." and select(2, ' + E % ("taut", "slave") + ') and not entry("taut").changed()')
+same("shared", a3, b3, ("follow", "tug", "taut", "obey"))
+check("shared: blank uses the master's default", b3, 'entry("obey").default == "bows."')
+# turned on for the bond though it's off by default
+a3.do('Collared.db.options.emotes.strip = { off = true }; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
+b3.do('assert(not entry("strip").IsOn()); entry("strip").SetOn(true)'); run(a3, b3, 4)
+same("on over off", a3, b3, ("strip",)); check("on over off", a3, 'select(2, ' + E % ("strip", "master") + ')')
+# both at once: the same emote goes the master's way, others are both kept
+a3.do('entry("obey").Set("from a"); entry("dress").Set("dress a")'); b3.do('entry("obey").Set("from b"); entry("release").Set("release b")'); run(a3, b3, 4)
+same("at once", a3, b3, ("obey", "dress", "release"))
+check("at once", b3, E % ("obey", "slave") + ' == "from a" and ' + E % ("release", "slave") + ' == "release b" and ' + E % ("dress", "slave") + ' == "dress a"')
+# apart: nothing arrives until they check in with each other
+a3.do('entry("leashon").Set("apart a"); entry("follow").Reset()'); b3.do('entry("gagon").Set("apart b")')
+for c in (a3, b3): c.do("tick(2) tick(2)"); c.out.clear()
+check("apart", b3, E % ("leashon", "slave") + ' ~= "apart a"')
+a3.do('local b = role("master"); b.synced = nil; Collared:Fire("PLAYER_SEEN", "Bea Birch", { addr = "Bea Birch" }, "WHISPER")'); run(a3, b3, 4)
+same("apart", a3, b3, ("leashon", "gagon", "follow"))
+check("apart", b3, E % ("leashon", "slave") + ' == "apart a"'); check("apart", a3, E % ("gagon", "master") + ' == "apart b"')
+# a scene holds the bond's own emotes, and loading one sends only what differs
+a3.do('assert(Collared.Scenes:Save("S", { ownEmotes = { follow = { text = "scene." }, leashon = { text = "apart a" } } }))')
+a3.do("""local S, apply = Collared.BondSettings, Collared.Scenes.Apply
+S:Open(role("master")); S:Save()""")
+check("plain save changes nothing", a3, E % ("gagon", "master") + ' == "apart b"')
+a3.do("""local own = Collared.Emotes.Own
+function Collared.Emotes:Own(b) local t = own(self, b); opened_ = t return t end
+Collared.BondSettings:Open(role("master")); Collared.Emotes.Own = own
+-- (what the scene menu does to the settings being edited)
+opened_.follow, opened_.gagon = { text = "scene." }, nil
+Collared.BondSettings:Save()"""); run(a3, b3, 4)
+same("scene", a3, b3, ("follow", "gagon", "leashon"))
+check("scene", b3, E % ("follow", "slave") + ' == "scene." and ' + E % ("gagon", "slave") + ' == "fits a gag over {slave}\'s mouth."')
+# a partner on an older Collared sends no sum: nothing is sent back
+b3.out.clear(); b3.do('Collared.Emotes:Compare(role("slave"), nil)')
+if b3.out: fails += 1; print("FAIL  older partner")
+# a mutual bond: both collars, in one window
+a4, b4 = new(); pair(a4, b4, True)
+for c in (a4, b4): c.do(WIN)
+a4.do('Collared.EmotesWindow:Open(role("slave")); entry("tug").Set("worn."); Collared.EmotesWindow:Open(role("master")); entry("tug").Set("given.")'); run(a4, b4, 4)
+check("mutual emotes", b4, E % ("tug", "master") + ' == "worn." and ' + E % ("tug", "slave") + ' == "given."')
+check("mutual emotes", a4, E % ("tug", "master") + ' == "given." and ' + E % ("tug", "slave") + ' == "worn."')
 
 # both command, order and leash each other at the same time
 WEAR = 'for _, b in pairs(Collared.db.bonds) do b.worn = true end'
