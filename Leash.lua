@@ -9,7 +9,7 @@
 --
 -- The leash pauses (no taut checks, no tugs, no following) while either of
 -- them is offline, on a flight path, dead, or - if the master's bond setting
--- says so - in a dungeon or raid, and picks up again 10 seconds after the
+-- says so - in a dungeon or raid, and picks up again 3 seconds after the
 -- last of those ends.
 --
 -- An addon can't move a character, so a tug (or a taut leash) gets the
@@ -21,7 +21,7 @@ local Leash = { pos = {}, taut = {}, lastTaut = {}, pausedWhy = {}, graceUntil =
 ns.Leash = Leash
 
 local FRESH = 5            -- seconds before a silent partner counts as offline
-local GRACE = 10
+local GRACE = 3              -- seconds a pause outlasts its reason
 local TAUT_EMOTE_EVERY = 20
 
 function Leash:Clipped(bond)
@@ -61,7 +61,7 @@ function Leash:PauseReason(bond)
     return nil
 end
 
--- Paused (with the reason), including the 10 seconds after a pause ends.
+-- Paused (with the reason), including the 3 seconds after a pause ends.
 function Leash:Paused(bond)
     local why = self:PauseReason(bond)
     if why then return why end
