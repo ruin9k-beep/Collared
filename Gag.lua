@@ -172,11 +172,14 @@ local function Wrap(orig)
     end
 end
 
--- On Forever only the chat box is hooked (a hooksecurefunc, which leaves
--- the game's own sending untouched): replacing the send functions would put
--- Collared's code in the path of every chat message, and in a battleground
--- the client refuses chat that comes through an addon. Macros go through
--- the chat box too; only other addons' own sends aren't checked there.
+-- On Forever only the chat box is listened to, through the event the game
+-- fires for addons to change a message just before it goes out. (Hooking
+-- ChatEdit_ParseText does nothing there: it's an old name for the chat box's
+-- own ParseText, and the game no longer calls it by that name.) Replacing
+-- the send functions would put Collared's code in the path of every chat
+-- message, and in a battleground the client refuses chat that comes through
+-- an addon. Macros use a private box that fires no event, so they and other
+-- addons' own sends aren't checked there.
 -- 1.12 has no such restriction, so it wraps the send function as well.
 function Gag:Install()
     if self.installed then return end
@@ -186,14 +189,17 @@ function Gag:Install()
         SendChatMessage = Wrap(SendChatMessage)
         wrapped = true
     end
-    if ChatEdit_ParseText then
+    local function Sending(editBox)
+        local ok, out, chatType = pcall(Gag.FromEditBox, Gag, editBox)
+        if not ok then ns:Debug("gag: " .. tostring(out)) return end
+        -- (with the send function wrapped, the wrapper notices it went out)
+        if not wrapped and type(out) == "string" and out ~= "" and string.sub(out, 1, 1) ~= "/" then Said(chatType) end
+    end
+    if not ns.IS112 and EventRegistry then
+        EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", function(_, editBox) Sending(editBox) end, "Collared")
+    elseif ChatEdit_ParseText then
         ns.HookGlobal("ChatEdit_ParseText", function(editBox, send)
-            if send == 1 or send == true then
-                local ok, out, chatType = pcall(Gag.FromEditBox, Gag, editBox)
-                if not ok then ns:Debug("gag: " .. tostring(out)) return end
-                -- (with the send function wrapped, the wrapper notices it went out)
-                if not wrapped and type(out) == "string" and out ~= "" and string.sub(out, 1, 1) ~= "/" then Said(chatType) end
-            end
+            if send == 1 or send == true then Sending(editBox) end
         end)
     end
 end

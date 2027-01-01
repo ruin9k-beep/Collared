@@ -153,6 +153,33 @@ function SendChatMessage(text, msgType, language, a4, a5)
     })
 end
 
+-- Forever's chat box (Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua): it
+-- calls its own ParseText, then tells addons, then sends what it holds.
+-- ChatEdit_ParseText is there by its old name, but nothing calls it.
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, fn, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    self.callbacks[event][owner] = fn
+end
+function EventRegistry:TriggerEvent(event, ...)
+    for owner, fn in pairs(self.callbacks[event] or {}) do fn(owner, ...) end
+end
+local function ParseText(box)
+    local _, _, command, rest = string.find(box.text, "^/(%a+)%s+(.*)$")
+    local kind = command and ({ s = "SAY", y = "YELL", p = "PARTY", e = "EMOTE" })[command]
+    if kind then box.type, box.text = kind, rest end
+end
+function MOCK.ModernType(text)
+    local box = { type = "SAY", text = text }
+    function box:GetText() return self.text end
+    function box:SetText(t) self.text = t end
+    function box:GetAttribute(k) if k == "chatType" then return self.type end end
+    ParseText(box)
+    EventRegistry:TriggerEvent("ChatFrame.OnEditBoxPreSendText", box)
+    if string.find(box.text, "%S") then C_ChatInfo.SendChatMessage(box.text, box.type) end
+end
+MOCK.ModernParseText = ParseText
+
 ---------------------------------------------------------------------------
 -- Units
 ---------------------------------------------------------------------------
