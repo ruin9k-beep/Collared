@@ -19,6 +19,8 @@ src_dir = ROOT
 lua = LuaRuntime()
 lua.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
 lua.execute("MOCK.modern = " + ("true" if dialect == "mainline" else "false"))
+if dialect == "mainline":
+    lua.execute("ChatEdit_ParseText = MOCK.ModernParseText")
 
 def load_files(toc):
     order = []

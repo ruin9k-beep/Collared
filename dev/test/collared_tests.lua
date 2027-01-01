@@ -780,6 +780,43 @@ T("mutual: test mode, windows and menus", function()
     for i = printed + 1, #MOCK.chat do assert_true(not MOCK.chat[i]:find("error in", 1, true), MOCK.chat[i]) end
 end)
 
+if MOCK.modern then T("Forever: what a gagged slave types goes out garbled", function()
+    local function Type(text)
+        local n = #MOCK.sent
+        MOCK.ModernType(text)
+        local m = MOCK.sent[n + 1]
+        return m and m.text, m and m.type
+    end
+    local realTimer, kept = ns.USE_C_TIMER, ns.db.bonds
+    ns.USE_C_TIMER, ns.db.bonds = false, {}
+    local ok, err = pcall(function()
+        -- a real master's bond
+        local bond = makeBond("t-gag", "slave")
+        bond.gag = { on = true, channels = { SAY = true, YELL = true }, style = "mmph" }
+        assert_eq(Type("please let me go"), ns.Gag:Garble("please let me go", "mmph"), "say")
+        local text, kind = Type("/y please let me go")
+        assert_eq(text, ns.Gag:Garble("please let me go", "mmph"), "yell"); assert_eq(kind, "YELL", "channel")
+        assert_eq(Type("/p hello there"), "hello there", "a channel that isn't gagged")
+        assert_eq(Type("((brb))"), "((brb))", "out of character")
+        bond.gag.style = "blocked"
+        assert_eq(Type("hello there"), nil, "blocked")
+        bond.gag.on = false
+        assert_eq(Type("hello there"), "hello there", "ungagged")
+        ns.db.bonds["t-gag"] = nil
+        -- Test Mistress's button
+        ns.TestMode:Toggle()
+        local function run(t) for _ = 1, t * 10 do MOCK.Now(MOCK.clock + 0.1)
+            for _, f in ipairs(MOCK.frames) do local s = f._scripts.OnUpdate; if s then pcall(s, f, 0.1) end end end end
+        run(2)
+        local function Press() for _, a in ipairs(ns.TestMode.ACTS.mistress) do if a[1] == "Gag / ungag me" then a[2]() end end run(2) end
+        Press(); assert_true(Type("hello there") ~= "hello there", "gagged by Test Mistress")
+        Press(); assert_eq(Type("hello there"), "hello there", "ungagged by her")
+    end)
+    if ns.TestMode:On() then ns.TestMode:Toggle() end
+    ns.USE_C_TIMER, ns.db.bonds = realTimer, kept
+    assert_true(ok, err)
+end) end
+
 print(string.rep("-", 46))
 if MOCK.failures and MOCK.failures > 0 then
     print(MOCK.failures .. " TEST(S) FAILED")
