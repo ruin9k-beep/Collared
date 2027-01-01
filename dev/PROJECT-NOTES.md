@@ -25,7 +25,8 @@ dispatch, or handlers silently receive nils.
   the local character is on. `Bonds:Master(bond)` / `Bonds:Slave(bond)` are
   role-relative: `role == "master" and ns:Me() or bond.partner`.
 - Master-set customization: the master's words (`wtnames`, `spnames`, `runames`),
-  numbers (`wtcfg`, `spcfg`, `rucfg`) and `wtFrozen` live on the bond, travel in
+  numbers (`wtcfg`, `spcfg`, `rucfg`), `wtFrozen` and the slave's emotes they
+  reworded or turned off (`emotes`; `Emotes:Setting(id, bond)` reads them) live on the bond, travel in
   the SET (`Bonds.SHARED`) and win on the slave's side. GameKit.lua holds what the
   games share; every word in a game's `NAMES` / `NAME_ROWS` shows up as a token, in
   Options > Words and in the Tokens window by itself.

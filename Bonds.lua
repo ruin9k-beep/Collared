@@ -23,6 +23,7 @@
 --   runames, rucfg (the rules game's words and settings: Rules.NAMES, Rules.CFG)
 --   pace {mode, at} (the standing order to walk or run: Orders.lua)
 --   ornames, orcfg (the words and settings of the pace and buff orders)
+--   emotes (the slave's emotes the master reworded or turned off: Emotes.Clean)
 
 local ns = Collared
 local Bonds = {}
@@ -30,7 +31,8 @@ ns.Bonds = Bonds
 
 Bonds.SHARED = { "titles", "mode", "item", "wornRule", "tag", "color", "style", "leash",
     "gag", "scripts", "commands", "rev", "group", "wtnames", "wtcfg", "wtFrozen", "spnames", "spcfg",
-    "ambient", "rules", "runames", "rucfg", "pace", "ornames", "orcfg" }
+    "ambient", "rules", "runames", "rucfg", "pace", "ornames", "orcfg",
+    "emotes" }
 Bonds.SCRIPT_MAX = 120
 
 Bonds.MODES = { { "item", "TRP3 item" }, { "plain", "Plain (no item)" } }
@@ -89,6 +91,7 @@ function Bonds:NewSettings()
     if ns.Ambient then ns.Ambient:NewBondSettings(s) end
     if ns.Rules then ns.Rules:NewBondSettings(s) end
     if ns.Orders then ns.Orders:NewBondSettings(s) end
+    if ns.Emotes then ns.Emotes:NewBondSettings(s) end
     return s
 end
 
@@ -196,6 +199,7 @@ local function CleanSettings(s)
         out.ornames = ns.Orders.CleanNames(s.ornames)
         if type(s.orcfg) == "table" then out.orcfg = ns.Orders.CleanCfg(s.orcfg) end
     end
+    if ns.Emotes then out.emotes = ns.Emotes.Clean(s.emotes) end
     return out
 end
 Bonds.CleanSettings = CleanSettings

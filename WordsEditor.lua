@@ -139,6 +139,7 @@ local function Entries()
                 o.emotes[ev.id] = o.emotes[ev.id] or {}
                 v = string.gsub(v or "", "[\r\n]", "")
                 o.emotes[ev.id].text = (v ~= "" and v ~= ev.text) and v or nil
+                ns.Emotes:SettingsChanged()
             end,
             changed = function() local s = o.emotes[ev.id]; return (s and s.text and s.text ~= "") and true or false end,
         })
@@ -268,6 +269,7 @@ function WE:Create(parent)
                 local o = ns.db.options.emotes
                 o[e.emote.id] = o[e.emote.id] or {}
                 o[e.emote.id].off = (not self:GetChecked()) or nil
+                ns.Emotes:SettingsChanged()
             end)
             r.label:SetPoint("TOPLEFT", 32, -8)
         else

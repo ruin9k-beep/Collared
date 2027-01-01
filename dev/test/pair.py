@@ -106,6 +106,37 @@ check("offer", a, 'has(notices, "You and Bea Birch now have a mutual bond.") and
 check("offer", b, 'has(notices, "You and Anna Ash now have a mutual bond.")')
 check("offer: said once", b, 'not has(emotes, "now wear each other")')
 
+# the master's emotes are the ones the slave sends, for every emote a slave has
+a3, b3 = new()
+a3.do('Collared.db.options.emotes.obey = { text = "nods to {master}." }')
+pair(a3, b3, False)
+check("emotes: in the offer", b3, 'role("slave").emotes.obey.text == "nods to {master}."')
+b3.do('Collared.db.options.emotes.follow = { text = "my own text", off = true }')
+a3.do("""Collared.db.options.emotes = { tug = { text = "pulls." } }
+for _, e in ipairs(Collared.Emotes.EVENTS) do
+    if e.actor == "slave" then Collared.db.options.emotes[e.id] = { text = "does " .. e.id .. " for {master}." } end
+end
+Collared.Emotes:SettingsChanged()""")
+run(a3, b3, 4)
+b3.do("""clear() tick(5)
+for _, e in ipairs(Collared.Emotes.EVENTS) do
+    if e.actor == "slave" then
+        Collared.Emotes:Send(role("slave"), e.id)
+        assert(has(emotes, "does " .. e.id .. " for @[Anna Ash]."), e.id)
+    end
+end""")
+check("emotes: only the slave's are sent", b3, 'role("slave").emotes.tug == nil')
+a3.do('Collared.db.options.emotes = { follow = { off = true } }; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
+b3.do('clear() tick(5)')
+check("emotes: off", b3, 'Collared.Emotes:Send(role("slave"), "follow") == false')
+a3.do('Collared.db.options.emotes = {}; Collared.Emotes:SettingsChanged()'); run(a3, b3, 4)
+check("emotes: back to default", b3, 'Collared.Emotes:Send(role("slave"), "follow") ~= false and has(emotes, "obediently")')
+# an updated pair: a bond without them gets the master's at login
+a3.do('role("master").emotes = nil; Collared.db.options.emotes.obey = { text = "bows." }; Collared:Fire("DB_READY")')
+check("emotes: older bond", a3, 'role("master").emotes.obey.text == "bows."')
+b3.do('role("slave").emotes = nil')
+check("emotes: older master", b3, 'select(2, Collared.Emotes:Setting("follow", role("slave"))) == false')
+
 # both command, order and leash each other at the same time
 WEAR = 'for _, b in pairs(Collared.db.bonds) do b.worn = true end'
 for c in (a, b): c.do(WEAR); c.do("clear() tick(5)")

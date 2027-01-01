@@ -9,6 +9,8 @@
 -- Who sees it: Collared users in the sender's party or raid, within the
 -- sender's range (60 yards unless changed) when both positions are known,
 -- and the sender's partners in the group wherever they are.
+-- The master's texts count on both sides: what they changed or turned off
+-- among the slave's emotes is sent with the bond (bond.emotes).
 -- Players can mute emotes from collars they're not part of (Options).
 
 local ns = Collared
@@ -93,12 +95,63 @@ for _, e in ipairs(Emotes.EVENTS) do Emotes.BY_ID[e.id] = e end
 local MARKER = ns.IS112 and "|cffe8c66a~|r " or "|TInterface\\Icons\\INV_Jewelry_Necklace_07:12:12:0:0:64:64:5:59:5:59|t "
 Emotes.MARKER = MARKER
 
-function Emotes:Setting(id)
-    local s = ns.db.options.emotes[id]
+-- An emote's text, and whether it's on: my settings, except for what I send
+-- as the slave of a bond, which is the master's to set. (A master on an
+-- older Collared sends none: mine count then.)
+function Emotes:Setting(id, bond)
     local def = self.BY_ID[id]
+    local from = ns.db.options.emotes
+    if bond and bond.role == "slave" and bond.emotes and def and def.actor == "slave" then from = bond.emotes end
+    local s = from[id]
     local text = (s and s.text and s.text ~= "") and s.text or (def and def.text) or ""
     local on = not (s and s.off)
     return text, on
+end
+
+---------------------------------------------------------------------------
+-- The slave's emotes, as the master set them
+---------------------------------------------------------------------------
+-- Only what the slave sends and the master changed: { [id] = { text, off } }.
+function Emotes.Clean(t)
+    if type(t) ~= "table" then return nil end
+    local out = {}
+    for _, e in ipairs(Emotes.EVENTS) do
+        local s = e.actor == "slave" and t[e.id]
+        if type(s) == "table" then
+            local text = type(s.text) == "string" and string.sub(string.gsub(s.text, "[|\r\n]", ""), 1, 255) or ""
+            if text == "" then text = nil end
+            if text or s.off then out[e.id] = { text = text, off = s.off and true or nil } end
+        end
+    end
+    return out
+end
+
+function Emotes:NewBondSettings(s) s.emotes = self.Clean(ns.db.options.emotes) end
+
+-- bonds from before the master's emotes were sent: mine, once
+ns:Listen("DB_READY", function()
+    for _, b in pairs(ns.db.bonds) do
+        if b.role == "master" and b.status == "active" and not b.test and not b.emotes then
+            b.emotes = Emotes.Clean(ns.db.options.emotes)
+            b.rev = (b.rev or 1) + 1
+        end
+    end
+end)
+
+-- My emotes changed (Options, or an imported pack): every slave of mine gets them.
+local due
+function Emotes:SettingsChanged()
+    if due then return end
+    due = true
+    ns:After(1.5, function()
+        due = nil
+        local mine = Emotes.Clean(ns.db.options.emotes)
+        for _, b in pairs(ns.db.bonds) do
+            if b.role == "master" and b.status == "active" and ns.Serialize(b.emotes or {}) ~= ns.Serialize(mine) then
+                ns.Bonds:Update(b, { emotes = mine })
+            end
+        end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -107,7 +160,7 @@ end
 local lastSent = {}
 
 function Emotes:Send(bond, id, extra)
-    local text, on = self:Setting(id)
+    local text, on = self:Setting(id, bond)
     if not on or text == "" then return false end
     return self:SendText(bond, text, extra, id)
 end

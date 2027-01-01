@@ -228,6 +228,7 @@ function Packs:Import(pack, bond)
             o.emotes[id] = o.emotes[id] or {}
             o.emotes[id].text = t
         end
+        ns.Emotes:SettingsChanged()
         table.insert(done, Plural(Count(pack.emotes), "emote text", "emote texts"))
     end
     if pack.scenes then
